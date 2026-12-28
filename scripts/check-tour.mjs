@@ -3,20 +3,22 @@
 // Node strips the types of the file it imports.
 import assert from "node:assert/strict";
 
-import { NEWS_ID, nextStep, placeCard, STEPS, stepCount, tourDue } from "../src/island/tour/plan.ts";
+import { FIRST_LOOK, NEWS_ID, nextStep, placeCard, STEPS, stepCount, tourDue } from "../src/island/tour/plan.ts";
 
 // Once per news id, on your open of the island, never over a card waiting for you.
 assert.ok(tourDue(null, false));
 assert.ok(tourDue("0.12", false));
 assert.ok(!tourDue(NEWS_ID, false));
 assert.ok(!tourDue(null, true));
+// A new install too, once its first steps are over.
+assert.ok(tourDue(FIRST_LOOK, false));
 
 // Every step there: one after the other, the last one ends it.
 const all = () => true;
 assert.equal(nextStep(0, all), 0);
 assert.equal(nextStep(3, all), 3);
 assert.equal(nextStep(STEPS.length, all), null);
-assert.deepEqual(stepCount(1, all), { at: 2, of: 8 });
+assert.deepEqual(stepCount(1, all), { at: 2, of: 11 });
 assert.equal(stepCount(STEPS.length - 1, all), null);
 
 // Music off: its step is passed over, and counted out.
@@ -24,7 +26,7 @@ const noMusic = (step) => step.page !== "music";
 const music = STEPS.findIndex((step) => step.id === "music");
 assert.equal(STEPS[nextStep(music, noMusic)].id, "settings");
 assert.equal(nextStep(music - 1, noMusic), music - 1);
-assert.deepEqual(stepCount(music + 1, noMusic), { at: 7, of: 7 });
+assert.deepEqual(stepCount(music + 1, noMusic), { at: 10, of: 10 });
 assert.equal(stepCount(music, noMusic), null);
 // Nothing left after it: the tour ends.
 assert.equal(nextStep(music, (step) => step.id !== "music" && step.id !== "settings" && step.id !== "done"), null);

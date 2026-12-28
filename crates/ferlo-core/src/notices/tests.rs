@@ -122,6 +122,7 @@ fn each_kind_of_notice_comes_from_its_own_state() {
         workflow: "CI".into(),
         reference: reference.into(),
         updated_at: "2026-11-23T16:38:01Z".into(),
+        page: None,
     };
     // The second is #128 failing: its own notice says so.
     s.failed_runs = vec![run("main"), run("feat/128")];
@@ -467,6 +468,119 @@ fn only_unread_failed_runs_count_and_odd_entries_are_dropped() {
         .collect();
     assert_eq!(found, [("CI", "main"), ("Release", "v0.3.2")]);
     assert!(parse_failed_runs("{}").is_empty());
+}
+
+#[test]
+fn a_failed_action_is_over_once_it_passed_or_its_branch_is_gone() {
+    let run = |reference: &str| FailedRun {
+        id: "1".into(),
+        repo: "acme/shop".into(),
+        workflow: "CI".into(),
+        reference: reference.into(),
+        updated_at: "2026-12-28T10:00:00Z".into(),
+        page: None,
+    };
+    let at = std::cell::Cell::new(0);
+    // Each one after the one before it.
+    let suite = |workflow: &str, conclusion: Value, page: &str| {
+        at.set(at.get() + 1);
+        json!({"conclusion": conclusion, "updatedAt": format!("2026-12-28T10:00:{:02}Z", at.get()), "workflowRun": {"url": page, "workflow": {"name": workflow}}})
+    };
+    let commit = |suites: Value| json!({"target": {"checkSuites": {"nodes": suites}}});
+    let page = "https://github.com/acme/shop/actions/runs/52308193024";
+    let elsewhere = "https://evil.example/acme/shop/actions/runs/1";
+    let cases = [
+        // Its branch is gone.
+        (
+            json!({"branch": null, "tag": null, "pulls": {"nodes": []}}),
+            RunNow::Over,
+        ),
+        // Not there because it is a fork's: its pull request is open.
+        (
+            json!({"branch": null, "tag": null, "pulls": {"nodes": [{"isCrossRepository": true}]}}),
+            RunNow::Unknown,
+        ),
+        // Skipped or cancelled after the failure: the failure stands.
+        (
+            json!({"branch": commit(json!([suite("CI", json!("FAILURE"), page), suite("CI", json!("SKIPPED"), elsewhere), suite("CI", json!("CANCELLED"), elsewhere)])), "tag": null, "pulls": {"nodes": []}}),
+            RunNow::Failed(page.into()),
+        ),
+        // Run again on the same commit, and passed.
+        (
+            json!({"branch": commit(json!([suite("CI", json!("FAILURE"), page), suite("CI", json!("SUCCESS"), page)])), "tag": null, "pulls": {"nodes": []}}),
+            RunNow::Over,
+        ),
+        // Passed before it failed: what failed is not listed yet.
+        (
+            json!({"branch": commit(json!([{"conclusion": "SUCCESS", "updatedAt": "2026-12-28T10:00:00Z", "workflowRun": {"url": page, "workflow": {"name": "CI"}}}])), "tag": null, "pulls": {"nodes": []}}),
+            RunNow::Unknown,
+        ),
+        // A fork's pull request from a branch named as one that is green here.
+        (
+            json!({"branch": commit(json!([suite("CI", json!("SUCCESS"), page)])), "tag": null, "pulls": {"nodes": [{"isCrossRepository": false}, {"isCrossRepository": true}]}}),
+            RunNow::Unknown,
+        ),
+        // GitHub promises no order: the latest one counts, wherever it is listed.
+        (
+            json!({"branch": commit(json!([{"conclusion": "FAILURE", "updatedAt": "2026-12-28T11:00:00Z", "workflowRun": {"url": page, "workflow": {"name": "CI"}}}, suite("CI", json!("SUCCESS"), page)])), "tag": null, "pulls": {"nodes": []}}),
+            RunNow::Failed(page.into()),
+        ),
+        // A tag of the same name: not told which one failed.
+        (
+            json!({"branch": commit(json!([suite("CI", json!("SUCCESS"), page)])), "tag": commit(json!([])), "pulls": {"nodes": []}}),
+            RunNow::Unknown,
+        ),
+        // Another workflow passed: this one still failed, and its page is known.
+        (
+            json!({"branch": commit(json!([suite("CI", json!("FAILURE"), page), suite("Lint", json!("SUCCESS"), page)])), "tag": null, "pulls": {"nodes": []}}),
+            RunNow::Failed(page.into()),
+        ),
+        // Running again: not told either way.
+        (
+            json!({"branch": commit(json!([suite("CI", Value::Null, page)])), "tag": null, "pulls": {"nodes": []}}),
+            RunNow::Unknown,
+        ),
+        // An annotated tag.
+        (
+            json!({"branch": null, "tag": {"target": {"target": commit(json!([suite("CI", json!("SUCCESS"), page)]))["target"]}}, "pulls": {"nodes": []}}),
+            RunNow::Over,
+        ),
+        // Nothing of its workflow there, a page that is not GitHub's, a repository that cannot be read.
+        (
+            json!({"branch": commit(json!([])), "tag": null, "pulls": {"nodes": []}}),
+            RunNow::Unknown,
+        ),
+        (
+            json!({"branch": commit(json!([suite("CI", json!("FAILURE"), elsewhere)])), "tag": null, "pulls": {"nodes": []}}),
+            RunNow::Unknown,
+        ),
+        (Value::Null, RunNow::Unknown),
+    ];
+    let runs: Vec<_> = cases.iter().map(|_| run("fix/login")).collect();
+    let data: serde_json::Map<String, Value> = cases
+        .iter()
+        .enumerate()
+        .map(|(i, (repo, _))| (format!("r{i}"), repo.clone()))
+        .collect();
+    let read = parse_runs_now(
+        &json!({"data": data, "errors": [{"type": "NOT_FOUND"}]}).to_string(),
+        &runs,
+    );
+    assert_eq!(read, Some(cases.into_iter().map(|(_, now)| now).collect()));
+    // Its branch could not be read: that is not gone.
+    let refused = json!({"data": {"r0": {"branch": null, "tag": null, "pulls": {"nodes": []}}}, "errors": [{"path": ["r0", "branch"]}]});
+    assert_eq!(
+        parse_runs_now(&refused.to_string(), &runs[..1]),
+        Some(vec![RunNow::Unknown])
+    );
+    assert_eq!(
+        parse_runs_now("{\"message\":\"Bad credentials\"}", &runs),
+        None
+    );
+    // Names go as variables, whole: a long branch asked by its first letters would look gone.
+    let long = "a".repeat(120);
+    assert!(runs_fields(&[run(&long)]).contains(&format!("b0=refs/heads/{long}")));
+    assert!(!runs_query(1).contains("acme"));
 }
 
 #[test]

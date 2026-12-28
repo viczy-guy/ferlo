@@ -6,6 +6,24 @@ follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-28
+
+### Added
+
+- **Ignore a failed action:** in PRs, each notice under "On other PRs" has
+  Ignore, and "ignore all" lets them all go, with an Undo. A new run that
+  fails tells you again.
+- **The guide, for a new install too:** after its first steps, Ferlo offers to
+  show the island in a minute. The guide now goes through Tasks, Notes and
+  PRs as well; Settings → About plays it again.
+
+### Fixed
+
+- A failed action's notice leaves by itself once that workflow passes on the
+  branch or the branch is gone, instead of staying for a day. "See the error"
+  opens the run that failed, not the repository's list.
+- In PRs, a review you had marked as done stood at the right of its line.
+
 ## [0.13.0] - 2026-12-28
 
 ### Added

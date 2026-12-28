@@ -31,7 +31,7 @@ import { loadNotes, notesTalking, openNote } from "./notes/notes";
 import { botAnswering } from "./notes/bot";
 import { foldReminders, reminderUp, told } from "./tasks/reminder";
 import type { Section } from "./side/side";
-import { NEWS_ID, tourDue } from "./tour/plan";
+import { FIRST_LOOK, NEWS_ID, tourDue } from "./tour/plan";
 import { startMeet } from "./tour/meet";
 import { startTour } from "./tour/tour";
 import { isle, root, type Mode, floatsNow, requestNotices, failedAlone, seenNotices, arrived, unseen, seen } from "./state";
@@ -150,8 +150,9 @@ export function tourOn(): void {
     root,
     mascot: isle.mascot,
     shown: () => isle.view,
-    has: (section) => section !== "music" || musicThere(),
+    has: (section) => (section === "music" ? musicThere() : section !== "prs" || (isle.github?.enabled === true && shownAccounts(isle.github.accounts).length > 0)),
     go: pick,
+    fresh: isle.newsSeen === FIRST_LOOK,
     seen: () => {
       if (isle.newsSeen === NEWS_ID) return;
       isle.newsSeen = NEWS_ID;

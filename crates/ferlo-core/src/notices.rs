@@ -160,13 +160,33 @@ pub struct FailedRun {
     pub workflow: String,
     pub reference: String,
     pub updated_at: String,
+    /// The run itself, once GitHub said which one stands failed there now.
+    pub page: Option<String>,
 }
 
 impl FailedRun {
-    /// GitHub's notice names no run: its repository's Actions page.
+    /// GitHub's notice names no run: its repository's Actions page until asked.
     pub fn url(&self) -> String {
-        format!("https://github.com/{}/actions", self.repo)
+        self.page
+            .clone()
+            .unwrap_or_else(|| format!("https://github.com/{}/actions", self.repo))
     }
+
+    /// This failure and no other: the same workflow failing again is another.
+    pub fn key(&self) -> String {
+        format!("action:{}:{}", self.id, self.updated_at)
+    }
+}
+
+/// Where a failed run's branch or tag stands now.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RunNow {
+    /// Nothing left to do: it passed since, or its branch is gone.
+    Over,
+    /// Still failed, on this page.
+    Failed(String),
+    /// Running again, not read, or nothing said of it: its notice stands.
+    Unknown,
 }
 
 /// Everything worth a notice in one account's summary, most urgent first.
@@ -236,7 +256,7 @@ pub fn notices(summary: &GithubSummary) -> Vec<Notice> {
             continue;
         }
         out.push(Notice {
-            key: format!("action:{}:{}", run.id, run.updated_at),
+            key: run.key(),
             kind: NoticeKind::Action,
             detail: bounded(&format!(
                 "{} · {} ({})",

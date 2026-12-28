@@ -356,9 +356,26 @@ pub(super) fn graphql_with(
     fields: &[String],
 ) -> Result<String, GhError> {
     let query = format!("query={query}");
-    let mut args = vec!["api", "graphql", "--hostname", "github.com", "-f", &query];
+    run_gh(gh, &graphql_args(&query, fields), Some(token))
+}
+
+/// As [`graphql_with`], with what GitHub did answer when it refuses a part:
+/// `gh` fails then too. Its diagnostics are never surfaced either.
+pub(super) fn graphql_partly(
+    gh: &Path,
+    token: &str,
+    query: &str,
+    fields: &[String],
+) -> Result<String, GhError> {
+    let query = format!("query={query}");
+    let (_, output, _) = gh_output(gh, &graphql_args(&query, fields), Some(token))?;
+    String::from_utf8(output).map_err(|_| GhError("unexpected response from gh".into()))
+}
+
+fn graphql_args<'a>(query: &'a str, fields: &'a [String]) -> Vec<&'a str> {
+    let mut args = vec!["api", "graphql", "--hostname", "github.com", "-f", query];
     for field in fields {
         args.extend(["-f", field]);
     }
-    run_gh(gh, &args, Some(token))
+    args
 }

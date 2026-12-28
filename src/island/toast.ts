@@ -22,8 +22,8 @@ export function light(...keys: string[]): void {
 
 export const isLit = (key: string): boolean => isle.lit.has(key) && Date.now() - litAt < LIT_MS;
 
-/** Done (#305): everything that need stands for goes, with an Undo for a moment. */
-export function markDone(need: Need): void {
+/** Done (#305): everything that need stands for goes, with an Undo for a moment; `said`, in other words than "Done: …". */
+export function markDone(need: Need, said?: string): void {
   undo?.end();
   const back: (() => void)[] = [];
   for (const { key, ...notice } of need.notices) {
@@ -55,9 +55,9 @@ export function markDone(need: Need): void {
       if (notice.key === CRASH) void api.crashSeen().catch(() => { /* Told again at the next launch. */ });
     }
   };
-  const say = noticeLine(need.lead, pullByUrl)[1]?.querySelector("b")?.textContent ?? need.lead.say;
+  const say = said ?? t("needs.doneSay", noticeLine(need.lead, pullByUrl)[1]?.querySelector("b")?.textContent ?? need.lead.say);
   const onward = nextLine();
-  toast(t("needs.doneSay", say), () => {
+  toast(say, () => {
     for (const one of back) one();
     render();
   }, end);

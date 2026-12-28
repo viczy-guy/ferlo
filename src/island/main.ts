@@ -91,7 +91,7 @@ import { setTaskPrefs } from "./tasks/reminder";
 import "./tasks/words";
 import "./side/side";
 import "./side/width";
-import { NEWS_ID } from "./tour/plan";
+import { FIRST_LOOK } from "./tour/plan";
 import "./tour/meet";
 import "./tour/tour";
 import { setTour } from "../settings/state";
@@ -212,8 +212,8 @@ async function start(): Promise<void> {
   });
   const { shown: opening, first } = await api.openingShown().catch(() => ({ shown: false, first: false }));
   isle.stepsOwed = first;
-  // A new install has nothing new to be told: its first steps show the island (22/12).
-  if (first) void api.islandSetNewsSeen(NEWS_ID).catch(() => { /* Told at its first open, then. */ });
+  // A new install is not told what changed: after its first steps, the tour is a first look (28/12).
+  if (first) void api.islandSetNewsSeen(FIRST_LOOK).catch(() => { /* Told as what is new, then. */ });
   if (!opening || openingDone) reveal();
   else window.setTimeout(reveal, 110_000);
   let githubChanged = false;

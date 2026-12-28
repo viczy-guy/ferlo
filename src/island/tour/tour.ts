@@ -17,10 +17,12 @@ export interface TourHost {
   mascot: Mascot;
   /** The section shown now. */
   shown: () => Section | null;
-  /** Whether a section is there (Music may be off). */
+  /** Whether a section is there (Music may be off, GitHub not connected). */
   has: (section: Section) => boolean;
   /** As a click on the sidebar. */
   go: (section: Section) => void;
+  /** A new install: nothing changed for it, it is a first look. */
+  fresh: boolean;
   /** Not shown again. */
   seen: () => void;
 }
@@ -56,7 +58,7 @@ export function startTour(host: TourHost): void {
   card.tabIndex = -1;
   card.setAttribute("role", "dialog");
   card.setAttribute("aria-modal", "true");
-  card.setAttribute("aria-label", t("tour.label"));
+  card.setAttribute("aria-label", t(host.fresh ? "tour.first.title" : "tour.label"));
   const face = layeredMascot(host.mascot, { w: 40, island: true, float: "always", floatPx: 1, floatS: 3 }, "tour-mascot");
   const words = el("div", "tour-words");
   words.setAttribute("aria-live", "polite");
@@ -113,8 +115,9 @@ function show(from: number): void {
 
 function draw(step: Step): void {
   const r = run!;
-  const title = step.id === "hello" ? t("tour.hello.title") : step.id === "done" ? t("tour.done.title") : null;
-  r.words.replaceChildren(...(title ? [el("b", "tour-title", title)] : []), el("p", "tour-text", t(`tour.${step.id}`)));
+  const hello = r.host.fresh ? "tour.first" : "tour.hello";
+  const title = step.id === "hello" ? t(`${hello}.title`) : step.id === "done" ? t("tour.done.title") : null;
+  r.words.replaceChildren(...(title ? [el("b", "tour-title", title)] : []), el("p", "tour-text", t(step.id === "hello" ? hello : `tour.${step.id}`)));
   const count = stepCount(r.at, there(r.host));
   const buttons = step.id === "hello" ? [button("btn-ghost", t("tour.notNow"), skip), button("btn-primary", t("tour.show"), next)]
     : step.id === "done" ? [button("btn-primary", t("tour.end"), next)]

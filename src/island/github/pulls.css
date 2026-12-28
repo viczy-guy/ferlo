@@ -18,7 +18,7 @@
 .pr-words > b { overflow: hidden; font-size: var(--text-md); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .pr-words > small { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--text-dim); font-size: var(--text-xs); }
 .pr-top > .pr-chip { flex: none; }
-.pr-top > :last-child { flex: none; margin-left: auto; }
+.pr-top > :last-child:not(.pr-head) { flex: none; margin-left: auto; }
 /* A review's line (21/12): why, in a few words, and × (Done), which takes its own clicks. */
 .pr-top > .pr-why { flex: 1 1 0; min-width: 0; overflow: hidden; color: var(--text-dim); font-size: var(--text-sm); text-overflow: ellipsis; white-space: nowrap; }
 .pr-x { position: relative; z-index: 1; display: grid; place-items: center; flex: none; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--text-faint); font: var(--text-lg) / 1 var(--font); cursor: pointer; }
