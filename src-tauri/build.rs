@@ -103,6 +103,8 @@ const COMMANDS: &[&str] = &[
     "suggestion_send",
     "suggestion_browser",
     "suggestion_open",
+    "github_pull",
+    "github_comment",
     "github_review",
     "github_reviewers",
     "github_ask_review",

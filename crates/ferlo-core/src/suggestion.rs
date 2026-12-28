@@ -64,7 +64,7 @@ pub fn clean_text(text: &str) -> Result<String, TextError> {
 }
 
 /// The embeddings, overrides and isolates of Unicode's bidirectional text.
-fn is_bidi_control(c: char) -> bool {
+pub(crate) fn is_bidi_control(c: char) -> bool {
     matches!(c, '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
 }
 

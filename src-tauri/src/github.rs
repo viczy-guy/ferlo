@@ -247,6 +247,20 @@ impl GithubState {
         })
     }
 
+    /// The pull request at `url` that `login` sees, as last read, while Ferlo
+    /// reads that account, still the one shown (`id`): the only one it reads
+    /// whole, and comments on.
+    pub fn in_sight(
+        &self,
+        login: &str,
+        url: &str,
+        id: &str,
+    ) -> Option<ferlo_core::github::PullRequest> {
+        self.read_now(login, |summary| {
+            ferlo_core::review::in_sight(summary, url, id).cloned()
+        })
+    }
+
     /// The pull request at `url` of `login`'s own, open, as last read, still
     /// the one the box showed (`id`): the only one it asks reviews on.
     pub fn yours(

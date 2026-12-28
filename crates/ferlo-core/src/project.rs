@@ -13,7 +13,7 @@ const MAX_FILES: usize = 300;
 /// Files of the folder, at most.
 const MAX_TREE: usize = 20_000;
 /// Lines of a file or of its change shown, at most.
-const MAX_LINES: usize = 3_000;
+pub const MAX_LINES: usize = 3_000;
 /// A file you may edit here, at most, in bytes.
 pub const MAX_EDIT: usize = 256 * 1024;
 

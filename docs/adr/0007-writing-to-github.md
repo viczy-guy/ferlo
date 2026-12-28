@@ -2,7 +2,8 @@
 
 **Status:** accepted · 2026-12-05 (the maintainer decided the suggestions on
 2026-12-02, #250; reviews, replies and Atlantis from the island, #91, #261
-and #163, on 2026-12-04)
+and #163, on 2026-12-04; no approval without seeing the changes, and a
+comment on a pull request open beside the list, on 2026-12-28)
 
 ## Context
 
@@ -39,7 +40,17 @@ writes come later (approving a pull request, #91; replying, #261; Atlantis,
    (another pull request at that address since is refused). The review goes
    to that id, from that read (`addPullRequestReview`,
    `cortex_core::review::MUTATION`): a repository renamed, and its name
-   taken by another, never moves it. A reply goes only beside a comment Rust
+   taken by another, never moves it. A comment on the pull request open
+   beside the list goes the same way (`addComment`), to one that account has
+   as its own or was asked to review. An approval goes only once
+   every file was seen (28/12): Rust keeps, of the last 20 pull requests it
+   read whole for the page, the commit and a mark per file (its path and
+   GitHub's id for what it says), and the page sends back the commit and the
+   marks the user opened; a commit it did not read, or one mark missing, is
+   refused. The page says what was seen, as it says what was clicked: Rust
+   cannot know it, only that nothing it read was left out. A file Ferlo could
+   not show whole is marked by the click that opens it on GitHub. Changes can
+   be asked for without seeing all. A reply goes only beside a comment Rust
    read, in its last answer for that account, behind one of its notices:
    the page's notice and the comment's address only pick it. Where is fixed
    at the click, from that read (`cortex_core::reply::Place`): on a line of
@@ -80,7 +91,12 @@ writes come later (approving a pull request, #91; replying, #261; Atlantis,
    Ferlo reads now (for a review, one the pull request asks; for a reply, the
    one the comment came to), checked again once its token is read. A review
    then goes nowhere if the account was turned off, hidden or answered
-   meanwhile, or another pull request is at that address. A comment to
+   meanwhile, or another pull request is at that address. An approval also
+   asks GitHub, just before, which commit is the last one: another than the
+   one seen, and nothing goes; the review names the commit seen
+   (`commitOID`), so one pushed in the second between is not said to be
+   approved. Whether the repository keeps an approval after a later commit is
+   its own rule. A comment to
    Atlantis goes as an account whose pull request it is, or asked to review
    it, and nowhere once, its token read, another plan or another pull request
    is there, or the words would change; then GitHub is read again, as that

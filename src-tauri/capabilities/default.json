@@ -52,6 +52,8 @@
     "allow-github-tell-new",
     "allow-github-find-people",
     "allow-github-robot-comments",
+    "allow-github-pull",
+    "allow-github-comment",
     "allow-github-review",
     "allow-github-reviewers",
     "allow-github-ask-review",

@@ -13,7 +13,7 @@ import { NEWS_ID } from "./tour/plan";
 export const OPEN_SIZE: [number, number] = [660, 600];
 /** The open island's padding above and below what it holds (side.css). */
 export const OPEN_PADDING = 24;
-/** How much wider the open island grows while the side panel is open (20/12); the code's, `codeWidth`. */
+/** How much wider the open island grows while the side panel is open (20/12); the code's, `codeWidth`; a pull request's, `PULL_W`. */
 export const PANEL_W = 460;
 
 /** `MAX_OPEN` in ferlo-core's placement: the grip drags it this large at most, the screen first. */

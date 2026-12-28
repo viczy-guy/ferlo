@@ -1732,6 +1732,43 @@ in its own color: checks failed (red), changes asked (amber), ready to merge
 colored ring. The ones that merged today are listed; the ones before stay
 behind "Ended before · 8 show ▾", open when a click leads to one of them.
 
+### A pull request beside the list (28/12)
+
+A click on a row, or a notice that leads to it ("asks for your review ·
+Review ›"), opens the pull request in the side panel, at the right of the
+list; the same click, × or Esc closes it, ⤢ gives it the whole island, and
+**Open on GitHub ↗** leaves it waiting. Its head says "#128 title", its
+repository, who opened it and "branch → base". Four tabs:
+
+- **Summary:** its checks and size, the analysis, what was said to you on it,
+  what its author wrote, and the belt of its robots.
+- **Changes:** its files at the left, each ✓ once seen or ○, with its lines
+  added and removed; the open one's lines at the right, and **Next file ›**,
+  which goes to the next one not seen.
+- **Actions:** its checks, the failing first, how long each took, and **See
+  the run ↗** for one of its repository's Actions.
+- **Conversation:** its last 50 comments, 30 reviews and 30 conversations on
+  the code, as plain text, the oldest first, and **Reply…**, which comments on
+  the pull request as the account it is read as (2,000 characters).
+
+It is read through `gh` when it opens and again when GitHub says it changed
+(its last change, or its checks' state), with what was read in sight
+meanwhile. The commit is read before the files and again after them: another
+one came, and all is read once more. Up to 300 files; a change past 60,000
+characters or 3,000 lines, and what is not text, does not show here. One
+merged has only its summary.
+
+**Nothing is approved unseen.** Under one that asks for your review, "3 of 4
+files left to see before you approve", and **Approve…** stays off until there
+is none. Opening a file is seeing it, when all it changes shows as it is; one
+too big, not text, with a line cut (300 characters), a credential hidden or a
+character that turns text around says so, and counts once you click **See on
+GitHub ↗**, as do all the files past 300, together. A new commit asks again
+only for the files it changed: a file is known by its path and GitHub's id for
+what it says. One that changes while it is open says so, with **I saw it**.
+What was seen stays in memory, until Ferlo quits. Rust keeps what it read of
+the last 20 and checks the same before it sends an approval.
+
 ### The robots of a pull request (#308)
 
 Each pull request of yours, and each that asks for your review, has a belt:
@@ -1740,7 +1777,7 @@ its last commit, or that wrote on it), with the app's own image in a ring of
 its state: running (turning), failed (red), a comment on the code still open
 (amber), done (green); in that order. GitHub Actions and the plain statuses
 are one stop, **Checks**; a robot with no image shows its initial. On a
-closed row only the images, each a click from its stop; on the open one, also
+row only the images, each a click from its stop; in the open one's summary, also
 the name and two or three words ("build failed", "1 open comment", "12 of
 12", "running · 1:24").
 
@@ -1760,21 +1797,22 @@ of GitHub's 5,000 an hour.
 
 ### Approving from the island
 
-A review request's box (#91, ADR 0007) has **Approve…** and **Request
-changes…** beside **Open**, as the first shown account the request asks; in
-PRs, a click on a pull request's row opens it in place, with them (#305);
-opening it on GitHub leaves it waiting, until it is reviewed or marked
-**Done**. **Approve…** asks first, in the row ("Approve #412 in infra-live, as @you?"), with what
+One that asks for your review (#91, ADR 0007) has **Request changes…** and
+**Approve…** under it, beside the list, as the first shown account the
+request asks; it waits until it is reviewed or marked **Done**. **Approve…**,
+once every file was seen, asks first, in their place ("Approve #412 in
+infra-live, as @you?"), with a field for a note, which may stay empty, and what
 deserves care when it is true: the checks still running or failing, and
 what its Atlantis plan destroys or replaces ("⚠ This PR destroys 2
 resources in production"). **Request changes…** asks the same, with a field
 for the words GitHub requires (up to 2,000 characters; ⌘↩ sends, Esc closes
 the question and keeps them). Only on the click on **Approve** or **Request
 changes**, Rust checks that the pull request is one it read as asking that
-account for its review, still the one the box showed, and sends the review
-to GitHub's own id for it, as that account, through `gh`;
+account for its review, still the one shown, and sends the review
+to GitHub's own id for it, as that account, through `gh`; an approval only
+while the commit seen is still the last one, and naming it;
 the review ends with a line saying Ferlo sent it, linking to Ferlo's page,
-in the app's language. Then the box says "✓ Approved · #412" until GitHub's
+in the app's language. Then it says "✓ Approved · #412" until GitHub's
 next answer takes the request away. A send that fails says so (without
 GitHub's words), and the question and its words stay; they stay too while
 the island folds and opens again. The island holds the keyboard only while
@@ -1820,7 +1858,7 @@ model of its own: **Fast (Haiku)**, the factory one, or Claude Code's own.
   sentences on what changes, and up to five things to look at, with file and
   line. Never whether to approve: there is no such field, no button that
   approves more than one, and **Approve…** still asks first.
-- **Where:** whole in the open row in PRs; the risk on the closed row; the
+- **Where:** whole in the open one's summary in PRs; the risk on its row; the
   risk and why on Home, the closed island and the peek, in place of the
   title. The notice comes at once, as before; the risk comes later, with no
   second sound.
