@@ -82,7 +82,7 @@ body {
 }
 
 /* Under the pointer the closed island only breathes (23/12): a little bigger,
-   from the edge it hangs on, and back. A click opens it. main.ts gives the
+   from the edge it hangs on, and back. A click opens it. window/fit.ts gives the
    window the room (BREATH_ROOM) and the time (BREATH_MS). */
 .island { transform-origin: 50% 0; }
 .island[data-position="left"] { transform-origin: 0 50%; }

@@ -43,7 +43,7 @@
 }
 /* Fixed wings: the mascot and who runs at one end, the cover at the other;
    only the mascot's grows, and the island moves by half the difference so the
-   camera stays in the middle (main.ts, 21/12). No music, no wing. The mascot
+   camera stays in the middle (closed/closed.ts, 21/12). No music, no wing. The mascot
    out of the island keeps its wing (23/12): the island stays as wide. */
 .island--small .notch.cutout-row {
   --me-w: calc(var(--small-wing, 28px) + var(--tiny-w, 0px));

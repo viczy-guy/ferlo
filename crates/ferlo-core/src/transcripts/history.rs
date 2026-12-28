@@ -15,6 +15,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 
 mod body;
 mod codex;
+mod lines;
 mod plan;
 mod read;
 mod writing;
@@ -25,6 +26,7 @@ pub use plan::{Plan, Todo, TodoState};
 pub use writing::{Writing, WritingNow};
 
 use body::Keep;
+use lines::{Attachment, ClaudeLine, Input, Outcome, Part};
 use read::{Head, Lenient, Lines, Parts, Text};
 
 /// A message of yours, at most: the island is no reader for a book.
@@ -701,158 +703,6 @@ fn error_words(text: &str) -> String {
         .take(3)
         .collect();
     words(&lines.join(" · "), MAX_ERROR)
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct ClaudeLine {
-    #[serde(rename = "type", default)]
-    kind: String,
-    #[serde(default)]
-    cwd: Option<String>,
-    #[serde(default)]
-    timestamp: Text,
-    #[serde(default)]
-    is_meta: bool,
-    #[serde(default)]
-    is_sidechain: bool,
-    #[serde(default)]
-    is_compact_summary: bool,
-    #[serde(default)]
-    is_api_error_message: bool,
-    #[serde(default)]
-    message: Option<Message>,
-    #[serde(default)]
-    tool_use_result: Option<Lenient<Outcome>>,
-    #[serde(default)]
-    attachment: Option<Lenient<Attachment>>,
-    #[serde(default)]
-    pr_number: Option<u64>,
-    #[serde(default)]
-    pr_repository: Option<String>,
-    #[serde(default)]
-    pr_url: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct Message {
-    #[serde(default)]
-    content: Option<Parts>,
-}
-
-#[derive(Default, Deserialize)]
-struct Part {
-    #[serde(rename = "type", default)]
-    kind: String,
-    #[serde(default)]
-    text: Option<String>,
-    #[serde(default)]
-    id: Option<String>,
-    #[serde(default)]
-    name: Option<String>,
-    #[serde(default)]
-    input: Option<Lenient<Input>>,
-    #[serde(default)]
-    tool_use_id: Option<String>,
-    #[serde(default)]
-    is_error: Option<bool>,
-    #[serde(default)]
-    content: Option<Head>,
-}
-
-impl Part {
-    fn text(text: Option<String>) -> Self {
-        Self {
-            kind: "text".into(),
-            text,
-            ..Self::default()
-        }
-    }
-}
-
-/// What a tool was asked: only what is shown of it.
-#[derive(Default, Deserialize)]
-struct Input {
-    #[serde(default)]
-    command: Text,
-    #[serde(default)]
-    file_path: Text,
-    #[serde(default)]
-    notebook_path: Text,
-    #[serde(default)]
-    pattern: Text,
-    #[serde(default)]
-    url: Text,
-    #[serde(default)]
-    query: Text,
-    #[serde(default)]
-    subagent_type: Text,
-    #[serde(default)]
-    description: Text,
-    #[serde(default)]
-    old_string: Text,
-    #[serde(default)]
-    new_string: Text,
-    #[serde(default)]
-    content: Lines,
-    #[serde(default)]
-    todos: Option<Vec<Lenient<plan::TodoInput>>>,
-    #[serde(default)]
-    subject: Text,
-    #[serde(default)]
-    status: Text,
-    #[serde(rename = "taskId", default)]
-    task_id: Text,
-}
-
-/// Claude Code's own account of a tool's answer (`toolUseResult`).
-#[derive(Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Outcome {
-    #[serde(rename = "type", default)]
-    kind: Text,
-    #[serde(default)]
-    structured_patch: Option<Vec<Patch>>,
-    /// A file written whole: its lines.
-    #[serde(default)]
-    content: Lines,
-    #[serde(default)]
-    status: Text,
-    #[serde(default)]
-    total_tool_use_count: Option<u64>,
-    /// A command gone on in the background: it has no answer yet.
-    #[serde(default)]
-    background_task_id: Text,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Patch {
-    #[serde(default)]
-    old_start: usize,
-    #[serde(default)]
-    new_start: usize,
-    #[serde(default)]
-    lines: Vec<String>,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Attachment {
-    #[serde(rename = "type", default)]
-    kind: Text,
-    #[serde(default)]
-    decision: Text,
-    #[serde(default)]
-    hook_event: Text,
-    #[serde(rename = "toolUseID", default)]
-    tool_use_id: Text,
-    #[serde(default)]
-    command_mode: Text,
-    #[serde(default)]
-    is_meta: Option<bool>,
-    #[serde(default)]
-    prompt: Option<Parts>,
 }
 
 #[cfg(test)]

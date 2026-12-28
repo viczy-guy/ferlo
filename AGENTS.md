@@ -34,7 +34,8 @@ permissions and answer questions. Read `docs/SPEC.md` before changing behavior.
   blocked call run once is still asked by the system
   (`src-tauri/src/question.rs`).
 - **Every text the user sees is in English and Portuguese** (#154): add its
-  key to both tables (`src/shared/i18n/en.ts`, `pt.ts`) and draw it with `t()`;
+  key to the same part of both tables (`src/shared/i18n/en/`, `pt/`) and draw
+  it with `t()`;
   `npm run check` fails when a table misses a key. Atlantis resource names
   are in `KINDS` (`src/island/atlantis/plans.ts`), both languages too. Rust draws only
   the menu-bar item, a suggestion's kind in its issue

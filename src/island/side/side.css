@@ -194,7 +194,7 @@
   overflow: hidden auto;
 }
 .main > * { flex: none; }
-/* `--enter-since`: drawn again while it comes in, it goes on from where it was (main.ts). */
+/* `--enter-since`: drawn again while it comes in, it goes on from where it was (open/open.ts). */
 .main--enter > * { animation: main-in 240ms var(--ease) var(--enter-since, 0ms) both; }
 .main--enter > :nth-child(2) { animation-delay: calc(30ms + var(--enter-since, 0ms)); }
 .main--enter > :nth-child(n + 3) { animation-delay: calc(60ms + var(--enter-since, 0ms)); }
@@ -237,7 +237,7 @@
 .stopped.tone-blue { --row-tone: var(--tone-blue); }
 .stopped .say-act { color: var(--row-tone, var(--tone-amber)); }
 
-/* Where a click led: lit for a moment, for the eye to find it (main.ts's LIT_MS). Drawn again meanwhile, it goes on from where it was. */
+/* Where a click led: lit for a moment, for the eye to find it (state.ts's LIT_MS). Drawn again meanwhile, it goes on from where it was. */
 .lit { animation: lit 1.8s ease var(--lit-since, 0s) both; }
 @keyframes lit { 0%, 45% { outline: 2px solid var(--brand); outline-offset: 0; } 100% { outline: 2px solid transparent; outline-offset: 0; } }
 

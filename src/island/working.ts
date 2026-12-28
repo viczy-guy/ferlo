@@ -1,6 +1,6 @@
 /**
  * Agents at work on the closed island (#226): the mascot works (the small
- * island draws the icons of who runs beside it, main.ts). The island hands in its sessions, their colors and the notices
+ * island draws the icons of who runs beside it, closed/closed.ts). The island hands in its sessions, their colors and the notices
  * standing, and redraws when a ✓ is due to go.
  */
 

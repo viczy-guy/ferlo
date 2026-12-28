@@ -163,7 +163,7 @@ export function approvalOut(approval: PendingApproval, name: string, more: numbe
     open: go,
     // The card's own guard: a press before it settled, or dragged onto a button, answers nothing.
     arm: (node) => {
-      // Seen, for the card's clock (main.ts: cardsOutOfSight).
+      // Seen, for the card's clock (draw.ts: cardsOutOfSight).
       node.classList.add("fl-balloon--card");
       notePresses(node, id);
       lightUp(node, id);

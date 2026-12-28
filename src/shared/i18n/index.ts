@@ -1,7 +1,8 @@
 /**
  * Every text the user sees, in English and in Portuguese (#154): the tables
- * are `en.ts` and `pt.ts`, which share their keys and shapes; TypeScript refuses
- * a text missing in either, and `npm run check` runs it. A new text goes in both.
+ * are `en.ts` and `pt.ts`, each in parts (`en/`, `pt/`), which share their keys
+ * and shapes; TypeScript refuses a text missing in either, and `npm run check`
+ * runs it. A new text goes in the same part of both.
  */
 
 import { en, type Messages } from "./en";

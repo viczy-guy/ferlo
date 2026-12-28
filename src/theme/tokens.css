@@ -172,7 +172,7 @@
 
   /* ---- Scales: four times (#244), eases, sizes --------------------------- */
   /* rápido: hover, press, a color; base: "Saved ✓", a tab, a menu; ilha: open,
-     close, resize (MORPH_MS in src/island/main.ts); giro: every spinning ring. */
+     close, resize (MORPH_MS in src/island/state.ts); giro: every spinning ring. */
   --fast: 120ms;
   --base: 200ms;
   --island: 360ms;

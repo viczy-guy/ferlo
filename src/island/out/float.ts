@@ -5,7 +5,7 @@
  * bot's kid; the mascot's own lines in a little bubble under it; the mini
  * player under the music's cover. All of it in one layer outside the island
  * (the island's ease clips what it holds), placed from the window's center,
- * which Rust keeps on the camera. View only: main.ts says what is out.
+ * which Rust keeps on the camera. View only: closed/floats.ts says what is out.
  */
 
 import { button, el } from "../../shared/dom";
