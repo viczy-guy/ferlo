@@ -20,6 +20,8 @@ follows [Semantic Versioning](https://semver.org).
   file. A new commit asks again only for the files it changed, and an approval
   is of the commit you saw. What does not fit in Ferlo is seen on GitHub, with
   a click.
+- A review sent from Ferlo is yours alone on GitHub: it no longer ends with
+  "Sent with Ferlo".
 
 ## [0.13.1] - 2026-12-28
 

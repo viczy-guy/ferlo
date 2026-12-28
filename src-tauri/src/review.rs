@@ -2,10 +2,7 @@
 //! island (#91): a write to GitHub on a click, as the account asked for its
 //! review, on a pull request Ferlo read (ADR 0007).
 
-use crate::{
-    github::{self, GhError, GithubState},
-    language, prefs,
-};
+use crate::github::{self, GhError, GithubState};
 use ferlo_core::{
     github::PullRequest,
     review::{
@@ -243,8 +240,7 @@ fn send(
     text: &str,
     commit: Option<&str>,
 ) -> Result<(), String> {
-    let mark = language::review_mark(language::current(&prefs::load()));
-    let body = review::body(verdict, text, mark).map_err(|e| e.to_string())?;
+    let body = review::body(verdict, text).map_err(|e| e.to_string())?;
     // Only one Ferlo read as asking this account for its review, the one
     // the box showed: never an address the page made up, nor another pull
     // request at it since.
@@ -252,7 +248,7 @@ fn send(
     let pull = state.asking(login, url, id).ok_or(NOT_ASKING)?;
     let _writing = Writing::start()?;
     let gh = github::find_gh().ok_or("GitHub CLI not found")?;
-    post(&gh, login, verdict, &body, commit, &pull, || {
+    post(&gh, login, verdict, body.as_deref(), commit, &pull, || {
         state.asking(login, url, id)
     })
 }
@@ -265,7 +261,7 @@ fn post(
     gh: &Path,
     login: &str,
     verdict: Verdict,
-    body: &str,
+    body: Option<&str>,
     commit: Option<&str>,
     pull: &PullRequest,
     now: impl Fn() -> Option<PullRequest>,
@@ -287,7 +283,7 @@ fn post(
         fields.push(format!("commit={commit}"));
     }
     fields.push(format!("event={}", verdict.event()));
-    fields.push(format!("body={body}"));
+    fields.extend(body.map(|body| format!("body={body}")));
     let response =
         github::graphql_with(gh, &token, review::MUTATION, &fields).map_err(|GhError(e)| e)?;
     if review::reviewed(&response, verdict, pull) {
@@ -601,13 +597,13 @@ mod tests {
     #[test]
     fn a_review_is_one_write_to_the_pull_requests_own_id_as_the_named_account() {
         let gh = fake_gh(MADE);
-        let body = "@file {owner} $id\n\nEnviado pelo [Ferlo](https://github.com/viczy-guy/ferlo).";
+        let body = "@file {owner} $id\n\nBoa!";
         assert_eq!(
             post(
                 &gh,
                 "voce",
                 Verdict::Approve,
-                body,
+                Some(body),
                 None,
                 &asked(),
                 || Some(asked())
@@ -630,6 +626,23 @@ mod tests {
     }
 
     #[test]
+    fn an_approval_without_words_goes_with_none() {
+        let gh = fake_gh(MADE);
+        assert_eq!(
+            post(&gh, "voce", Verdict::Approve, None, None, &asked(), || {
+                Some(asked())
+            }),
+            Ok(())
+        );
+        let calls = calls(&gh);
+        assert!(
+            calls.contains("[event=APPROVE]\ntoken=gho_fake123\n"),
+            "{calls}"
+        );
+        let _ = std::fs::remove_dir_all(gh.parent().unwrap());
+    }
+
+    #[test]
     fn an_approval_names_the_commit_that_was_seen_and_none_goes_once_another_came() {
         let head = "c".repeat(40);
         let gh = fake_gh(&MADE.replace(
@@ -641,7 +654,7 @@ mod tests {
                 &gh,
                 "voce",
                 Verdict::Approve,
-                "b",
+                Some("b"),
                 Some(commit),
                 &asked(),
                 || Some(asked()),
@@ -714,7 +727,7 @@ mod tests {
                 &gh,
                 "voce",
                 Verdict::RequestChanges,
-                "b",
+                Some("b"),
                 None,
                 &asked(),
                 || { Some(asked()) }
@@ -722,9 +735,15 @@ mod tests {
             Err("unexpected response from gh".into())
         );
         assert_eq!(
-            post(&gh, "-x", Verdict::Approve, "b", None, &asked(), || Some(
-                asked()
-            )),
+            post(
+                &gh,
+                "-x",
+                Verdict::Approve,
+                Some("b"),
+                None,
+                &asked(),
+                || Some(asked())
+            ),
             Err("invalid GitHub login".into())
         );
         let _ = std::fs::remove_dir_all(gh.parent().unwrap());
@@ -737,8 +756,15 @@ mod tests {
         other.node_id = "PR_kwDOOther".into();
         for now in [None, Some(other)] {
             assert_eq!(
-                post(&gh, "voce", Verdict::Approve, "b", None, &asked(), || now
-                    .clone()),
+                post(
+                    &gh,
+                    "voce",
+                    Verdict::Approve,
+                    Some("b"),
+                    None,
+                    &asked(),
+                    || now.clone()
+                ),
                 Err(NOT_ASKING.into())
             );
         }
@@ -746,9 +772,15 @@ mod tests {
         let mut unknown = asked();
         unknown.node_id = String::new();
         assert_eq!(
-            post(&gh, "voce", Verdict::Approve, "b", None, &unknown, || Some(
-                unknown.clone()
-            )),
+            post(
+                &gh,
+                "voce",
+                Verdict::Approve,
+                Some("b"),
+                None,
+                &unknown,
+                || Some(unknown.clone())
+            ),
             Err(NOT_ASKING.into())
         );
         let calls = calls(&gh);
@@ -858,12 +890,5 @@ mod tests {
         assert!(Writing::wait(Duration::from_secs(5)).is_ok());
         done.join().unwrap();
         assert!(Writing::start().is_ok());
-    }
-
-    #[test]
-    fn the_mark_links_to_ferlo_in_either_language() {
-        for lang in ["pt", "en"] {
-            assert!(language::review_mark(lang).contains(&format!("]({})", review::FERLO_URL)));
-        }
     }
 }
