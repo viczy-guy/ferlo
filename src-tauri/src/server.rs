@@ -4,7 +4,7 @@
 //! One task per connection. Malformed input is dropped silently — this is the
 //! untrusted boundary of the app.
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
 use cortex_core::{Decision, DecisionResponse, HookEvent};
@@ -12,13 +12,17 @@ use tauri::{AppHandle, Emitter, Manager};
 use tokio::io::{
     AsyncBufRead, AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader,
 };
-use tokio::sync::Semaphore;
+use tokio::sync::{Notify, Semaphore};
 
 use crate::state::{AppState, Blocking};
 
 pub const RULES_EVENT: &str = "cortex://rules";
 
 pub const STATE_EVENT: &str = "cortex://state";
+
+/// Whether the link with the agents is down (decision 51), on its own: the
+/// hooks' status can fail to read while it changes.
+pub const LINK_EVENT: &str = "cortex://link";
 
 /// Server-side guard: a parked connection is answered `Ask` after this long
 /// even if the janitor missed it. Longer than the relay's 110 s, shorter than
@@ -161,8 +165,14 @@ where
             emit_state(&app);
         } else {
             let state = app.state::<AppState>();
-            state.apply_event(&event);
-            emit_state(&app);
+            // What changed nothing on the island draws nothing.
+            if state.apply_event(&event) {
+                emit_state(&app);
+            }
+            // The relay logged a block: the island reads its log again (#14).
+            if event.protection == Some(cortex_core::protection::Level::Block) {
+                let _ = app.emit(crate::protection::EVENT, ());
+            }
         }
     }
 }
@@ -191,11 +201,87 @@ pub async fn janitor(app: AppHandle) {
 }
 
 // ---------------------------------------------------------------------------
+// Served again when it stops (decision 51).
+
+/// The endpoint was bound since the last stop: a stop after it starts the tries over.
+static SERVING: AtomicBool = AtomicBool::new(false);
+/// Down a while and not served again: the island says so.
+static LINK_DOWN: AtomicBool = AtomicBool::new(false);
+/// "Try now", from the island.
+static TRY_NOW: Notify = Notify::const_new();
+
+pub fn link_down() -> bool {
+    LINK_DOWN.load(Ordering::Relaxed)
+}
+
+/// The island's "Try now": the wait before the next try ends.
+pub fn try_now() {
+    TRY_NOW.notify_one();
+}
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64)
+}
+
+/// Bound again: what the island said goes.
+fn bound(app: &AppHandle) {
+    SERVING.store(true, Ordering::Relaxed);
+    if LINK_DOWN.swap(false, Ordering::Relaxed) {
+        let _ = app.emit(LINK_EVENT, false);
+    }
+}
+
+/// Serves the endpoint for as long as the app runs. Another copy serving it
+/// at launch ends this one. Served again, nothing at the endpoint is removed
+/// and nothing ends the app: it waits for the place to be free, and Home says
+/// so after a minute.
+pub async fn keep_serving(app: AppHandle) {
+    let mut failures: u32 = 0;
+    let mut down_since: Option<u64> = None;
+    let mut again = false;
+    loop {
+        let stopped = serve(app.clone(), again).await;
+        let first = !again;
+        again = true;
+        if let Err(err) = &stopped {
+            if first && is_already_served(err) {
+                eprintln!("cortex: another copy is already running; this one quits");
+                app.exit(0);
+                return;
+            }
+            eprintln!("cortex: hook endpoint stopped: {err}");
+        }
+        let now = now_ms();
+        if SERVING.swap(false, Ordering::Relaxed) {
+            failures = 0;
+            down_since = Some(now);
+        }
+        failures = failures.saturating_add(1);
+        let since = *down_since.get_or_insert(now);
+        if cortex_core::link::tell(since, now) && !LINK_DOWN.swap(true, Ordering::Relaxed) {
+            let _ = app.emit(LINK_EVENT, true);
+        }
+        let wait = Duration::from_millis(cortex_core::link::retry_after_ms(failures));
+        let _ = tokio::time::timeout(wait, TRY_NOW.notified()).await;
+    }
+}
+
+/// The endpoint's file is no longer the one bound: a cleaner removed it, so
+/// no agent can reach this listener.
+#[cfg(unix)]
+fn file_gone(path: &str, bound: u64) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    std::fs::symlink_metadata(path).map(|m| m.ino()).ok() != Some(bound)
+}
+
+// ---------------------------------------------------------------------------
 // Unix: a socket file reachable only by this user.
 
 #[cfg(unix)]
-pub async fn serve(app: AppHandle) -> std::io::Result<()> {
-    use std::os::unix::fs::PermissionsExt;
+pub async fn serve(app: AppHandle, again: bool) -> std::io::Result<()> {
+    use std::os::unix::fs::{FileTypeExt, MetadataExt, PermissionsExt};
     use tokio::net::UnixListener;
 
     let path = endpoint_path();
@@ -208,30 +294,56 @@ pub async fn serve(app: AppHandle) -> std::io::Result<()> {
     // or it is a socket left by a crash, which is removed and claimed.
     let listener = match UnixListener::bind(&path) {
         Ok(listener) => listener,
+        // Served again (decision 51): whatever holds the path stays; the next try waits for it to be free.
+        Err(e) if again => return Err(e),
         Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => {
             if answers(&path) {
                 return Err(already_served_error());
+            }
+            // Only a socket nobody answers on is ours to claim; any other file stays (decision 51).
+            if !std::fs::symlink_metadata(&path).is_ok_and(|m| m.file_type().is_socket()) {
+                return Err(std::io::Error::other(
+                    "the endpoint's path holds something else",
+                ));
             }
             let _ = std::fs::remove_file(&path);
             UnixListener::bind(&path)?
         }
         Err(e) => return Err(e),
     };
+    // The file just bound, before anything else: what the look below compares with.
+    let made = std::fs::symlink_metadata(&path)?;
+    if !made.file_type().is_socket() {
+        return Err(std::io::Error::other(
+            "the endpoint's path holds something else",
+        ));
+    }
+    let ino = made.ino();
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
+    bound(&app);
 
+    let look = Duration::from_millis(cortex_core::link::LOOK_EVERY_MS);
+    let mut next_look = tokio::time::Instant::now() + look;
     loop {
-        match listener.accept().await {
-            Ok((stream, _)) => {
-                let Ok(permit) = CONNECTIONS.try_acquire() else {
-                    continue;
-                };
-                let app = app.clone();
-                tokio::spawn(async move {
-                    handle_connection(stream, app).await;
-                    drop(permit);
-                });
+        // `accept` is cancel-safe: the deadline only lets the file be looked at on time.
+        match tokio::time::timeout_at(next_look, listener.accept()).await {
+            Ok(Ok((stream, _))) => {
+                if let Ok(permit) = CONNECTIONS.try_acquire() {
+                    let app = app.clone();
+                    tokio::spawn(async move {
+                        handle_connection(stream, app).await;
+                        drop(permit);
+                    });
+                }
             }
-            Err(_) => tokio::time::sleep(Duration::from_millis(100)).await,
+            Ok(Err(_)) => tokio::time::sleep(Duration::from_millis(100)).await,
+            Err(_) => {}
+        }
+        if tokio::time::Instant::now() >= next_look {
+            next_look = tokio::time::Instant::now() + look;
+            if file_gone(&path, ino) {
+                return Err(std::io::Error::other("hook endpoint file is gone"));
+            }
         }
     }
 }
@@ -240,7 +352,7 @@ pub async fn serve(app: AppHandle) -> std::io::Result<()> {
 // Windows: a per-user named pipe.
 
 #[cfg(windows)]
-pub async fn serve(app: AppHandle) -> std::io::Result<()> {
+pub async fn serve(app: AppHandle, again: bool) -> std::io::Result<()> {
     use tokio::net::windows::named_pipe::ServerOptions;
 
     let path = endpoint_path();
@@ -255,14 +367,17 @@ pub async fn serve(app: AppHandle) -> std::io::Result<()> {
         }
     };
     // Only one first instance can exist: failing to be it means another copy
-    // serves the pipe.
+    // serves the pipe. Served again (decision 51), it still asks to be the
+    // first, so it never joins another copy's pipe; this copy's own
+    // connections still open only delay the next try.
     let mut server = create(true).map_err(|e| {
-        if answers(&path) {
+        if !again && answers(&path) {
             already_served_error()
         } else {
             e
         }
     })?;
+    bound(&app);
 
     loop {
         // A client that came and went before this instance was waiting
@@ -325,7 +440,13 @@ mod pipe_security {
         ) -> i32;
     }
 
-    pub fn owner_only() -> std::io::Result<SecurityAttributes> {
+    /// Made once: serving the pipe again reuses it (decision 51).
+    static MADE: std::sync::OnceLock<SecurityAttributes> = std::sync::OnceLock::new();
+
+    pub fn owner_only() -> std::io::Result<&'static SecurityAttributes> {
+        if let Some(made) = MADE.get() {
+            return Ok(made);
+        }
         let sddl: Vec<u16> = OWNER_ONLY.encode_utf16().chain([0]).collect();
         let mut descriptor = std::ptr::null_mut();
         // SAFETY: `sddl` is NUL-terminated and alive during the call, and
@@ -342,11 +463,11 @@ mod pipe_security {
         if converted == 0 {
             return Err(std::io::Error::last_os_error());
         }
-        Ok(SecurityAttributes {
+        Ok(MADE.get_or_init(|| SecurityAttributes {
             length: std::mem::size_of::<SecurityAttributes>() as u32,
             descriptor,
             inherit_handle: 0,
-        })
+        }))
     }
 }
 
@@ -463,7 +584,15 @@ mod tests {
         assert!(answers(path_str), "a copy is listening");
         drop(listener);
         assert!(path.exists());
-        assert!(!answers(path_str), "a file left behind by a crash");
+        // A process another test starts at that instant may hold it a moment longer.
+        let left = (0..100).any(|_| {
+            let gone = !answers(path_str);
+            if !gone {
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+            gone
+        });
+        assert!(left, "a file left behind by a crash");
 
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -528,5 +657,26 @@ mod tests {
     #[test]
     fn request_ids_never_repeat() {
         assert_ne!(next_request_id(), next_request_id());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_removed_or_replaced_endpoint_file_is_gone() {
+        use std::os::unix::fs::MetadataExt;
+        let dir = std::env::temp_dir().join(format!("ferlo-link-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("endpoint");
+        let at = path.to_str().unwrap();
+        std::fs::write(&path, "").unwrap();
+        let ino = std::fs::metadata(&path).unwrap().ino();
+        assert!(!file_gone(at, ino));
+        // Another file in its place is not the one bound.
+        let other = dir.join("other");
+        std::fs::write(&other, "").unwrap();
+        std::fs::rename(&other, &path).unwrap();
+        assert!(file_gone(at, ino));
+        std::fs::remove_file(&path).unwrap();
+        assert!(file_gone(at, ino));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

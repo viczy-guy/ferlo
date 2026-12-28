@@ -233,9 +233,8 @@ pub(crate) mod tests {
 
     #[test]
     fn a_suggestion_is_one_post_to_ferlos_repository_as_the_named_account() {
-        let gh = fake_gh(
-            r#"{"number":312,"html_url":"https://github.com/viczy-guy/cortex/issues/312"}"#,
-        );
+        let gh =
+            fake_gh(r#"{"number":312,"html_url":"https://github.com/viczy-guy/ferlo/issues/312"}"#);
         let body = "@file {owner}\n\n---\n\nFerlo 0.12.0";
         assert_eq!(
             create(&gh, "ferlo-tester", "Ideia: a=b", body, || true),
@@ -249,7 +248,7 @@ pub(crate) mod tests {
         ));
         assert!(calls.contains(&format!(
             "[api]\n[--hostname]\n[github.com]\n[--method]\n[POST]\n\
-             [repos/viczy-guy/cortex/issues]\n[-f]\n[title=Ideia: a=b]\n[-f]\n[body={body}]\n\
+             [repos/viczy-guy/ferlo/issues]\n[-f]\n[title=Ideia: a=b]\n[-f]\n[body={body}]\n\
              token=gho_fake123\n"
         )));
         let _ = std::fs::remove_dir_all(gh.parent().unwrap());
@@ -271,9 +270,8 @@ pub(crate) mod tests {
 
     #[test]
     fn an_account_gone_while_its_token_was_read_sends_nothing() {
-        let gh = fake_gh(
-            r#"{"number":312,"html_url":"https://github.com/viczy-guy/cortex/issues/312"}"#,
-        );
+        let gh =
+            fake_gh(r#"{"number":312,"html_url":"https://github.com/viczy-guy/ferlo/issues/312"}"#);
         assert_eq!(
             create(&gh, "ferlo-tester", "t", "b", || false),
             Err(NOT_CONNECTED.into())
@@ -289,7 +287,7 @@ pub(crate) mod tests {
         assert!(with_text);
         assert!(url
             .as_str()
-            .starts_with("https://github.com/viczy-guy/cortex/issues/new?template=sugestao.yml&title=Ideia%3A+a+b&text=a+b%0Ac&about="));
+            .starts_with("https://github.com/viczy-guy/ferlo/issues/new?template=sugestao.yml&title=Ideia%3A+a+b&text=a+b%0Ac&about="));
         let text = "ж".repeat(suggestion::MAX_TEXT);
         let (url, with_text) = form_url("Ideia: ж", &text, about).unwrap();
         assert!(!with_text);

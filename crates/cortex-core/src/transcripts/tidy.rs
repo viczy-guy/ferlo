@@ -91,6 +91,17 @@ pub fn may_trash(live: bool, modified_ms: u64, now_ms: u64) -> bool {
     !live && now_ms.saturating_sub(modified_ms) >= QUIET_MS
 }
 
+/// Whether a conversation begun outside Ferlo (Cursor, the Claude app, a
+/// terminal) may go on from it (21/12): not while its hooks say it is at
+/// work (`at_work`); with none, not while it was written to in the last
+/// [`QUIET_MS`]. A time ahead of now is taken as now.
+pub fn may_go_on(at_work: Option<bool>, modified_ms: u64, now_ms: u64) -> bool {
+    match at_work {
+        Some(at_work) => !at_work,
+        None => now_ms.saturating_sub(modified_ms) >= QUIET_MS,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -178,5 +189,24 @@ mod tests {
             "written to just now"
         );
         assert!(!may_trash(false, now + 1_000, now), "a time ahead of now");
+    }
+
+    #[test]
+    fn a_conversation_begun_elsewhere_goes_on_only_once_it_stopped() {
+        let now = 10 * QUIET_MS;
+        assert!(may_go_on(Some(false), now, now), "its hooks say it stopped");
+        assert!(
+            !may_go_on(Some(true), now - 5 * QUIET_MS, now),
+            "its hooks say it is at work"
+        );
+        assert!(
+            may_go_on(None, now - QUIET_MS, now),
+            "no hooks, quiet for a minute"
+        );
+        assert!(
+            !may_go_on(None, now - QUIET_MS + 1, now),
+            "no hooks, written to just now"
+        );
+        assert!(!may_go_on(None, now + 1_000, now), "a time ahead of now");
     }
 }

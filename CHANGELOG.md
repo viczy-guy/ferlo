@@ -1,10 +1,327 @@
 # Changelog
 
-All notable changes to Cortex are documented here.
+All notable changes to Ferlo (Cortex until 0.10.0) are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com) and the project
 follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
+
+## [0.13.0] - 2026-12-28
+
+### Added
+
+- **The test build:** Settings → General says which build is in use, Main or
+  Test. On Test the whole app says so on top, and what is new shows with a
+  yellow flask: the Catalog, Your agents, Flows and Where it runs. "Back to
+  main" undoes it at once; nothing is installed or lost. Test versions arrive
+  through the app's own update, signed like the others, and the main ones
+  still arrive too. Main unless you change it.
+- **Catalog** (test build): everything Ferlo can use in one place, with what
+  is connected, what needs you, who uses each one and where its key lives; and
+  what is coming: your agents, flows, CAIPE, Backstage, Grafana, Docker rooms,
+  Kubernetes and your own MCP server.
+- **A suggestion, one click away:** the light bulb beside Ferlo's name opens
+  Suggestions, from any page.
+- **Balloons that say what matters:** a conversation comes out by its name and
+  says how it went: how long it took and how many files, its question, or the
+  step it stopped at. The border tells what happened; a question stays until
+  you answer it; a click on the balloon opens that conversation. Several that
+  finished show by their names, up to three, pull requests come by their title, and a
+  bot's balloon starts its answer. What Ferlo says by itself is first about what
+  waits for you.
+- **Ferlo's cube:** the new mascot, a deep 3D box seen from the front with
+  two eyes on its screen and a light in the color of what goes on. It writes
+  code while an agent works, hops under a "!" when something waits for you,
+  comes beaten up when something failed (cracked screen, an X eye, a bent
+  antenna with sparks, smoke), naps with a "z", drops in when it comes onto
+  the screen. On the closed island, beside
+  "Ferlo" in the open one, in what comes out of the island and in Settings.
+  It is the mascot of every install that never picked another one.
+- **The new island.** Closed, it says only what waits for you, one thing at
+  a time, with one number. The pointer over it only makes it breathe, a
+  little bigger and back; a click opens the talk with Ferlo under it, and
+  another opens it all, wider, with a sidebar: Home, Agents, PRs, Atlantis, the
+  Terminal and Settings. The line beside the sidebar makes it wider, or only icons
+  (#305).
+- **The small island:** beside the camera, the closed island keeps only the
+  mascot, with how many things wait on it, and the cover of what plays, in
+  wings as wide as the mascot. Who works, the JiraBot and Atlantis show when
+  you click it; with the pointer on the cover, a mini player under it: previous, play or pause,
+  next, the volume and the way to Music. On by default; Settings → Island
+  brings back the island with every sign.
+- **Agents by guide:** Claude Code, Codex and the JiraBot each with its own
+  pixel critter and a "+" to start a conversation; its conversations under it,
+  tied by a line in its color, each with a critter of its own that blinks,
+  walks, hops or shakes with what it does. The sidebar shows them under
+  Agents; a click there shows that conversation.
+- **Notes:** your Obsidian vault, picked in Settings → Notes, inside the
+  island: its folders, the last changed notes, a search of names and text,
+  the map of its links and a quick note into Inbox. A note opens beside the
+  list, read as in Obsidian (links, checkboxes that write, linked mentions)
+  or written block by block; Ferlo saves only over what it read, and says so
+  when Obsidian changed the note meanwhile. Folders starting with a dot never
+  show, and a note with a credential gets a warning and never goes to an AI
+  but masked.
+  The ObsidianBot answers about your notes, reading them itself, and about
+  anything else, saying when the answer did not come from them; a change it
+  proposes shows as a diff and is written only with your Accept.
+- **The ObsidianBot organizes your notes:** it proposes tags for the notes
+  without one (your way, in your words, or by subject, kind or project; asked
+  in any words, it picks what to do itself) and moves a folder's notes, or
+  one note, to another folder; each shows as a list you can unmark, and only
+  Allow writes the tags into the notes' properties or moves them, inside the
+  vault. Asked about exposed passwords or empty notes, Ferlo answers itself,
+  with no AI and never a value, and opens the vault's Health. "revisa…"
+  says what to improve in the notes of the folder you name. It reads the
+  notes it needs (it is told the vault's list and asks for more, each
+  credential masked) and does anything in the vault: creates, edits, adds
+  to, renames, moves, merges, splits and links notes, makes folders and
+  deletes a note to the Trash. Each change shows before and after, a delete
+  in red, and only Allow does it, inside the vault, never over a note.
+- **Notes' Favorites and Health:** star a note (☆) and put your favorites in
+  your order, with the last six you worked on under them. Health lists the
+  credentials Ferlo saw in your notes (kind, note and line, never the value),
+  to open where they are or mark as changed; the empty notes, to send to the
+  Trash after a question; and how many notes have no tag, with the way to
+  the ObsidianBot. A strip over the guides says what it found.
+- **Home:** what waits for you, each line one click from its exact place,
+  and × to mark it done, with Undo; then what happened today and yesterday,
+  kept on this computer only: a title, a time and where it leads. With the
+  keyboard, J and K walk the lines and E marks one done (#305).
+- **Tasks and reminders:** write one your way ("meeting with Ana tomorrow at
+  2pm, important", "every Monday at 10am review the board") and Ferlo reads
+  the day, the hour, the urgency and the repeat, with no AI. See them as a
+  list or as an agenda; a click opens one, with a description, steps and what
+  it is tied to: a pull request, a plan, a conversation. At its time the
+  island grows into a reminder, with Open, Put off and Done: a normal one
+  shows for a moment, an important one stays, an urgent one rings again until
+  you answer. They are in `Tarefas.md`, on this computer only (#307).
+- **JiraBot:** ask about your Jira cards and your Confluence pages in the
+  island, with your own account, through the Atlassian connector of your
+  Claude account. It reads freely and does anything there: comment, move,
+  edit or create a card, create a page, assign, link, log work… Each change
+  first shows you exactly what would go, on one card with No, Edit and
+  Allow; until then nothing is changed. It deletes only what you asked for,
+  on a red card that says it cannot be undone. A page or a card's
+  description is edited beside the conversation, by you or by its rewrite:
+  only what changed is written, and a picture, a mention or a macro stays
+  as it is. Copy any message,
+  and rewrite one of yours to ask again in its place. Its face is beside the
+  Terminal in Agents, too (#309). While it works, its face is on the closed
+  island, reading, with what it does now; when it is done it comes out with a
+  balloon of its own and a sound no other notice has (#313).
+- **Your conversations with the bots stay:** the JiraBot's and the
+  ObsidianBot's are kept on this computer, as Ferlo's, with credentials
+  masked, under *Conversations*. Each goes by itself 30 days after its last
+  message (Settings: 7, 30, 90 or never), unless you star it; 🗑 deletes one,
+  Settings deletes them all.
+- **Dress your mascot:** Settings › Personalization shows it big and live,
+  with nine 3D hats for the cube, colors for its body, screen, eyes and hat,
+  its moods and a surprise button.
+- **A conversation you can follow:** your message, one small window with what
+  the agent does now, with the code in colors as it is written and its plan,
+  and its answer. The steps fold into one line you open when you want them,
+  each change in green and red, and a card says which files changed.
+- **A pull request from the conversation:** "Create PR" shows what goes, with
+  the texts already written and who approves, and one click does the rest: the
+  branch, the commit, the push, the pull request and the request to approve.
+  Or just ask for it in the chat, naming who approves. Ferlo stops when a line
+  looks like a password, and never sends anything straight to the main branch.
+- **The project's folders beside the code:** every file of the conversation's
+  folder, what changed in amber and what is new in green, with a search by
+  name. The conversation, the folders and the code show side by side, and
+  either of the first two can be hidden.
+- **The code beside the conversation:** a click on a changed file opens it at
+  the right, with its branch, what is still out of the next commit and the
+  other files changed. **Edit** changes it right there, and saves only over
+  the text you opened. At its foot, the Terminal in that project's folder.
+- **Attach to any chat:** paste a picture, drop files on the chat or click
+  **+**, with Ferlo, the JiraBot, the ObsidianBot, Claude Code or Codex:
+  pictures, PDFs and text, 5 in a message, 10 MB each. The passwords found in
+  a text are hidden; a picture or a PDF goes as it is, and Ferlo says so the
+  first time. The copies leave Ferlo's folder with the conversation.
+- **Minimize, on every screen:** one button, always in the top right corner,
+  makes Ferlo small again; nothing stops, and opened again within half an
+  hour it is back on the same screen, where you were. In a chat with an
+  answer on its way, or a message not sent, a click outside no longer closes
+  it: Minimize does.
+- **Talk to Ferlo, in your own words:** one line can ask several things
+  ("remind me tomorrow at 9 to review PR 812 and ask Ana and Bruno for a
+  review"). Ferlo's AI only picks steps from a closed list (a task, a note,
+  the ObsidianBot, the JiraBot, an agent, a PR, a review, an analysis,
+  Cleanup, music); what reads or opens runs by itself, step by step, and
+  what changes something waits on its card for your click. The JiraBot and
+  the ObsidianBot also talk normally: they answer anything in their scope,
+  say when an answer did not come from your notes or your Jira, and the
+  ObsidianBot organizes your notes the way you write it. It is a
+  conversation: your messages and its answers stay one under the other, so
+  "open it" or "and the other card?" follow from what came before; the bots
+  go on with their own conversation while it is the same one, and their
+  answers show whole, with links that open beside. "New conversation" starts
+  over; the earlier ones are under "Conversations", on this computer only,
+  with credentials masked, each with a 🗑 and Undo. When the JiraBot is on
+  another question, Ferlo offers to send yours as soon as it ends. A delete
+  in Jira or your notes happens only when the message you type asks for it.
+  Ferlo has a page of his own: a click on his face or his name at the top of
+  the sidebar opens it, with the same conversation full height, the kept ones
+  beside it, and the model he thinks with at the top (Haiku, Sonnet, Opus or
+  one of your Codex models; Codex answers read-only, with no tools). He also
+  opens any page, a note, a card or a PR by name. He sees your tasks, so
+  "reschedule my late tasks" works: he picks a day and an hour for each and
+  changes them at once, with one Undo. He also
+  changes a task's priority, repeat, name, description and steps, marks it
+  done or open again, moves it to tomorrow, or deletes it (a red card); when
+  several fit, he asks which.
+- **Music:** the Spotify on your Mac, on the island. What plays is at the
+  sidebar's foot, with pause and next; Music has the cover, the place in the
+  song, the volume, shuffle, what played lately, and repeat: off, the list, or
+  only this song. Three bars move on the closed island while it plays; paused,
+  the song stays there to play again until Spotify closes. Pressing
+  play opens Spotify with no window, and it can close by itself after ten
+  minutes paused, to give its memory back. The Mac asks you once (#314).
+  Signed in to Spotify once, in Settings, there is what comes next too: a list
+  that rolls, with each song's cover, from what played to the end of the
+  playlist, and a click goes to any of them. It asks for Premium and a free
+  app of your own on Spotify's site; Ferlo can only read what plays, what
+  comes next and your lists, and the key stays in the Mac's Keychain (#315).
+  Play and pause change on the click, and the songs a click skips over stay
+  in the list, fainter, instead of leaving it. A song picked in Ferlo no
+  longer leaves Spotify's window open when it had none in sight (#316).
+- **Smooth:** on the Mac the island moves at the screen's own rate (up to 240
+  frames a second, not 60). An agent's step no longer redraws the whole
+  island: elsewhere nothing moves, and in Agents only its row's words change.
+  Agents keep their places (whoever waits for you on top, then the newest
+  conversation), and spinners go on turning instead of starting over (#316).
+- **Cleanup:** what takes your disk and your memory, in the sidebar. Build
+  folders, `node_modules` of idle projects and caches go to the Trash once
+  you confirm the list; what cannot be undone (Docker's unused images,
+  emptying the Trash) is never marked for you and is asked twice. What an
+  agent left running can be stopped, and any open app quit, never by force.
+  Nothing goes by itself (#310). Disk and Memory are two buttons, each with
+  its own below, and Ferlo can warn you: memory at its limit, disk almost
+  full, something an agent left running. Each has its switch (#312).
+- **Settings inside the island:** every setting in its own section, with how
+  things are on top and a search that leads to the very setting. They are the
+  same pages as before, now by subject: Personalization, General, Tasks and
+  agenda, Agents, Reviewer, GitHub, Cleanup, Music and Suggestions. What leaves you less protected (disconnecting
+  Claude Code, quitting) is asked by the system itself, in its own window.
+  Cleanup's has two new lists: the folders where it looks for projects, and
+  the ones it never enters (#311).
+- **The analysis of a pull request:** when someone asks for your review,
+  Claude Code can read it first and say the risk, why, and what to look at,
+  with file and line. Off until you turn it on (PRs offers it once, or
+  Settings → Reviewer): it uses your Claude Code account, once per commit. It
+  has no tools, warns in red about a text trying to influence it, and never
+  says whether to approve: that stays your click (#266, #305).
+- **PRs open in place:** a click on a pull request's row shows its checks,
+  what was said on it, Reply…, Approve… and Request changes…, without
+  leaving the island (#305).
+- **A pull request at a glance:** who asks by their photo, its robots beside
+  the title, its state in color, and a purple ✓ with the hour on the ones
+  that merged. Today's stay in the list; the ones before, behind a click (#305).
+- **Who notifies you:** for each person and robot, choose Notify, List only
+  or Hide, in PRs → Who notifies you (with a search) or in "⋯" on their pull
+  request. New people notify; new robots, such as the ones that update
+  dependencies, only stand in the list. A mention always reaches you (#308).
+- **The robots on a pull request:** the checks, Cursor, a code analysis and
+  Atlantis, each with its own image in a ring that says how it is: running,
+  failed, a comment still open, done. Open the pull request to see what each
+  one says, with Cursor's comment and the line of code it is about, without
+  going to GitHub (#308).
+
+- **When Ferlo stops by itself**, it keeps when, which version and where in
+  its code, only on this computer and without the error's words. At the next
+  launch Home says so, and a click writes it in a suggestion for you to read
+  and send (#305).
+
+- **Security notes** (Agents › Security): per kind of action, Free, Ask or
+  Block; files an agent never reads; commands of yours; who each note applies
+  to. Everything comes free; once, "Use the recommended". Ferlo's hook blocks,
+  or has Claude Code ask, exactly what you chose, even with Ferlo closed;
+  what it blocked shows under the note and in the day, with "allow once",
+  and a credential in a blocked command is masked. Loosening a note is
+  saved on your click, with Undo; "allow once" is asked by the system (#14).
+- **Ferlo runs his own app:** ask in your words and he changes any option of
+  Settings, a bot's model, your favorites, and makes or changes an agent of
+  yours, at once, with Undo on its card. Deleting an agent or old
+  conversations waits for your click on a red card. He makes a security rule
+  stricter; a looser one he does not do for you, and opens the page on that
+  rule.
+- **About you:** Ferlo asks two short questions the first time, both can be
+  skipped: what to call you and what helps him answer you. Settings › About
+  you changes them; a password or a key pasted there is not kept.
+- **An agent of yours** can have its own model, and be read-only.
+- **Who weighs on your Mac's memory:** the warning now says it, by app, with
+  a button to quit it or to end the tool servers old conversations left
+  running. It also comes when the Mac is tight for 5 minutes with much of its
+  memory on the disk, once an hour at most.
+
+### Changed
+
+- Settings are only inside the island: the window of their own, with its
+  Overview, is gone. The menu bar, What's new and opening Ferlo again open
+  the island on them. The mascot's walk after the mouse and the "Create an
+  agent" cards, not ready yet, left too.
+- Settings → Appearance no longer asks how the island shows the agents at
+  work, nor how the box to ask one appears: who runs always shows beside the
+  mascot, and the box always has everyone in a row.
+- The island's cards are nearly black with a thin line around them, and the
+  Atlantis timeline is larger, in Atlantis's light blue while it runs (#305).
+- Atlantis on a pull request is one of its robots now, instead of a line of
+  text: a click says what the plan creates, changes and destroys, with Run
+  plan and Apply…, which still asks first (#308).
+- The island's Terminal has its own place in the sidebar, as tall as the
+  island, with a green dot while it runs (#305).
+- Lighter: the Terminal's code is read only when you open it, the open island
+  is drawn again only when what it shows changed, and the mascot's eyes rest
+  while nobody is there (#305).
+- Lighter with agents at work: what moves on the island is moved by the
+  graphics card, at a third of the processor it took or less, and Ferlo no
+  longer reads again, several times a second, what did not change.
+- A notice that comes while you write to Ferlo, or with the mini player open,
+  goes under it with who tells it, instead of over it.
+- The mascot's screen in Settings no longer freezes: each small hat, mood and
+  mascot is a flat picture of the 3D one, and only the big one and the one on
+  the closed island move.
+- **At rest:** closed, with nothing going on and the mouse far for half a
+  minute, the island stops moving but for a blink. The mouse coming near, or
+  anything new, wakes it at once.
+- On a permission, **Always** moved into "⋯ Always…", which says exactly what
+  it would allow before you allow it; Allow is now "Allow once" (#305).
+- Opening a review request, a failure or changes asked on GitHub no longer
+  clears it: it waits until it is over, or until you mark it done. What you
+  marked done stays done after a restart (#305).
+- Settings → Island no longer orders the tabs: the sidebar has one order
+  (#305).
+
+### Fixed
+
+- A permission with a very long command keeps its answers in view, in the
+  balloon too: the command scrolls in its own box, with its line breaks and a
+  scroll bar that is always there, and stays where you were reading.
+- An agent that waits for you is no longer forgotten after 30 minutes, and one
+  that finished no longer tells it twice: the reminder Claude Code sends a
+  minute later, like a sign-in done or a usage limit lifted, is not "waiting
+  for you" (#305).
+- A click on the island (Allow, a pull request) is no longer lost when an
+  agent takes a step while you press (#305).
+- On macOS, an island left blank after the computer slept comes back by itself
+  (#305).
+- A command that prints without end in the island's Terminal no longer fills
+  the memory: it waits for the screen, as in any terminal (#305).
+- The last line of the island's Terminal is no longer cut at the bottom of its
+  box (#305).
+- Looking for Claude Code and Codex gives up after 5 seconds when your shell
+  hangs at login, and tries again later instead of saying "not found" until a
+  restart (#305).
+- The same agent finishing again within 10 minutes rings as usual, not with
+  the quiet "tic" (#305).
+- Notes in a small island: the sentence over the tabs is on one line, and the
+  last tab is no longer cut.
+- A conversation that finishes and then asks something no longer keeps the ✓
+  on its critter: it shows "!".
+- Windows: when a hook of yours refuses a commit, its words come alone, without
+  Git's warnings on line ends.
 
 ## [0.12.1] - 2026-12-14
 

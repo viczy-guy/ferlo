@@ -255,7 +255,7 @@ pub fn read_codex(line: &str) -> Vec<Update> {
 
 /// Codex runs each command through a login shell (`/bin/zsh -lc '…'`):
 /// what is shown is the command inside.
-fn unwrap_shell(command: &str) -> &str {
+pub(crate) fn unwrap_shell(command: &str) -> &str {
     for flag in [" -lc '", " -c '"] {
         if let Some(at) = command.find(flag) {
             let shell = &command[..at];

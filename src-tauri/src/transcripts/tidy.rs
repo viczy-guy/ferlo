@@ -16,7 +16,7 @@ use std::collections::HashSet;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::time::UNIX_EPOCH;
+use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager};
 
 /// Ferlo's own list of the hidden ones, in its data folder.
@@ -126,6 +126,34 @@ pub async fn conversations_trash(
     .map_err(|e| e.to_string())
 }
 
+/// When conversation `file` was last written (`modified`), or a helper's
+/// file of it. Not known (its own, or a helper's that cannot be looked at):
+/// taken as just now, so it stays.
+pub(super) fn written_ms(
+    file: &Path,
+    modified: Option<SystemTime>,
+    agent: Agent,
+    now_ms: u64,
+) -> u64 {
+    // Claude Code's helpers, in `<id>/subagents/`: a long one writes only its own file.
+    let mut newest = modified;
+    if agent == Agent::Claude {
+        match std::fs::read_dir(file.with_extension("").join("subagents")) {
+            Ok(entries) => {
+                for entry in entries {
+                    let at = entry.ok().and_then(|e| e.metadata().ok()?.modified().ok());
+                    newest = newest.zip(at).map(|(a, b)| a.max(b));
+                }
+            }
+            Err(e) if matches!(e.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {}
+            Err(_) => newest = None,
+        }
+    }
+    newest
+        .and_then(|at| at.duration_since(UNIX_EPOCH).ok())
+        .map_or(now_ms, |since| since.as_millis() as u64)
+}
+
 /// What became of conversation `file`: moved only when it is still a file
 /// there, stopped, and gone from there once `trash` answered.
 fn trashed(
@@ -144,25 +172,8 @@ fn trashed(
         Err(e) if e.kind() == ErrorKind::NotFound => return Trashed::Gone,
         _ => return Trashed::Failed,
     };
-    // Claude Code's helpers, in `<id>/subagents/`: a long one writes only its own file.
     let helpers = file.with_extension("");
-    let mut newest = modified;
-    if agent == Agent::Claude {
-        match std::fs::read_dir(helpers.join("subagents")) {
-            Ok(entries) => {
-                for entry in entries {
-                    let at = entry.ok().and_then(|e| e.metadata().ok()?.modified().ok());
-                    newest = newest.zip(at).map(|(a, b)| a.max(b));
-                }
-            }
-            Err(e) if matches!(e.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {}
-            Err(_) => newest = None,
-        }
-    }
-    // Not known (its own, or a helper's that cannot be looked at): taken as just now, so it stays.
-    let modified_ms = newest
-        .and_then(|at| at.duration_since(UNIX_EPOCH).ok())
-        .map_or(now_ms, |since| since.as_millis() as u64);
+    let modified_ms = written_ms(&file, modified, agent, now_ms);
     if !may_trash(live, modified_ms, now_ms) {
         return Trashed::Running;
     }
@@ -185,7 +196,7 @@ fn trashed(
 
 /// Finder's Trash, with "Put Back".
 #[cfg(target_os = "macos")]
-fn move_to_trash(path: &Path) -> Result<(), String> {
+pub(crate) fn move_to_trash(path: &Path) -> Result<(), String> {
     use tauri_nspanel::objc2::rc::autoreleasepool;
     use tauri_nspanel::objc2_foundation::{NSFileManager, NSString, NSURL};
     let path = path.to_str().ok_or("not UTF-8")?;
@@ -201,11 +212,11 @@ fn move_to_trash(path: &Path) -> Result<(), String> {
 #[cfg(windows)]
 mod recycle_bin;
 #[cfg(windows)]
-use recycle_bin::move_to_trash;
+pub(crate) use recycle_bin::move_to_trash;
 
 /// The desktop's Trash, through GLib's `gio`, which never deletes.
 #[cfg(all(unix, not(target_os = "macos")))]
-fn move_to_trash(path: &Path) -> Result<(), String> {
+pub(crate) fn move_to_trash(path: &Path) -> Result<(), String> {
     use std::process::Stdio;
     // An absolute path (checked before): never taken for an option.
     let status = std::process::Command::new("gio")

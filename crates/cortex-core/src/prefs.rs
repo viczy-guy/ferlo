@@ -1,8 +1,10 @@
 //! Versioned, opt-in application preferences.
+use crate::cleanup::warn::DISK_UNDER;
 use crate::github::{is_valid_login, MAX_ACCOUNTS};
 use crate::look::is_color;
 use crate::notices::is_notice_switch;
-use crate::placement::{is_offset, is_position, open_size, CENTER};
+use crate::placement::{is_offset, is_position, open_size, side_width, CENTER};
+use crate::tasks::{MEETING_LEADS, URGENT_AGAIN};
 use serde_json::Value;
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Prefs {
@@ -13,8 +15,12 @@ pub struct Prefs {
     pub github_notices_off: Vec<String>,
     /// Signed update checks (ADR 0004); `None` until the user answers the first-run question.
     pub updates: Option<bool>,
+    /// Also the test versions, before everybody gets them (27/12).
+    pub test_builds: bool,
     /// The island's mascot, one of [`MASCOTS`]; `None` is the default.
     pub mascot: Option<String>,
+    /// The mascot moved to the cube once ([`move_to_cube`], 22/12).
+    pub mascot_cube: Option<bool>,
     /// Island notice sounds; `None` means on.
     pub sound: Option<bool>,
     /// The lively mascot (#145); `None` means on.
@@ -36,25 +42,21 @@ pub struct Prefs {
     pub color_main: Option<String>,
     pub color_body: Option<String>,
     pub color_bandana: Option<String>,
+    /// What the cube wears (23/12).
+    pub dress: crate::look::Dress,
     /// The opening's animation and its sound (#194); `None` means on. Its
     /// mascot swap went in 0.12.0 (#264): an `opening_swap` saved before is
     /// left unread.
     pub opening: Option<bool>,
     pub opening_sound: Option<bool>,
-    /// How the box appears (#86), one of [`BOX_LAYOUTS`]; `None` is the row.
-    pub box_layout: Option<String>,
     /// The open island's size dragged by its grip (#221), width and height;
     /// `None` is the size as it comes.
     pub island_size: Option<[f64; 2]>,
-    /// How the closed island shows an agent at work (#226), one of
-    /// [`WORKING_LOOKS`]; `None` is the ring.
-    pub working: Option<String>,
+    /// The open island's sidebar, as its line dragged it; `None` is as it comes.
+    pub island_side: Option<u16>,
     /// The mascot's size on the island (#254), one of [`MASCOT_SIZES`];
     /// `None` is small.
     pub mascot_size: Option<String>,
-    /// The open island's tabs in the order the user dragged them (#255),
-    /// each of [`ISLAND_TABS`] once; `None` is the factory order.
-    pub island_tabs: Option<Vec<String>>,
     /// Notices alike join until you look (#258); `None` means on.
     pub join_notices: Option<bool>,
     /// The notices' sounds (#259): the family, one of [`SOUND_FAMILIES`]
@@ -65,21 +67,83 @@ pub struct Prefs {
     pub sound_volume: Option<u8>,
     pub sound_for: Option<String>,
     pub quiet_hours: Option<bool>,
-}
-
-/// The row of icons over the box, one field alone, or a fan out of the island.
-pub const BOX_LAYOUTS: [&str; 3] = ["row", "field", "fan"];
-
-pub fn is_box_layout(layout: &str) -> bool {
-    BOX_LAYOUTS.contains(&layout)
-}
-
-/// The agent's icon in a turning ring, the mascot at work, a light round
-/// the edge, or only the notices (as before #226).
-pub const WORKING_LOOKS: [&str; 4] = ["ring", "mascot", "light", "quiet"];
-
-pub fn is_working_look(look: &str) -> bool {
-    WORKING_LOOKS.contains(&look)
+    /// Tasks (#307): how long before a meeting to tell, one of
+    /// [`MEETING_LEADS`] (`None` is 10 minutes); every how many minutes an
+    /// urgent reminder sounds again, one of [`URGENT_AGAIN`] (`None` is 5);
+    /// and whether it sounds in the quiet hours (`None` means yes).
+    pub task_lead: Option<u16>,
+    pub task_again: Option<u8>,
+    pub task_quiet: Option<bool>,
+    /// Cleanup's warnings (#312): memory short, disk almost full (`None` is
+    /// on) and what an agent left running (`None` is off); under how many GB
+    /// free, one of [`DISK_UNDER`]; and when the disk was last told of.
+    pub warn_memory: Option<bool>,
+    pub warn_disk: Option<bool>,
+    pub warn_left: Option<bool>,
+    pub warn_disk_under: Option<u8>,
+    pub disk_told: Option<u64>,
+    /// The music (#314): on the island, and its bars on the closed one (`None`
+    /// is on for both); Spotify opened with its window, and closed after ten
+    /// minutes paused (`None` is off for both).
+    pub music: Option<bool>,
+    pub music_bars: Option<bool>,
+    pub music_window: Option<bool>,
+    pub music_closes: Option<bool>,
+    /// The version of Ferlo the Mac last let ask things of Spotify: another
+    /// one would be asked about again, and only a click of yours may do that.
+    pub music_allowed: Option<String>,
+    /// Your app at Spotify's site (#315), and whether you are signed in there:
+    /// the key itself is in the Mac's Keychain, never here.
+    pub music_client: Option<String>,
+    pub music_signed: Option<bool>,
+    /// The small island beside the camera: only the mascot and the music's
+    /// cover, in wings as wide as the mascot (`None` is on).
+    pub island_small: Option<bool>,
+    /// The mascot says something by itself now and then (21/12, "Ele fala
+    /// sozinho"); `None` is on.
+    pub talks: Option<bool>,
+    /// Ferlo's model when you talk to it (`crate::talk::TALK_MODELS`; `None` is Haiku).
+    pub talk_model: Option<String>,
+    /// The ObsidianBot's model (`crate::notes::bot::BOT_MODELS`; `None` is Sonnet).
+    pub bot_model: Option<String>,
+    /// Days a conversation is kept (23/12), one of [`crate::kept::DAYS`].
+    pub chats_days: Option<u16>,
+    /// The model a new conversation with Claude Code, and with the Codex,
+    /// starts with (21/12): "" is the agent's own; `None`, the last one picked
+    /// in the box, as before.
+    pub new_claude_model: Option<String>,
+    pub new_codex_model: Option<String>,
+    /// Notes (20/12): the Obsidian vault picked in Settings, its real path;
+    /// and whether a note clicked opens in Obsidian (`None` is here).
+    pub notes_vault: Option<String>,
+    pub notes_obsidian: Option<bool>,
+    /// The ObsidianBot on (`None`); off, it reads nothing.
+    pub notes_bot: Option<bool>,
+    /// The open island's sidebar as you dragged it (20/12): its sections and
+    /// its groups (`g:work`); inside Agents, its guides and its bots. `None`
+    /// is the factory's order.
+    pub side_order: Option<Vec<String>>,
+    pub guide_order: Option<Vec<String>>,
+    pub bot_order: Option<Vec<String>>,
+    /// Agents in the sidebar folded to its name (`None` is open).
+    pub agents_folded: Option<bool>,
+    /// Notas (21/12): the notes you starred, in your order, and the
+    /// credentials you said you changed (`crate::notes::health`).
+    pub note_favs: Option<Vec<String>>,
+    pub notes_changed: Option<Vec<crate::notes::health::Changed>>,
+    /// The cards and pages you starred in the JiraBot (21/12), in your
+    /// order: each one's address, key and title only.
+    pub jira_favs: Vec<crate::jira::favs::Fav>,
+    /// The news last walked through on the island (22/12, "0.13"): one id per
+    /// release line, so a dev build of it does not show them again.
+    pub news_seen: Option<String>,
+    /// "Sobre você" (23/12, `crate::you`): your name, what you told of
+    /// yourself, and whether the first conversation asked for them.
+    pub you_name: Option<String>,
+    pub you_about: Option<String>,
+    pub you_met: Option<bool>,
+    /// The JiraBot's model, one of Claude Code's (23/12); `None` is Sonnet.
+    pub jira_model: Option<String>,
 }
 
 /// The mascot on the island 18, 24 or 30 points tall (#254).
@@ -108,18 +172,6 @@ pub const MAX_VOLUME: u8 = 100;
 
 /// The open island's tabs, in the factory order (#255).
 pub const ISLAND_TABS: [&str; 4] = ["notices", "agents", "prs", "atlantis"];
-
-/// Each of [`ISLAND_TABS`] once: a tab cannot be hidden, nor shown twice.
-pub fn is_tab_order(order: &[&str]) -> bool {
-    order.len() == ISLAND_TABS.len() && ISLAND_TABS.iter().all(|tab| order.contains(tab))
-}
-
-/// The order kept: none for the factory one, so a later factory order
-/// reaches whoever never dragged a tab.
-pub fn kept_tab_order(order: &[&str]) -> Option<Vec<String>> {
-    (is_tab_order(order) && order != ISLAND_TABS)
-        .then(|| order.iter().map(|&tab| tab.to_owned()).collect())
-}
 
 /// English and Portuguese, for now (#154).
 pub const LANGUAGES: [&str; 2] = ["en", "pt"];
@@ -163,16 +215,30 @@ pub fn language(prefs: &Prefs, system_locale: &str) -> &'static str {
 }
 
 /// The mascot gallery; "none" hides the mascot.
-pub const MASCOTS: [&str; 22] = [
-    "sticker", "bandana", "bolt", "ferret", "pixel", "neon", "cursor", "monogram", "firefly",
-    "eyes", "lens", "owl", "cat", "ghost", "robot", "mustache", "penguin", "skull", "ninja",
-    "bunny", "samurai", "none",
+pub const MASCOTS: [&str; 23] = [
+    "cube", "sticker", "bandana", "bolt", "ferret", "pixel", "neon", "cursor", "monogram",
+    "firefly", "eyes", "lens", "owl", "cat", "ghost", "robot", "mustache", "penguin", "skull",
+    "ninja", "bunny", "samurai", "none",
 ];
-/// What preferences without a pick show: every install from before 0.10.0.
-pub const DEFAULT_MASCOT: &str = "eyes";
+/// Ferlo's own mascot (22/12): what preferences without a pick show.
+pub const DEFAULT_MASCOT: &str = "cube";
 /// Saved on the first launch of a new install (#193), so nobody's mascot
 /// changes by itself.
-pub const NEW_INSTALL_MASCOT: &str = "sticker";
+pub const NEW_INSTALL_MASCOT: &str = "cube";
+
+/// The cube became Ferlo's mascot (22/12): preferences that never had
+/// another pick move to it, once. The Sticker is what a new install saved by
+/// itself (#193), so it moves too: one picked by hand cannot be told apart,
+/// and is picked again in Settings. Any other pick stays.
+pub fn move_to_cube(prefs: &mut Prefs) {
+    if prefs.mascot_cube.is_some() {
+        return;
+    }
+    prefs.mascot_cube = Some(true);
+    if matches!(prefs.mascot.as_deref(), None | Some("sticker")) {
+        prefs.mascot = Some(DEFAULT_MASCOT.into());
+    }
+}
 
 pub fn is_mascot(name: &str) -> bool {
     MASCOTS.contains(&name)
@@ -188,6 +254,21 @@ pub fn is_version(text: &str) -> bool {
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '+'))
 }
+
+/// A folder as the system names it, absolute, with no control characters,
+/// and short enough for the preferences file (4 KB in all). Where it leads
+/// is the app's to check.
+pub fn is_folder_path(path: &str) -> bool {
+    (2..=512).contains(&path.len())
+        && !path.chars().any(char::is_control)
+        && (path.starts_with('/') || path.get(1..3) == Some(":\\"))
+}
+
+/// The most `prefs.json` may weigh: anything larger is not Ferlo's. Room for
+/// every setting at its longest (the test below), escapes in the vault
+/// included, the notes starred, the credentials changed and the JiraBot's
+/// favorites (21/12).
+pub const MAX_PREFS_BYTES: u64 = 64 * 1024;
 
 pub fn prefs_from_json(json: &str) -> Prefs {
     checked_prefs_from_json(json).unwrap_or_default()
@@ -234,6 +315,15 @@ pub fn checked_prefs_from_json(json: &str) -> Option<Prefs> {
             .filter(|c| is_color(c))
             .map(str::to_ascii_lowercase)
     };
+    // A look too: a broken order is the factory's again.
+    let order = |key: &str| {
+        let names: Vec<String> = v[key]
+            .as_array()?
+            .iter()
+            .map(|n| n.as_str().map(str::to_owned))
+            .collect::<Option<_>>()?;
+        crate::guides::kept_order(&names)
+    };
     // A notice, not a permission: an unknown name is left out.
     let mut github_notices_off: Vec<String> = Vec::new();
     for name in v["github_notices_off"].as_array().into_iter().flatten() {
@@ -248,7 +338,9 @@ pub fn checked_prefs_from_json(json: &str) -> Option<Prefs> {
         github_hidden,
         github_notices_off,
         updates,
+        test_builds: v["test_builds"].as_bool().unwrap_or(false),
         mascot,
+        mascot_cube: v.get("mascot_cube").and_then(Value::as_bool),
         sound: v.get("sound").and_then(Value::as_bool),
         lively: v.get("lively").and_then(Value::as_bool),
         launch_at_login: v.get("launch_at_login").and_then(Value::as_bool),
@@ -275,16 +367,9 @@ pub fn checked_prefs_from_json(json: &str) -> Option<Prefs> {
         color_main: color("color_main"),
         color_body: color("color_body"),
         color_bandana: color("color_bandana"),
+        dress: crate::look::Dress::read(&v["dress"]),
         opening: v.get("opening").and_then(Value::as_bool),
         opening_sound: v.get("opening_sound").and_then(Value::as_bool),
-        box_layout: v["box_layout"]
-            .as_str()
-            .filter(|s| is_box_layout(s))
-            .map(str::to_owned),
-        working: v["working"]
-            .as_str()
-            .filter(|s| is_working_look(s))
-            .map(str::to_owned),
         mascot_size: v["mascot_size"]
             .as_str()
             .filter(|s| is_mascot_size(s))
@@ -303,14 +388,61 @@ pub fn checked_prefs_from_json(json: &str) -> Option<Prefs> {
             .filter(|s| is_sound_scope(s))
             .map(str::to_owned),
         quiet_hours: v.get("quiet_hours").and_then(Value::as_bool),
-        island_tabs: v["island_tabs"].as_array().and_then(|tabs| {
-            let mut order: Vec<&str> = tabs.iter().map(Value::as_str).collect::<Option<_>>()?;
-            // The Conversations tab went in 0.12.0 (#263): an order dragged before keeps the rest.
-            if let Some(at) = order.iter().position(|&tab| tab == "chats") {
-                order.remove(at);
-            }
-            kept_tab_order(&order)
-        }),
+        task_lead: MEETING_LEADS
+            .into_iter()
+            .find(|&n| v["task_lead"].as_u64() == Some(n.into())),
+        task_again: URGENT_AGAIN
+            .into_iter()
+            .find(|&n| v["task_again"].as_u64() == Some(n.into())),
+        task_quiet: v.get("task_quiet").and_then(Value::as_bool),
+        warn_memory: v.get("warn_memory").and_then(Value::as_bool),
+        warn_disk: v.get("warn_disk").and_then(Value::as_bool),
+        warn_left: v.get("warn_left").and_then(Value::as_bool),
+        warn_disk_under: DISK_UNDER
+            .into_iter()
+            .find(|&n| v["warn_disk_under"].as_u64() == Some(n.into())),
+        disk_told: v["disk_told"].as_u64(),
+        music: v.get("music").and_then(Value::as_bool),
+        music_bars: v.get("music_bars").and_then(Value::as_bool),
+        music_window: v.get("music_window").and_then(Value::as_bool),
+        music_closes: v.get("music_closes").and_then(Value::as_bool),
+        music_allowed: v["music_allowed"]
+            .as_str()
+            .filter(|s| s.len() <= 40)
+            .map(str::to_owned),
+        music_client: v["music_client"]
+            .as_str()
+            .filter(|id| crate::music::site::is_client_id(id))
+            .map(str::to_owned),
+        music_signed: v.get("music_signed").and_then(Value::as_bool),
+        island_small: v.get("island_small").and_then(Value::as_bool),
+        talks: v.get("talks").and_then(Value::as_bool),
+        talk_model: v["talk_model"]
+            .as_str()
+            .filter(|m| crate::talk::is_talk_model(m))
+            .map(str::to_owned),
+        chats_days: v["chats_days"]
+            .as_u64()
+            .and_then(|days| u16::try_from(days).ok())
+            .filter(|days| crate::kept::DAYS.contains(days)),
+        bot_model: v["bot_model"]
+            .as_str()
+            .filter(|m| crate::notes::bot::BOT_MODELS.contains(m))
+            .map(str::to_owned),
+        new_claude_model: v["new_claude_model"]
+            .as_str()
+            .filter(|m| crate::requests::valid_model(m))
+            .map(str::to_owned),
+        new_codex_model: v["new_codex_model"]
+            .as_str()
+            .filter(|m| crate::requests::valid_model(m))
+            .map(str::to_owned),
+        notes_vault: v["notes_vault"]
+            .as_str()
+            .filter(|s| is_folder_path(s))
+            .map(str::to_owned),
+        notes_obsidian: v.get("notes_obsidian").and_then(Value::as_bool),
+        notes_bot: v.get("notes_bot").and_then(Value::as_bool),
         // A look too: a broken size is the size as it comes.
         island_size: match v["island_size"].as_array().map(Vec::as_slice) {
             Some([w, h]) => w
@@ -319,16 +451,301 @@ pub fn checked_prefs_from_json(json: &str) -> Option<Prefs> {
                 .and_then(|(w, h)| open_size(w, h)),
             _ => None,
         },
+        island_side: v["island_side"].as_f64().and_then(side_width),
+        side_order: order("side_order"),
+        guide_order: order("guide_order"),
+        bot_order: order("bot_order"),
+        agents_folded: v.get("agents_folded").and_then(Value::as_bool),
+        note_favs: v["note_favs"].as_array().and_then(|favs| {
+            let paths: Vec<String> = favs
+                .iter()
+                .map(|p| p.as_str().map(str::to_owned))
+                .collect::<Option<_>>()?;
+            crate::notes::health::kept_favs(&paths)
+        }),
+        notes_changed: v["notes_changed"].as_array().and_then(|list| {
+            let list: Vec<crate::notes::health::Changed> = list
+                .iter()
+                .map(|one| {
+                    Some(crate::notes::health::Changed {
+                        path: one["path"].as_str()?.to_owned(),
+                        kind: one["kind"].as_str()?.to_owned(),
+                    })
+                })
+                .collect::<Option<_>>()?;
+            crate::notes::health::kept_changed(&list)
+        }),
+        // A broken list costs only the favorites.
+        jira_favs: crate::jira::favs::favs_from(&v["jira_favs"]).unwrap_or_default(),
+        news_seen: v["news_seen"]
+            .as_str()
+            .filter(|s| is_version(s))
+            .map(str::to_owned),
+        you_name: v["you_name"].as_str().and_then(crate::you::name),
+        you_about: v["you_about"]
+            .as_str()
+            .and_then(|text| crate::you::about(text).ok().flatten()),
+        you_met: v.get("you_met").and_then(Value::as_bool),
+        jira_model: v["jira_model"]
+            .as_str()
+            .filter(|m| crate::requests::is_slug(m))
+            .map(str::to_owned),
     })
 }
 
 pub fn prefs_to_json(prefs: &Prefs) -> String {
-    serde_json::json!({"version":1,"github":prefs.github,"github_hidden":prefs.github_hidden,"github_notices_off":prefs.github_notices_off,"updates":prefs.updates,"mascot":prefs.mascot,"sound":prefs.sound,"lively":prefs.lively,"launch_at_login":prefs.launch_at_login,"island_position":prefs.island_position,"island_offset":prefs.island_offset,"island_screen":prefs.island_screen,"last_version":prefs.last_version,"language":prefs.language,"color_main":prefs.color_main,"color_body":prefs.color_body,"color_bandana":prefs.color_bandana,"opening":prefs.opening,"opening_sound":prefs.opening_sound,"box_layout":prefs.box_layout,"island_size":prefs.island_size,"working":prefs.working,"mascot_size":prefs.mascot_size,"island_tabs":prefs.island_tabs,"join_notices":prefs.join_notices,"sound_family":prefs.sound_family,"sound_volume":prefs.sound_volume,"sound_for":prefs.sound_for,"quiet_hours":prefs.quiet_hours})
-        .to_string()
+    let mut v = serde_json::json!({"version":1,"github":prefs.github,"github_hidden":prefs.github_hidden,"github_notices_off":prefs.github_notices_off,"updates":prefs.updates,"test_builds":prefs.test_builds,"mascot":prefs.mascot,"sound":prefs.sound,"lively":prefs.lively,"launch_at_login":prefs.launch_at_login,"island_position":prefs.island_position,"island_offset":prefs.island_offset,"island_screen":prefs.island_screen,"last_version":prefs.last_version,"language":prefs.language,"color_main":prefs.color_main,"color_body":prefs.color_body,"color_bandana":prefs.color_bandana,"opening":prefs.opening,"opening_sound":prefs.opening_sound,"island_size":prefs.island_size,"island_side":prefs.island_side,"mascot_size":prefs.mascot_size,"join_notices":prefs.join_notices,"sound_family":prefs.sound_family,"sound_volume":prefs.sound_volume,"sound_for":prefs.sound_for,"quiet_hours":prefs.quiet_hours,"task_lead":prefs.task_lead,"task_again":prefs.task_again,"task_quiet":prefs.task_quiet,"warn_memory":prefs.warn_memory,"warn_disk":prefs.warn_disk,"warn_left":prefs.warn_left,"warn_disk_under":prefs.warn_disk_under,"disk_told":prefs.disk_told,"music":prefs.music,"music_bars":prefs.music_bars,"music_window":prefs.music_window,"music_closes":prefs.music_closes,"music_allowed":prefs.music_allowed,"music_client":prefs.music_client,"music_signed":prefs.music_signed,"island_small":prefs.island_small,"talks":prefs.talks,"talk_model":prefs.talk_model,"bot_model":prefs.bot_model,"chats_days":prefs.chats_days,"notes_vault":prefs.notes_vault,"notes_obsidian":prefs.notes_obsidian});
+    // Apart: one more key in the object above passes the macro's recursion limit.
+    v["side_order"] = serde_json::json!(prefs.side_order);
+    v["guide_order"] = serde_json::json!(prefs.guide_order);
+    v["bot_order"] = serde_json::json!(prefs.bot_order);
+    v["agents_folded"] = serde_json::json!(prefs.agents_folded);
+    v["notes_bot"] = serde_json::json!(prefs.notes_bot);
+    v["new_claude_model"] = serde_json::json!(prefs.new_claude_model);
+    v["new_codex_model"] = serde_json::json!(prefs.new_codex_model);
+    v["note_favs"] = serde_json::json!(prefs.note_favs);
+    v["notes_changed"] = serde_json::json!(prefs.notes_changed);
+    v["jira_favs"] = serde_json::json!(prefs.jira_favs);
+    v["mascot_cube"] = serde_json::json!(prefs.mascot_cube);
+    v["dress"] = serde_json::json!(prefs.dress);
+    v["news_seen"] = serde_json::json!(prefs.news_seen);
+    v["you_name"] = serde_json::json!(prefs.you_name);
+    v["you_about"] = serde_json::json!(prefs.you_about);
+    v["you_met"] = serde_json::json!(prefs.you_met);
+    v["jira_model"] = serde_json::json!(prefs.jira_model);
+    v.to_string()
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_tasks_choices_round_trip_and_unknown_ones_are_the_factorys() {
+        let p = Prefs {
+            task_lead: Some(0),
+            task_again: Some(15),
+            task_quiet: Some(false),
+            ..Prefs::default()
+        };
+        assert_eq!(prefs_from_json(&prefs_to_json(&p)), p);
+        let odd = prefs_from_json(r#"{"version":1,"task_lead":7,"task_again":-5,"task_quiet":1}"#);
+        assert_eq!(odd, Prefs::default());
+    }
+
+    #[test]
+    fn what_you_told_of_yourself_round_trips_and_a_credential_there_is_left_out() {
+        let p = Prefs {
+            you_name: Some("Ana".into()),
+            you_about: Some("Cuido do Atlantis.\nResposta curta.".into()),
+            you_met: Some(true),
+            jira_model: Some("sonnet".into()),
+            ..Prefs::default()
+        };
+        assert_eq!(prefs_from_json(&prefs_to_json(&p)), p);
+        let odd = r#"{"version":1,"github":true,"you_name":7,"you_about":"senha: hunter2hunter2","jira_model":"--yolo"}"#;
+        assert_eq!(
+            prefs_from_json(odd),
+            Prefs {
+                github: true,
+                ..Prefs::default()
+            }
+        );
+    }
+
+    #[test]
+    fn the_talk_model_round_trips_and_an_unknown_one_is_haiku() {
+        let p = Prefs {
+            talk_model: Some("none".into()),
+            bot_model: Some("opus".into()),
+            chats_days: Some(0),
+            ..Prefs::default()
+        };
+        assert_eq!(prefs_from_json(&prefs_to_json(&p)), p);
+        assert_eq!(
+            prefs_from_json(r#"{"version":1,"talk_model":"gpt"}"#).talk_model,
+            None
+        );
+        // Opus and a Codex model (23/12); a Codex one that is no model's id is not kept.
+        for model in ["opus", "codex:gpt-5.2-codex"] {
+            let p = Prefs {
+                talk_model: Some(model.into()),
+                ..Prefs::default()
+            };
+            assert_eq!(prefs_from_json(&prefs_to_json(&p)), p);
+        }
+        assert_eq!(
+            prefs_from_json(r#"{"version":1,"talk_model":"codex:--yolo"}"#).talk_model,
+            None
+        );
+        assert_eq!(
+            prefs_from_json(r#"{"version":1,"bot_model":"none"}"#).bot_model,
+            None
+        );
+    }
+
+    #[test]
+    fn the_models_new_conversations_start_with_round_trip_and_a_flag_is_none() {
+        let p = Prefs {
+            new_claude_model: Some("opus".into()),
+            new_codex_model: Some(String::new()),
+            ..Prefs::default()
+        };
+        assert_eq!(prefs_from_json(&prefs_to_json(&p)), p);
+        let odd = prefs_from_json(
+            r#"{"version":1,"new_claude_model":"--dangerously-skip-permissions","new_codex_model":7}"#,
+        );
+        assert_eq!((odd.new_claude_model, odd.new_codex_model), (None, None));
+    }
+
+    #[test]
+    fn the_sidebars_orders_round_trip_and_a_broken_one_is_the_factorys() {
+        let p = Prefs {
+            side_order: Some(vec!["agents".into(), "notices".into(), "g:work".into()]),
+            guide_order: Some(vec!["codex".into(), "claude-code".into()]),
+            bot_order: Some(vec!["jira".into()]),
+            agents_folded: Some(true),
+            ..Prefs::default()
+        };
+        assert_eq!(prefs_from_json(&prefs_to_json(&p)), p);
+        let odd = r#"{"version":1,"github":true,"side_order":["a","a"],"guide_order":"x","bot_order":[1],"agents_folded":"yes"}"#;
+        let read = prefs_from_json(odd);
+        assert!(read.github, "a broken order cost the other settings");
+        assert_eq!(
+            read,
+            Prefs {
+                github: true,
+                ..Prefs::default()
+            }
+        );
+    }
+
+    /// Paths of quotes (escaped, so twice as long) until no more fit.
+    fn longest_favs() -> Vec<String> {
+        let mut favs = Vec::new();
+        for i in 0.. {
+            let mut more = favs.clone();
+            more.push(format!("{}{i}.md", "\"".repeat(1000)));
+            match crate::notes::health::kept_favs(&more) {
+                Some(kept) => favs = kept,
+                None => return favs,
+            }
+        }
+        favs
+    }
+
+    fn longest_changed() -> Vec<crate::notes::health::Changed> {
+        let mut list = Vec::new();
+        for i in 0..64 {
+            let path = format!("{}{i}.md", "\"".repeat(1000));
+            list = crate::notes::health::mark_changed(&list, &path, "url_password", true).unwrap();
+        }
+        list
+    }
+
+    #[test]
+    fn the_notes_starred_and_the_credentials_changed_round_trip_and_broken_ones_go() {
+        let p = Prefs {
+            note_favs: Some(vec!["Infra/Runbook.md".into(), "Alertas.md".into()]),
+            notes_changed: crate::notes::health::mark_changed(&[], "Acessos.md", "aws", true),
+            ..Prefs::default()
+        };
+        assert_eq!(prefs_from_json(&prefs_to_json(&p)), p);
+        assert!(!prefs_to_json(&p).contains("AKIA"), "a kind, never a value");
+        let odd = r#"{"version":1,"github":true,"note_favs":["../x.md"],"notes_changed":[{"path":"a.md","kind":"senha"}]}"#;
+        assert_eq!(
+            prefs_from_json(odd),
+            Prefs {
+                github: true,
+                ..Prefs::default()
+            }
+        );
+    }
+
+    #[test]
+    fn the_jira_favorites_round_trip_and_a_broken_list_costs_only_them() {
+        let fav = crate::jira::favs::Fav {
+            url: "https://acme.atlassian.net/browse/PROJ-4".into(),
+            key: "PROJ-4".into(),
+            title: "Acesso ao banco".into(),
+            page: false,
+        };
+        let p = Prefs {
+            jira_favs: vec![fav],
+            ..Prefs::default()
+        };
+        assert_eq!(prefs_from_json(&prefs_to_json(&p)), p);
+        let odd =
+            prefs_from_json(r#"{"version":1,"github":true,"jira_favs":[{"url":"http://x.y/z"}]}"#);
+        assert!(odd.github && odd.jira_favs.is_empty());
+    }
+
+    #[test]
+    fn who_never_picked_moves_to_the_cube_once_and_another_pick_stays() {
+        for before in [None, Some("sticker")] {
+            let mut p = Prefs {
+                mascot: before.map(str::to_owned),
+                ..Prefs::default()
+            };
+            move_to_cube(&mut p);
+            assert_eq!(p.mascot.as_deref(), Some("cube"));
+            assert_eq!(prefs_from_json(&prefs_to_json(&p)), p);
+            // Moved once: the Sticker picked afterwards stays.
+            p.mascot = Some("sticker".into());
+            move_to_cube(&mut p);
+            assert_eq!(p.mascot.as_deref(), Some("sticker"));
+        }
+        let mut picked = Prefs {
+            mascot: Some("owl".into()),
+            ..Prefs::default()
+        };
+        move_to_cube(&mut picked);
+        assert_eq!(picked.mascot.as_deref(), Some("owl"));
+        assert_eq!(picked.mascot_cube, Some(true));
+    }
+
+    #[test]
+    fn the_notes_vault_round_trips_and_an_odd_one_is_none() {
+        let p = Prefs {
+            notes_vault: Some("/Users/a/Cofre".into()),
+            notes_obsidian: Some(true),
+            notes_bot: Some(false),
+            ..Prefs::default()
+        };
+        assert_eq!(prefs_from_json(&prefs_to_json(&p)), p);
+        assert!(is_folder_path("C:\\Users\\a\\Cofre"));
+        for odd in [r#""Cofre""#, r#""/a\nb""#, "3", r#""/""#] {
+            let json = format!(r#"{{"version":1,"notes_vault":{odd}}}"#);
+            assert_eq!(prefs_from_json(&json).notes_vault, None, "{odd}");
+        }
+    }
+
+    #[test]
+    fn the_small_island_round_trips_and_an_odd_one_is_the_factorys() {
+        let p = Prefs {
+            island_small: Some(false),
+            ..Prefs::default()
+        };
+        assert_eq!(prefs_from_json(&prefs_to_json(&p)), p);
+        assert_eq!(
+            prefs_from_json(r#"{"version":1,"island_small":"no"}"#),
+            Prefs::default()
+        );
+    }
+
+    #[test]
+    fn the_warnings_choices_round_trip_and_unknown_ones_are_the_factorys() {
+        let p = Prefs {
+            warn_memory: Some(false),
+            warn_disk: Some(true),
+            warn_left: Some(true),
+            warn_disk_under: Some(50),
+            disk_told: Some(1_800_000_000_000),
+            ..Prefs::default()
+        };
+        assert_eq!(prefs_from_json(&prefs_to_json(&p)), p);
+        let odd = r#"{"version":1,"warn_memory":1,"warn_disk_under":7,"disk_told":"x"}"#;
+        assert_eq!(prefs_from_json(odd), Prefs::default());
+    }
 
     #[test]
     fn a_dragged_island_offset_round_trips_and_a_broken_one_is_the_middle() {
@@ -447,6 +864,23 @@ mod tests {
     }
 
     #[test]
+    fn test_versions_round_trip_and_anything_else_is_the_main_ones() {
+        let p = Prefs {
+            updates: Some(true),
+            test_builds: true,
+            ..Prefs::default()
+        };
+        assert_eq!(prefs_from_json(&prefs_to_json(&p)), p);
+        for json in [
+            r#"{"version":1,"github":false,"updates":true}"#,
+            r#"{"version":1,"github":false,"updates":true,"test_builds":"yes"}"#,
+        ] {
+            let prefs = prefs_from_json(json);
+            assert_eq!((prefs.updates, prefs.test_builds), (Some(true), false));
+        }
+    }
+
+    #[test]
     fn the_mascot_round_trips_and_an_unknown_one_keeps_the_rest() {
         let p = Prefs {
             github: true,
@@ -474,6 +908,11 @@ mod tests {
             color_bandana: Some("#fde047".into()),
             opening: Some(false),
             opening_sound: Some(false),
+            dress: crate::look::Dress {
+                hat: Some("crown".into()),
+                eyes: Some("#5eead4".into()),
+                ..Default::default()
+            },
             ..Prefs::default()
         };
         assert_eq!(prefs_from_json(&prefs_to_json(&p)), p);
@@ -502,50 +941,69 @@ mod tests {
             last_version: Some("10.10.10-beta.10".into()),
             language: Some("pt".into()),
             github_notices_off: crate::notices::NOTICE_SWITCHES.map(String::from).to_vec(),
-            box_layout: Some("field".into()),
             island_size: Some([1234.5, 678.25]),
-            working: Some("mascot".into()),
             mascot_size: Some("large".into()),
-            island_tabs: kept_tab_order(&["prs", "notices", "agents", "atlantis"]),
             join_notices: Some(false),
             sound_family: Some("glass".into()),
             sound_volume: Some(100),
             sound_for: Some("needs".into()),
             quiet_hours: Some(true),
+            side_order: Some(
+                (0..crate::guides::MAX_ORDER)
+                    .map(|i| format!("{i:0>24}"))
+                    .collect(),
+            ),
+            guide_order: Some(
+                (0..crate::guides::MAX_ORDER)
+                    .map(|i| format!("{i:0>24}"))
+                    .collect(),
+            ),
+            bot_order: Some(
+                (0..crate::guides::MAX_ORDER)
+                    .map(|i| format!("{i:0>24}"))
+                    .collect(),
+            ),
+            agents_folded: Some(true),
+            notes_bot: Some(false),
+            new_claude_model: Some("m".repeat(40)),
+            new_codex_model: Some("m".repeat(40)),
+            notes_vault: Some(format!("/{}", "\\".repeat(511))),
+            note_favs: Some(longest_favs()),
+            notes_changed: Some(longest_changed()),
+            jira_favs: (0..crate::jira::favs::MAX_FAVS)
+                .map(|i| crate::jira::favs::Fav {
+                    url: format!("https://acme.atlassian.net/wiki/{i:0>268}"),
+                    key: "\"".repeat(64),
+                    title: "𝄞".repeat(120),
+                    page: true,
+                })
+                .collect(),
+            news_seen: Some("1".repeat(32)),
+            you_name: Some("\"".repeat(40)),
+            you_about: Some("\"".repeat(crate::you::MAX_ABOUT)),
             ..p
         };
-        assert!(prefs_to_json(&full).len() < 4096);
+        assert!((prefs_to_json(&full).len() as u64) < MAX_PREFS_BYTES);
     }
 
     #[test]
-    fn the_box_layout_round_trips_and_an_unknown_one_is_the_row() {
-        for layout in BOX_LAYOUTS {
-            let p = Prefs {
-                github: true,
-                box_layout: Some(layout.into()),
-                ..Prefs::default()
-            };
-            assert_eq!(prefs_from_json(&prefs_to_json(&p)), p);
-        }
-        let unknown = prefs_from_json(r#"{"version":1,"github":true,"box_layout":"grid"}"#);
-        assert!(unknown.github);
-        assert_eq!(unknown.box_layout, None);
-        assert!(!is_box_layout("Row"));
+    fn the_mascot_talks_alone_until_turned_off_and_round_trips() {
+        assert_eq!(prefs_from_json(r#"{"version":1}"#).talks, None);
+        let p = Prefs {
+            talks: Some(false),
+            ..Prefs::default()
+        };
+        assert_eq!(prefs_from_json(&prefs_to_json(&p)), p);
     }
 
     #[test]
-    fn the_working_look_round_trips_and_an_unknown_one_is_the_ring() {
-        for look in WORKING_LOOKS {
-            let p = Prefs {
-                github: true,
-                working: Some(look.into()),
-                ..Prefs::default()
-            };
-            assert_eq!(prefs_from_json(&prefs_to_json(&p)), p);
-        }
-        let unknown = prefs_from_json(r#"{"version":1,"github":true,"working":"sparkles"}"#);
-        assert_eq!(unknown.working, None);
-        assert!(!is_working_look("Ring"));
+    fn a_working_look_and_a_box_layout_saved_before_are_left_unread() {
+        // Both choices went on 24/12: who works always shows, the box is always its row.
+        let old = r#"{"version":1,"github":true,"working":"quiet","box_layout":"fan"}"#;
+        let p = prefs_from_json(old);
+        assert_eq!(p, prefs_from_json(r#"{"version":1,"github":true}"#));
+        let saved = prefs_to_json(&p);
+        assert!(!saved.contains("working") && !saved.contains("box_layout"));
     }
 
     #[test]
@@ -626,65 +1084,6 @@ mod tests {
         let broken = prefs_from_json(r#"{"version":1,"github":true,"github_notices_off":"all"}"#);
         assert!(broken.github && broken.github_notices_off.is_empty());
         assert_eq!(crate::notices::NOTICE_SWITCHES.len(), 5);
-    }
-
-    #[test]
-    fn a_dragged_tab_order_round_trips_and_a_broken_one_is_the_factory_one() {
-        let dragged = ["prs", "notices", "agents", "atlantis"];
-        let p = Prefs {
-            github: true,
-            island_tabs: kept_tab_order(&dragged),
-            ..Prefs::default()
-        };
-        assert_eq!(p.island_tabs.as_deref().map(<[String]>::len), Some(4));
-        assert_eq!(prefs_from_json(&prefs_to_json(&p)), p);
-        for broken in [
-            r#"["prs","notices","agents"]"#,
-            r#"["prs","prs","agents","atlantis"]"#,
-            r#"["prs","notices","agents","atlantis","reviews"]"#,
-            r#"["prs","notices","agents",5]"#,
-            r#""prs""#,
-        ] {
-            let json = format!(r#"{{"version":1,"github":true,"island_tabs":{broken}}}"#);
-            let read = prefs_from_json(&json);
-            // Only the order is dropped, not the file.
-            assert!(read.github && read.island_tabs.is_none(), "{broken}");
-        }
-        // The factory order is no choice: kept as none.
-        assert!(is_tab_order(&ISLAND_TABS));
-        assert_eq!(kept_tab_order(&ISLAND_TABS), None);
-        assert!(!is_tab_order(&["notices", "agents", "prs", "Atlantis"]));
-    }
-
-    #[test]
-    fn an_order_dragged_with_the_conversations_tab_keeps_the_rest() {
-        let read = |order: &str| {
-            let p = prefs_from_json(&format!(
-                r#"{{"version":1,"github":true,"island_tabs":{order}}}"#
-            ));
-            assert!(p.github, "{order}");
-            p.island_tabs
-        };
-        assert_eq!(
-            read(r#"["prs","chats","notices","agents","atlantis"]"#),
-            Some(vec![
-                "prs".into(),
-                "notices".into(),
-                "agents".into(),
-                "atlantis".into()
-            ])
-        );
-        // What is left is the factory order: none kept.
-        assert_eq!(
-            read(r#"["notices","chats","agents","prs","atlantis"]"#),
-            None
-        );
-        // Still each tab once: one missing, or the old tab twice.
-        assert_eq!(read(r#"["prs","chats","notices","agents"]"#), None);
-        assert_eq!(
-            read(r#"["prs","chats","chats","notices","agents","atlantis"]"#),
-            None
-        );
     }
 
     #[test]
@@ -774,6 +1173,19 @@ mod tests {
             assert_eq!(prefs.last_version, None);
         }
         assert!(is_version("1.0.0-beta.2+build.7"));
+    }
+
+    #[test]
+    fn the_news_seen_round_trips_and_an_odd_one_shows_them_again() {
+        assert_eq!(prefs_from_json(r#"{"version":1}"#).news_seen, None);
+        let p = Prefs {
+            news_seen: Some("0.13".into()),
+            ..Prefs::default()
+        };
+        assert_eq!(prefs_from_json(&prefs_to_json(&p)), p);
+        let odd = prefs_from_json(r#"{"version":1,"github":true,"news_seen":"0.13 <b>"}"#);
+        assert!(odd.github);
+        assert_eq!(odd.news_seen, None);
     }
 
     #[test]

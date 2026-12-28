@@ -63,7 +63,7 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
 
       - name: Rust — tests
-        run: cargo test --workspace
+        run: cargo test --workspace --no-fail-fast
 
       # Left out of a local run: they use the machine's own Recycle Bin, its C$
       # share and, alone in a process of its own, its setting to delete at once.

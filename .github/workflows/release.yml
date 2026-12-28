@@ -3,6 +3,11 @@ name: Release
 # Pushing a tag `vX.Y.Z` builds the installers on the three platforms and
 # attaches them, with their SHA-256 checksums, to a DRAFT GitHub release.
 # A human reviews the draft and publishes it.
+# A tag `vX.Y.Z-N` is a test version (ADR 0004): the draft is a pre-release,
+# which `releases/latest` never names. N is a number only, or the .msi does
+# not build. Publishing it, put its manifest where the testers' copies look:
+#   gh release download vX.Y.Z-N -p latest.json
+#   gh release upload test-channel latest.json --clobber
 # Running it by hand (workflow_dispatch) builds, signs and checks the same
 # files without creating the release: a dry run that publishes nothing.
 # Either way, the Linux and Windows packages are installed and started on
@@ -440,7 +445,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          test_version=()
+          case "${GITHUB_REF_NAME}" in *-*) test_version=(--prerelease) ;; esac
           gh release create "${GITHUB_REF_NAME}" out/* \
             --repo "${GITHUB_REPOSITORY}" \
-            --draft --verify-tag --generate-notes \
+            --draft "${test_version[@]}" --verify-tag --generate-notes \
             --title "Ferlo ${GITHUB_REF_NAME}"

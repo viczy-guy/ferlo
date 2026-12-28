@@ -5,6 +5,8 @@
 
 import { el } from "../shared/dom";
 import type { SessionView } from "../shared/ipc";
+import { modelFace } from "./critter/faces";
+import { type CritterState, FAMILY } from "./critter/shape";
 import { RANK } from "./notices/arrivals";
 
 /** One meaning per color, on the mascot and the border at once. */
@@ -48,9 +50,12 @@ export function topTone(tones: Iterable<Tone>): Tone {
   return top;
 }
 
-/** Whoever needs you first, then the most recent. */
+/** The newest conversation first, as they started: an agent's step moves nobody (#316). */
+export const byStart = (sessions: readonly SessionView[]): SessionView[] => [...sessions].sort((a, b) => b.started_at_ms - a.started_at_ms);
+
+/** Whoever needs you first, then the newest conversation. */
 export function byUrgency(sessions: SessionView[], tone: (s: SessionView) => Tone): SessionView[] {
-  return [...sessions].sort((a, b) => RANK[tone(b)] - RANK[tone(a)] || b.last_event_ms - a.last_event_ms);
+  return byStart(sessions).sort((a, b) => RANK[tone(b)] - RANK[tone(a)]);
 }
 
 /**
@@ -86,13 +91,31 @@ export function agentColorClass(agent: string): string {
   return `agent-c${hash % PALETTE}`;
 }
 
-/** The agent's glyph on its color, in place of its initials (#195): its name is the label, for a pointer and a screen reader. */
-export function agentIcon(agent: string, label = agentName(agent)): HTMLElement {
-  const node = el("span", `tag ${agentColorClass(agent)}`);
+/** The agent's color itself, for what paints in it rather than on it: its critter. */
+export function agentColor(agent: string): string {
+  const kind = agentColorClass(agent);
+  const palette = /^agent-c(\d)$/.exec(kind);
+  return palette ? `var(--agent-${Number(palette[1]) + 1})` : `var(--${kind})`;
+}
+
+/**
+ * The agent's face (21/12, P:1234): a tile in its color, its dark screen, two
+ * eyes; Claude Code's orange eyes, the Codex's blue, any other's white. It
+ * moves with `state`, the most urgent of its conversations, at `size` points
+ * (16 in a line, 22 in a list, 48 atop its page). Its name is the label, for
+ * a pointer and a screen reader.
+ */
+export function agentIcon(agent: string, label = agentName(agent), state: CritterState = "idle", size = 16): HTMLElement {
+  let hash = 0;
+  for (const ch of agent) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  const node = modelFace(state, size, hash);
+  const color = agentColor(agent);
+  const family = Object.hasOwn(FAMILY, color) ? FAMILY[color] : undefined;
+  node.style.setProperty("--face-own", family ? `var(--fam-${family}-1)` : color);
+  if (family) node.style.setProperty("--face-own-eye", `var(--fam-${family}-eye-1)`);
   node.title = label;
   node.setAttribute("role", "img");
   node.setAttribute("aria-label", label);
-  node.append(agentGlyph(agent));
   return node;
 }
 
@@ -107,12 +130,6 @@ export function agentGlyph(agent: string): SVGSVGElement {
   path.setAttribute("d", glyph?.glyph ?? ANY_GLYPH);
   svg.append(path);
   return svg;
-}
-
-export function agentTag(session: SessionView, tone: Tone, label: string): HTMLElement {
-  const node = agentIcon(session.key.agent, `${agentName(session.key.agent)} · ${label}`);
-  node.append(el("span", `tag-dot tone-${tone}`));
-  return node;
 }
 
 const SVG = "http://www.w3.org/2000/svg";

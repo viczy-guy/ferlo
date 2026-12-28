@@ -1,0 +1,71 @@
+/* Agents › Security (#14): the notes, the open one, what it blocked. */
+.sec-page { display: flex; flex-direction: column; gap: 10px; padding-bottom: 12px; }
+/* The notes as lines (21/12): a shield, the name, where it holds, how many it blocked. */
+.sec-page .sec-note { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 12px; border: 1px solid transparent; border-radius: 10px; background: var(--surface-raised); color: var(--text); text-align: left; }
+.sec-page .sec-note[aria-current="true"] { border-color: color-mix(in srgb, var(--brand) 55%, transparent); background: color-mix(in srgb, var(--brand) 6%, transparent); }
+.sec-page .sec-note:hover { background: var(--bg-hover); filter: none; }
+.sec-page .sec-note > b { flex: none; }
+.sec-page .sec-note > small { flex: 1; min-width: 0; overflow: hidden; color: var(--text-dim); font-size: var(--text-xs); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.sec-glyph { color: var(--tone-green); }
+.sec-glyph--rev { color: var(--text-faint); }
+.sec-go { flex: none; color: var(--text-faint); }
+.sec-blocked-text small { color: var(--text-2); font-size: var(--text-xs); }
+.sec-page .sec-add { align-self: flex-start; padding: 4px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-full); background: none; color: var(--text); }
+.sec-open { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; }
+.sec-title { display: flex; align-items: center; gap: 8px; font-size: var(--text-lg); font-weight: 700; }
+/* Each rule its line: the name on the left, Livre / Perguntar / Bloquear on the right, in its color once picked. */
+.sec-rules { display: flex; flex-direction: column; gap: 6px; }
+.sec-rule { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; }
+.sec-rule-text { display: flex; flex: 1; flex-direction: column; gap: 1px; min-width: 0; font-size: var(--text-sm); }
+.sec-rule-text > span { color: var(--text-faint); font-size: var(--text-xs); }
+.sec-seg { display: inline-flex; flex: none; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius-full); background: var(--surface-inset-soft); }
+.btn.sec-level { padding: 3px 10px; border: 0; border-radius: var(--radius-full); background: none; color: var(--text-dim); font-size: var(--text-xs); }
+.btn.sec-level:hover { color: var(--text); filter: none; }
+.btn.sec-level--free.on { background: var(--fill-hover); color: var(--text); }
+.btn.sec-level--ask.on { background: color-mix(in srgb, var(--tone-amber) 22%, transparent); color: var(--amber-300); }
+.btn.sec-level--block.on { background: color-mix(in srgb, var(--tone-red) 22%, transparent); color: var(--red-300); }
+/* In a conversation and over it (G39): the notes it goes under, what they blocked. */
+.sec-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; color: var(--text-dim); font-size: var(--text-sm); }
+.sec-line > .btn.sec-line-note { padding: 0 2px; font-weight: 700; }
+/* A block in the chat as a card (21/12), like the Claude app's: the command whole, the rule in words, one light button. */
+.sec-inchat { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--tone-red) 35%, transparent); border-radius: 12px; background: var(--surface-raised); font-size: var(--text-sm); }
+.sec-inchat-head { font-weight: 600; }
+.sec-inchat-code { margin: 0; padding: 7px 10px; border-radius: 8px; background: var(--surface-inset); font: var(--text-sm) / 1.45 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.sec-inchat-code > i { color: var(--text-faint); font-style: normal; }
+.sec-inchat-rule { color: var(--text-dim); line-height: 1.45; }
+.sec-inchat-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sec-inchat .btn.sec-pri { border-color: transparent; background: var(--text); color: var(--surface-solid); }
+/* The rule that held a block, marked on its note (21/12). */
+.sec-spot { border-color: color-mix(in srgb, var(--tone-red) 55%, transparent); background: color-mix(in srgb, var(--tone-red) 8%, transparent); animation: sec-spot 1.6s var(--ease) 2; }
+.sec-spot-said { color: var(--red-300); font-size: var(--text-xs); }
+.sec-spot-said > code { font: var(--text-xs) var(--font-mono); overflow-wrap: anywhere; }
+@keyframes sec-spot { 50% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--tone-red) 30%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .sec-spot { animation: none; } }
+.sec-why { color: var(--text-dim); }
+.sec-held { display: flex; flex-direction: column; gap: 6px; }
+.sec-stop { flex: none; }
+.sec-label { margin-top: 4px; color: var(--text-3); font-size: var(--text-xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.sec-hint { color: var(--text-2); font-size: var(--text-sm); line-height: 1.45; }
+/* Files, commands and folders as lines (21/12): a glyph, the name, what it holds; the ways to add one below. */
+.sec-list { display: flex; flex-direction: column; gap: 6px; }
+.sec-sub { margin: -2px 0 2px 14px; padding: 4px 0 4px 10px; border-left: 2px solid var(--border-strong); }
+.sec-sub-title { color: var(--text-dim); font-size: var(--text-xs); }
+.sec-item { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-raised); }
+.sec-item-text { display: flex; flex: 1; flex-direction: column; gap: 1px; min-width: 0; }
+.sec-item-text > b { font-size: var(--text-sm); font-weight: 600; overflow-wrap: anywhere; }
+.sec-item-text > small { color: var(--text-dim); font: var(--text-xs) var(--font-mono); overflow-wrap: anywhere; }
+.sec-icon { flex: none; color: var(--text-dim); }
+.sec-adds { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sec-page .sec-pick { display: inline-flex; align-items: center; gap: 5px; }
+.sec-sugs { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; color: var(--text-faint); font-size: var(--text-xs); }
+.sec-sugs > .chip { padding: 1px 8px; font: var(--text-xs) var(--font-mono); }
+.sec-blocked-text code { font: var(--text-sm) var(--font-mono); overflow-wrap: anywhere; }
+.sec-page .sec-x { padding: 0 4px; border: 0; background: none; color: var(--text-3); font-size: var(--text-md); line-height: 1; }
+.sec-page .sec-x:hover { color: var(--danger); }
+.sec-page .sec-entry { flex: 1 1 200px; min-width: 0; }
+.sec-page textarea.box-field { width: 100%; }
+.sec-page .sec-name { font-weight: 600; }
+.sec-blocked { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-left: 2px solid var(--danger); border-radius: 6px; background: var(--surface-raised); }
+.sec-blocked-text { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.sec-released { color: var(--ok); font-size: var(--text-xs); }
+.sec-page .sec-delete { align-self: flex-start; }

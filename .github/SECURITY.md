@@ -3,7 +3,7 @@
 ## Reporting a vulnerability
 
 Please report vulnerabilities privately through
-[GitHub Security Advisories](https://github.com/viczy-guy/cortex/security/advisories/new).
+[GitHub Security Advisories](https://github.com/viczy-guy/ferlo/security/advisories/new).
 Do not open a public issue for a security problem. You will get an answer within
 7 days.
 

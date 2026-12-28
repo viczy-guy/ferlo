@@ -21,6 +21,24 @@ export function shape(tag: keyof SVGElementTagNameMap, attrs: Record<string, str
   return node;
 }
 
+/**
+ * A drawing in sheets, one over the other (23/12): its still parts in one SVG
+ * and each part that moves in a box of its own, by its class. WebKit has the
+ * graphics card move a box; an SVG, or a part of one, it redraws itself at
+ * every frame (a sixth of a core, with the island open).
+ */
+export function sheets(name: string, viewBox: string, size: number, still: SVGElement[], ...moving: [string, ...SVGElement[]][]): HTMLElement {
+  const node = el("span", `sheets ${name}`);
+  node.setAttribute("aria-hidden", "true");
+  node.style.setProperty("--side", `${size}px`);
+  node.append(shape("svg", { viewBox }, ...still), ...moving.map(([part, ...parts]) => {
+    const sheet = el("span", part);
+    sheet.append(shape("svg", { viewBox }, ...parts));
+    return sheet;
+  }));
+  return node;
+}
+
 /** Copies a text; whether it went. */
 export async function copy(text: string): Promise<boolean> {
   try {

@@ -1,5 +1,6 @@
 //! The terminal in the island's box (#86, ADR 0006, 13): your login shell in
-//! a pseudo-terminal, in your home folder, started only by your click; or,
+//! a pseudo-terminal, in your home folder or in the one of the conversation
+//! you clicked it beside, started only by your click; or,
 //! on your "Continue" in a conversation's history (#262), its agent's own
 //! CLI going on with it, in its folder. What reaches it is what the island
 //! writes (your keys, your paste, the terminal's replies to the shell); what
@@ -11,7 +12,7 @@ use std::collections::{HashMap, HashSet};
 use std::io::{Read, Write};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, SyncSender, TrySendError};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use cortex_core::requests::Agent as Runner;
@@ -28,6 +29,9 @@ const MAX_WRITE: usize = 64 * 1024;
 const QUEUED: usize = 1024;
 /// What the shell prints, read and sent in pieces this size at most.
 const CHUNK: usize = 32 * 1024;
+/// Printed and not drawn yet, at most: past that the shell waits for the
+/// island, so one that prints without end does not fill the memory.
+const MAX_BEHIND: usize = 1024 * 1024;
 /// Hung up, the shell gets this long before it is killed.
 const GRACE: Duration = Duration::from_secs(2);
 /// How often the waiter looks whether the shell ended.
@@ -78,6 +82,54 @@ struct Term {
     input: SyncSender<Vec<u8>>,
     /// "End": what is still queued is not written.
     stop_writing: Arc<AtomicBool>,
+    behind: Arc<Behind>,
+}
+
+/// The terminal is no longer shown (ended, replaced): nobody says what was
+/// drawn any more, so its reader must not wait for it.
+impl Drop for Term {
+    fn drop(&mut self) {
+        self.behind.free();
+    }
+}
+
+/// What the shell printed and the island has not drawn yet, in bytes; `None`
+/// once nothing holds it back.
+struct Behind {
+    bytes: Mutex<Option<usize>>,
+    moved: Condvar,
+}
+
+impl Behind {
+    fn new() -> Self {
+        Self {
+            bytes: Mutex::new(Some(0)),
+            moved: Condvar::new(),
+        }
+    }
+
+    /// `n` more went to the island: waits while it is too far behind.
+    fn printed(&self, n: usize) {
+        let mut bytes = lock(&self.bytes);
+        if let Some(b) = bytes.as_mut() {
+            *b += n;
+        }
+        while bytes.is_some_and(|b| b > MAX_BEHIND) {
+            bytes = self.moved.wait(bytes).expect("terminal mutex poisoned");
+        }
+    }
+
+    fn drawn(&self, n: usize) {
+        if let Some(b) = lock(&self.bytes).as_mut() {
+            *b = b.saturating_sub(n);
+        }
+        self.moved.notify_all();
+    }
+
+    fn free(&self) {
+        *lock(&self.bytes) = None;
+        self.moved.notify_all();
+    }
 }
 
 struct Shell {
@@ -95,7 +147,8 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().expect("terminal mutex poisoned")
 }
 
-/// Your click on the terminal: your shell starts, sized to the box; or the
+/// Your click on the terminal: your shell starts, sized to the box, in the
+/// folder of conversation `at` when it was clicked beside one (25/12); or the
 /// agent that goes on with conversation `resume`. One at a time: a new one
 /// ends the one before. Off the runtime that serves the agents' socket.
 #[tauri::command]
@@ -105,8 +158,9 @@ pub async fn terminal_open(
     rows: u16,
     output: Channel<InvokeResponseBody>,
     resume: Option<Continue>,
+    at: Option<Continue>,
 ) -> Result<u64, String> {
-    tauri::async_runtime::spawn_blocking(move || open(&app, cols, rows, output, resume))
+    tauri::async_runtime::spawn_blocking(move || open(&app, cols, rows, output, resume, at))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -117,6 +171,7 @@ fn open(
     rows: u16,
     output: Channel<InvokeResponseBody>,
     resume: Option<Continue>,
+    at: Option<Continue>,
 ) -> Result<u64, String> {
     let state = app.state::<TerminalState>();
     let _one = lock(&state.opening);
@@ -127,9 +182,16 @@ fn open(
         return Err(CLOSING.into());
     }
     // What starts, found first: one that cannot start leaves the terminal shown as it was.
-    let command = match &resume {
-        Some(resume) => continuing(app, resume)?,
-        None => shell(),
+    let command = match (&resume, &at) {
+        (Some(resume), _) => continuing(app, resume)?,
+        (None, Some(at)) => {
+            let folder = crate::transcripts::resume(app, at.agent, &at.id)?.folder;
+            let mut command = shell();
+            command.cwd(&folder);
+            command.env("PWD", &folder);
+            command
+        }
+        (None, None) => shell(),
     };
     let old = lock(&state.shown).take();
     if let Some(old) = old {
@@ -170,11 +232,13 @@ fn open(
     let (dead, died) = mpsc::channel::<()>();
     let (input, queue) = mpsc::sync_channel::<Vec<u8>>(QUEUED);
     let stop_writing = Arc::new(AtomicBool::new(false));
+    let behind = Arc::new(Behind::new());
     *lock(&state.shown) = Some(Term {
         id,
         master: pair.master,
         input,
         stop_writing: stop_writing.clone(),
+        behind: behind.clone(),
     });
     std::thread::spawn(move || {
         for bytes in queue {
@@ -207,6 +271,9 @@ fn open(
                         && printed
                             .send(InvokeResponseBody::Raw(chunk[..n].to_vec()))
                             .is_ok();
+                    if sending {
+                        behind.printed(n);
+                    }
                 }
             }
         }
@@ -283,6 +350,14 @@ pub fn terminal_write(
             TrySendError::Full(_) => FULL.to_owned(),
             TrySendError::Disconnected(_) => NOT_OPEN.to_owned(),
         })
+}
+
+/// The island drew `bytes` more of what the shell printed.
+#[tauri::command]
+pub fn terminal_drawn(state: State<'_, TerminalState>, id: u64, bytes: usize) {
+    if let Some(term) = lock(&state.shown).as_ref().filter(|t| t.id == id) {
+        term.behind.drawn(bytes);
+    }
 }
 
 /// The box changed size: the shell is told its new rows and columns.
@@ -531,6 +606,28 @@ fn restrict_library_search() -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_shell_that_prints_without_end_waits_for_the_island_and_never_past_its_end() {
+        let behind = Arc::new(Behind::new());
+        behind.printed(MAX_BEHIND);
+        let (said, heard) = mpsc::channel();
+        let reader = behind.clone();
+        std::thread::spawn(move || {
+            for _ in 0..2 {
+                reader.printed(MAX_BEHIND);
+                said.send(()).unwrap();
+            }
+        });
+        let moment = Duration::from_millis(100);
+        assert!(heard.recv_timeout(moment).is_err(), "too far behind");
+        behind.drawn(MAX_BEHIND);
+        heard.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert!(heard.recv_timeout(moment).is_err(), "and again");
+        // Ended: nobody draws it any more, and its last words still come.
+        behind.free();
+        heard.recv_timeout(Duration::from_secs(5)).unwrap();
+    }
 
     /// Your login shell, in a real pseudo-terminal: what is written reaches
     /// it, what it prints comes back, and "End" ends it (a hang-up, then a

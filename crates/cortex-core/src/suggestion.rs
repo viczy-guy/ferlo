@@ -6,9 +6,9 @@ use serde::Deserialize;
 use std::fmt;
 
 /// Ferlo's repository: suggestions go nowhere else.
-pub const REPO: &str = "viczy-guy/cortex";
+pub const REPO: &str = "viczy-guy/ferlo";
 /// The browser's new-issue page; `new_issue_params` fills its form in.
-pub const NEW_ISSUE_URL: &str = "https://github.com/viczy-guy/cortex/issues/new";
+pub const NEW_ISSUE_URL: &str = "https://github.com/viczy-guy/ferlo/issues/new";
 /// The longest text, in characters (the page's field stops there too).
 pub const MAX_TEXT: usize = 2000;
 /// The longest address the browser's form is opened with: GitHub fails a
@@ -211,15 +211,15 @@ mod tests {
 
     #[test]
     fn only_an_issue_in_ferlos_repository_counts_as_sent() {
-        let ok = r#"{"number":312,"html_url":"https://github.com/viczy-guy/cortex/issues/312","title":"x"}"#;
+        let ok = r#"{"number":312,"html_url":"https://github.com/viczy-guy/ferlo/issues/312","title":"x"}"#;
         assert_eq!(created(ok), Some(312));
         let elsewhere = r#"{"number":312,"html_url":"https://github.com/other/cortex/issues/312"}"#;
         assert_eq!(created(elsewhere), None);
         let other_number =
-            r#"{"number":3,"html_url":"https://github.com/viczy-guy/cortex/issues/312"}"#;
+            r#"{"number":3,"html_url":"https://github.com/viczy-guy/ferlo/issues/312"}"#;
         assert_eq!(created(other_number), None);
         assert_eq!(
-            created(r#"{"number":0,"html_url":"https://github.com/viczy-guy/cortex/issues/0"}"#),
+            created(r#"{"number":0,"html_url":"https://github.com/viczy-guy/ferlo/issues/0"}"#),
             None
         );
         assert_eq!(created("not json"), None);

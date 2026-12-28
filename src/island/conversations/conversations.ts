@@ -56,7 +56,7 @@ export function pendingRow(record: RequestRecord, stop: (id: string) => void): H
     agentIcon(record.agent),
     el("span", "rev-title", folder),
     button("btn-deny agent-stop", t("req.stop"), () => stop(record.id)),
-    el("span", "rev-sub agent-doing", t(record.state === "waiting" ? "req.waiting" : "req.running")),
+    el("span", "rev-sub agent-doing", record.state === "waiting" ? t("req.waiting") : t("convs.starting", agentName(record.agent))),
     el("span", "rev-sub agent-trail", `“${firstLine(record.prompt, 200)}”`),
   );
   return row;
@@ -73,6 +73,9 @@ export function failureText(record: RequestRecord): string {
       return t("req.err.folderChanged");
     case "codex-mcp":
       return t("ask.err.codexMcp");
+    // Begun elsewhere, and at work there again before its turn came (21/12).
+    case "chat-busy":
+      return t("ask.err.chatBusy");
     default:
       return record.error?.trim() || t("req.failed");
   }
@@ -167,6 +170,12 @@ function named(record: RequestRecord, what: string): string {
   return firstLine(name ? `${name} · ${what}` : what, 80);
 }
 
+/** Its folder and its conversation: all the day keeps of it (#305). */
+const placed = (record: RequestRecord): { where: string; conversation?: string } => ({
+  where: record.folder.split(/[\\/]/).filter(Boolean).at(-1) ?? record.folder,
+  ...(record.session ? { conversation: record.session } : {}),
+});
+
 /** The reviewer found something: blue, once. */
 export function reviewNotice(record: RequestRecord): ViewNotice | null {
   const review = record.review;
@@ -174,6 +183,7 @@ export function reviewNotice(record: RequestRecord): ViewNotice | null {
   const name = view?.reviewer.name ?? "";
   const make = (): ViewNotice => ({
     key: `request-review:${record.id}`,
+    ...placed(record),
     tone: "blue",
     say: t("req.review.found", name, review.points.length),
     detail: named(record, review.points[0]?.text ?? ""),
@@ -188,6 +198,7 @@ export function doneNotice(record: RequestRecord): ViewNotice | null {
   if (record.state === "stopped") return null;
   const make = (): ViewNotice => ({
     key: `request:${record.id}`,
+    ...placed(record),
     tone: record.state === "done" ? "green" : "red",
     say: t(record.state === "done" ? "req.say.done" : "req.say.failed", agentName(record.agent)),
     detail: record.state === "done" ? chatOf(record.id)?.name ?? (firstLine(record.answer, 80) || shortFolder(record.folder)) : named(record, failureText(record)),
@@ -201,6 +212,7 @@ export function doneNotice(record: RequestRecord): ViewNotice | null {
 export function unansweredNotice(record: RequestRecord): ViewNotice {
   const make = (): ViewNotice => ({
     key: `request-wait:${record.id}`,
+    ...placed(record),
     tone: "amber",
     say: t("req.say.waited"),
     detail: chatOf(record.id)?.name ?? firstLine(record.prompt, 80),

@@ -8,8 +8,11 @@ export const MAX_SHOWN = 5;
 
 /** "1.0.0" of "1.0.0-beta.2+abc", as numbers. */
 const parts = (version: string): number[] => (version.split(/[-+]/)[0] ?? "").split(".").map(Number);
-/** "1.0.0-beta.2" comes before "1.0.0"; "+abc" (a build) changes nothing. */
-const prerelease = (version: string): boolean => /^[^+]*-/.test(version);
+/** "1.0.0-2", a test version, comes before "1.0.0"; "+abc" (a build) changes nothing. */
+export const prerelease = (version: string): boolean => /^[^+]*-/.test(version);
+
+/** The 2 of "1.0.0-2"; any other name ("-beta.2") has none. */
+const testNumber = (version: string): number => Number(/^[^-+]*-(\d+)(?:\+|$)/.exec(version)?.[1] ?? 0);
 
 /** `a` is a later version than `b` ("0.10.0" after "0.9.2"). */
 export function newer(a: string, b: string): boolean {
@@ -18,6 +21,7 @@ export function newer(a: string, b: string): boolean {
     const [m, n] = [x[i] ?? 0, y[i] ?? 0];
     if (m !== n) return m > n;
   }
+  if (prerelease(a) && prerelease(b)) return testNumber(a) > testNumber(b);
   return prerelease(b) && !prerelease(a);
 }
 

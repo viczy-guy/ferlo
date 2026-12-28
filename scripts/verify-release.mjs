@@ -12,7 +12,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const [dir, repo = "viczy-guy/cortex"] = process.argv.slice(2);
+const [dir, repo = "viczy-guy/ferlo"] = process.argv.slice(2);
 if (!dir) {
   console.error("usage: verify-release.mjs <directory> [<owner/repo>]");
   process.exit(2);

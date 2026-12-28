@@ -13,6 +13,7 @@ use crate::event::HookEvent;
 mod catalog;
 mod cli;
 mod log;
+mod mention;
 mod review;
 mod stream;
 #[cfg(test)]
@@ -21,6 +22,7 @@ mod tests;
 pub use catalog::*;
 pub use cli::*;
 pub use log::*;
+pub use mention::*;
 pub use review::*;
 pub use stream::*;
 
@@ -95,7 +97,7 @@ pub fn valid_effort(effort: &str) -> bool {
     effort.is_empty() || (effort.len() <= 16 && is_slug(effort))
 }
 
-fn is_slug(name: &str) -> bool {
+pub(crate) fn is_slug(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= 40
         && !name.starts_with(['-', '.'])
@@ -159,7 +161,7 @@ pub fn first_line(answer: &str, max: usize) -> String {
     cap(plain.trim(), max)
 }
 
-fn cap(text: &str, max: usize) -> String {
+pub(crate) fn cap(text: &str, max: usize) -> String {
     if text.chars().count() <= max {
         return text.to_owned();
     }

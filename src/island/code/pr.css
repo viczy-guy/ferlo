@@ -1,0 +1,56 @@
+/* A pull request from a conversation (25/12): its screen, in the code's place, and its card. */
+.code-view--pull { display: flex; overflow: hidden; font: var(--text-sm) / 1.5 var(--font); }
+.pull-screen { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
+.pull-body { display: flex; flex: 1; flex-direction: column; gap: 12px; min-height: 0; padding: 12px 16px; overflow: hidden auto; }
+.pull-body > *, .pull-only > * { flex: none; }
+.pull-screen [hidden] { display: none; }
+.pull-notes, .pull-files, .pull-whom { display: flex; flex-direction: column; gap: 6px; }
+.pull-files { gap: 0; }
+.pull-only { display: flex; flex-direction: column; gap: 10px; }
+.pull-to { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; color: var(--text); font-size: var(--text-sm); }
+.pull-to > small, .pull-group, .pull-note { color: var(--text-dim); font-size: var(--text-xs); }
+.pull-note { margin: 0; }
+.pull-files > .pull-group:not(:first-child) { margin-top: 8px; }
+.pull-file, .pull-check { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 6px; border-radius: 7px; cursor: pointer; }
+.pull-file:hover { background: var(--fill-hover); }
+.pull-file > *, .pull-check > * { flex: none; }
+.pull-file > .rail-file { overflow: hidden; flex: 0 1 auto; text-overflow: ellipsis; white-space: nowrap; }
+.pull-file > small { overflow: hidden; flex: 0 1 auto; min-width: 0; color: var(--text-faint); font-size: var(--text-xs); text-overflow: ellipsis; white-space: nowrap; }
+.pull-file > .rail-gap { flex: 1; }
+.pull-file > em { color: var(--text-dim); font-size: 10px; font-style: normal; }
+.pull-check { padding-inline: 0; }
+.pull-check > small { flex: 0 1 auto; color: var(--text-faint); font-size: var(--text-xs); }
+:is(.pull-file, .pull-check) > input { width: 14px; height: 14px; margin: 0; accent-color: var(--brand); }
+.pull-field { display: flex; flex-direction: column; gap: 4px; }
+.pull-field > span { color: var(--text-dim); font-size: var(--text-xs); }
+.pull-screen .box-field { min-height: 0; padding: 7px 10px; border-style: solid; border-color: var(--border-strong); border-radius: 9px; line-height: 1.5; }
+.pull-screen textarea.box-field { resize: vertical; }
+.pull-screen .box-field:focus { border-color: var(--brand); }
+.pull-body :disabled { opacity: 0.6; }
+
+.pull-foot { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 8px 12px; max-height: 60%; padding: 10px 16px; overflow-y: auto; border-top: 1px solid var(--surface-border); background: var(--surface-raised-solid); }
+.pull-foot > small { flex: 1 1 200px; color: var(--text-dim); font-size: var(--text-xs); }
+.pull-foot > .btn { padding: 6px 14px; }
+.pull-foot > :is(.pull-steps, .pull-why) { flex: 1 1 100%; }
+
+.pull-steps { display: flex; flex-direction: column; gap: 3px; }
+.pull-step { display: flex; align-items: center; gap: 9px; color: var(--text); font-size: var(--text-sm); }
+.pull-step > * { flex: none; }
+.pull-step > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pull-step--wait { color: var(--text-faint); }
+.pull-mark { width: 12px; font-style: normal; text-align: center; }
+.pull-step--done > .pull-mark { color: var(--tone-green); }
+.pull-step--failed > .pull-mark { color: var(--tone-red); }
+.pull-why { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 9px 12px; border: 1px solid color-mix(in srgb, var(--tone-amber) 34%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--tone-amber) 8%, transparent); font-size: var(--text-sm); }
+.pull-why > span { flex: 1 1 220px; }
+.pull-why > b { flex: 1 1 100%; overflow-wrap: anywhere; }
+.pull-why > pre { flex: 1 1 100%; max-height: 140px; margin: 0; overflow: auto; color: var(--text-dim); font: var(--text-xs) / 1.5 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.pull-acts { display: flex; flex-wrap: wrap; gap: 7px; }
+.pull-acts > .btn { padding: 4px 12px; font-size: var(--text-xs); }
+
+.pull-card { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--fill-faint); }
+.pull-title { font-size: var(--text-sm); }
+.pull-done { display: flex; flex-direction: column; gap: 3px; }
+.pull-done > b { color: var(--tone-green); font-size: var(--text-md); }
+.pull-done > small { color: var(--text-dim); font-size: var(--text-xs); }
+.pull-body--done { gap: 12px; padding: 22px 20px; }

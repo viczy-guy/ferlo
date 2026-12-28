@@ -6,10 +6,10 @@ use std::ptr::NonNull;
 
 use block2::RcBlock;
 use tauri::{AppHandle, Emitter, Manager};
-// `NSEvent`, `MainThreadMarker`, `NSObjectProtocol`, `AnyObject` and
-// `msg_send!` come in with `tauri_panel!`.
+// `NSEvent`, `MainThreadMarker`, `NSObjectProtocol`, `AnyObject`, `Retained`, `NSWindow`,
+// the geometry and `msg_send!` come in with `tauri_panel!`.
 use tauri_nspanel::objc2::{class, sel};
-use tauri_nspanel::objc2_app_kit::{NSEventMask, NSScreen};
+use tauri_nspanel::objc2_app_kit::{NSAutoresizingMaskOptions, NSEventMask, NSScreen};
 use tauri_nspanel::{
     tauri_panel, CollectionBehavior, ManagerExt, PanelLevel, StyleMask, TrackingAreaOptions,
     WebviewWindowExt,
@@ -40,6 +40,49 @@ tauri_panel! {
     })
 
     panel_event!(IslandPanelEvents {})
+}
+
+/// Size and move the island in one step (21/12), its top left as Tauri
+/// counts, and hold its page at `from` in it with the size `page` (23/12).
+/// `None` when it cannot be done here: Tauri does it then; else whether the
+/// page was held.
+pub fn set_frame(
+    window: &tauri::WebviewWindow,
+    (x, y, width, height): (f64, f64, f64, f64),
+    from: (f64, f64),
+    page: (f64, f64),
+) -> Option<bool> {
+    let mtm = MainThreadMarker::new()?;
+    let ns = window.ns_window().ok()?;
+    // AppKit counts y up from the bottom of the main screen.
+    let main_height = NSScreen::screens(mtm)
+        .iter()
+        .next()
+        .map(|screen| screen.frame().size.height)?;
+    // SAFETY: Tauri's own window (an NSPanel here), alive while `window` is;
+    // read and changed on the main thread, as `mtm` proves.
+    let ns = unsafe { &*ns.cast::<NSWindow>() };
+    let frame = NSRect::new(
+        NSPoint::new(x, main_height - (y + height)),
+        NSSize::new(width, height),
+    );
+    ns.setFrame_display(frame, true);
+    let views = ns.contentView()?.subviews();
+    let Some(web) = views
+        .iter()
+        .find(|view| view.isKindOfClass(class!(WKWebView)))
+    else {
+        return Some(false);
+    };
+    web.setAutoresizingMask(NSAutoresizingMaskOptions::ViewNotSizable);
+    let held = NSRect::new(
+        NSPoint::new(from.0, height - from.1 - page.1),
+        NSSize::new(page.0, page.1),
+    );
+    if web.frame() != held {
+        web.setFrame(held);
+    }
+    Some(true)
 }
 
 /// The camera cutout of the screen at this place (logical points, y down
@@ -170,11 +213,9 @@ pub fn add_menu_bar_item(app: &AppHandle, lang: &str) -> tauri::Result<()> {
         .show_menu_on_left_click(true)
         // Menu events are app-wide: the ids say which menu they came from.
         .on_menu_event(|app, event| match event.id().as_ref() {
-            "menu-bar-settings" => crate::windows::spawn_open_settings(app.clone()),
-            // About, the cursor in the box (#250).
-            "menu-bar-suggestion" => {
-                crate::windows::spawn_open_settings_at(app.clone(), "suggestion")
-            }
+            "menu-bar-settings" => crate::windows::call_settings(app, None),
+            // The cursor in the box (#250).
+            "menu-bar-suggestion" => crate::windows::call_settings(app, Some("suggestion")),
             "menu-bar-quit" => {
                 // The way out must not hang on a stuck teardown.
                 std::thread::spawn(|| {
@@ -204,6 +245,54 @@ pub fn set_menu_bar_language(app: &AppHandle, lang: &str) {
     if let (Some(tray), Ok(menu)) = (app.tray_by_id("cortex"), menu_bar_menu(app, lang)) {
         let _ = tray.set_menu(Some(menu));
     }
+}
+
+/// WebKit's name for its hold near 60 frames a second.
+const NEAR_60_FPS: &[u8] = b"PreferPageRenderingUpdatesNear60FPSEnabled";
+
+/// The island eases at the screen's own rate (#316). WebKit holds a page near
+/// 60 frames a second, so on a 120 or 240 Hz screen an opening steps where the
+/// same page in a browser glides. The switch is WebKit's own (Safari lists it
+/// in its feature flags) but not public: it is looked up by name, and on a
+/// WebKit without it nothing changes.
+pub fn island_at_screen_rate(app: &AppHandle) {
+    let Some(window) = app.get_webview_window("island") else {
+        return;
+    };
+    let _ = window.with_webview(|webview| {
+        let view = webview.inner().cast::<AnyObject>();
+        // SAFETY: `inner()` is the island's live WKWebView and this closure
+        // runs on the main thread; each private selector is asked for before
+        // it is sent.
+        unsafe {
+            let listed: bool =
+                msg_send![class!(WKPreferences), respondsToSelector: sel!(_features)];
+            let configuration: *mut AnyObject = msg_send![view, configuration];
+            let preferences: *mut AnyObject = msg_send![configuration, preferences];
+            if !listed || preferences.is_null() {
+                return;
+            }
+            let settable: bool =
+                msg_send![preferences, respondsToSelector: sel!(_setEnabled:forFeature:)];
+            let all: *mut AnyObject = msg_send![class!(WKPreferences), _features];
+            if !settable || all.is_null() {
+                return;
+            }
+            let count: usize = msg_send![all, count];
+            for at in 0..count {
+                let feature: *mut AnyObject = msg_send![all, objectAtIndex: at];
+                let key: *mut AnyObject = msg_send![feature, key];
+                let name: *const std::ffi::c_char = if key.is_null() {
+                    std::ptr::null()
+                } else {
+                    msg_send![key, UTF8String]
+                };
+                if !name.is_null() && std::ffi::CStr::from_ptr(name).to_bytes() == NEAR_60_FPS {
+                    let _: () = msg_send![preferences, _setEnabled: false, forFeature: feature];
+                }
+            }
+        }
+    });
 }
 
 /// Whether WebKit still draws the island. A GPU process that stops answering
@@ -239,12 +328,16 @@ pub fn island_draws(app: &AppHandle) -> tokio::sync::oneshot::Receiver<bool> {
                     }
                 }
             });
-            let default_configuration: *mut AnyObject = std::ptr::null_mut();
-            // SAFETY: as above.
+            // SAFETY: as above; WebKit copies the configuration.
             unsafe {
+                // Only what the window shows: the page is wider than it (`page_origin`).
+                let seen: NSRect = msg_send![view, visibleRect];
+                let configuration: Retained<AnyObject> =
+                    msg_send![class!(WKSnapshotConfiguration), new];
+                let _: () = msg_send![&*configuration, setRect: seen];
                 let _: () = msg_send![
                     view,
-                    takeSnapshotWithConfiguration: default_configuration,
+                    takeSnapshotWithConfiguration: &*configuration,
                     completionHandler: &*done
                 ];
             }

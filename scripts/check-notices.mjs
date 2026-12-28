@@ -3,21 +3,21 @@
 // the types of the file it imports.
 import assert from "node:assert/strict";
 
-import { arrive, covered, drawn, EMPTY, ends, GROUP_MS, members, next, SAY_MS, SAY_SHORT_MS } from "../src/island/notices/arrivals.ts";
+import { arrive, covered, drawn, EMPTY, ends, GROUP_MS, hold, LEAVE_MS, members, next, SAY_MS, SAY_SHORT_MS, skip } from "../src/island/notices/arrivals.ts";
 
 const all = () => true;
 const come = (state, key, tone, at, kind = null) => arrive(state, { key, tone, kind }, at);
 const saying = (state) => state.saying?.entry.id ?? null;
 
-// Two agents done a second apart, joining off: the first speaks its 2.5 s,
-// then the second its 5 s; neither replaces the other.
+// Two agents done a second apart, joining off: the first speaks its 5 s,
+// then the second its 5 s (21/12); neither replaces the other.
 {
   let s = come(EMPTY, "a", "green", 0).state;
   s = drawn(s, 0);
   assert.equal(ends(s.saying), SAY_MS, "alone, 5 s");
   s = come(s, "b", "green", 1000).state;
   assert.equal(saying(s), "a", "the second waits");
-  assert.equal(ends(s.saying), SAY_SHORT_MS, "the first keeps 2.5 s, no more");
+  assert.equal(ends(s.saying), SAY_SHORT_MS, "the first keeps its 5 s, no more");
   assert.equal(next(s, 2000, all), s, "not before its end");
   s = drawn(next(s, SAY_SHORT_MS, all), SAY_SHORT_MS);
   assert.equal(saying(s), "b");
@@ -26,11 +26,30 @@ const saying = (state) => state.saying?.entry.id ?? null;
   assert.equal(s.saying, null, "then nothing");
 }
 
-// A phrase read longer than 2.5 s ends as soon as another comes.
+// Ignored (20/12): the phrase ends at once and the next in line speaks; ignored alone, nothing is said.
+{
+  let s = drawn(come(come(EMPTY, "a", "green", 0).state, "b", "green", 100).state, 0);
+  s = skip(s, 200, all);
+  assert.equal(saying(s), "b", "the next one, at once");
+  assert.equal(skip(drawn(s, 200), 300, all).saying, null, "the last one ignored: nothing");
+}
+
+// Another coming does not cut a phrase short (21/12): it has its 5 s.
 {
   let s = drawn(come(EMPTY, "a", "green", 0).state, 0);
   s = come(s, "b", "blue", 4000).state;
-  assert.equal(ends(s.saying), 4000);
+  assert.equal(ends(s.saying), SAY_MS);
+}
+
+// Under the pointer a phrase stays; let go, it has 2.5 s more (21/12).
+{
+  let s = drawn(come(EMPTY, "a", "green", 0).state, 0);
+  s = hold(s, true, 1000);
+  assert.equal(ends(s.saying), Infinity, "held, it does not end");
+  assert.equal(next(s, 60_000, all), s);
+  s = hold(s, false, 60_000);
+  assert.equal(ends(s.saying), 60_000 + LEAVE_MS, "let go, a little more");
+  assert.equal(hold(come(EMPTY, "b", "green", 0).state, true, 0).saying.held, undefined, "not drawn yet: nothing to hold");
 }
 
 // The seconds count from when the phrase is drawn: never, before that.
@@ -50,9 +69,9 @@ const saying = (state) => state.saying?.entry.id ?? null;
   s = come(s, "y", "amber", 600).state;
   s = come(s, "g", "green", 700).state;
   assert.deepEqual(s.waiting.map((e) => e.id), ["y", "a", "g"]);
-  // A phrase read 2.5 s already does not come back.
+  // A phrase read its whole time already does not come back.
   let t = drawn(come(EMPTY, "a", "green", 0).state, 0);
-  t = come(t, "r", "red", 3000).state;
+  t = come(t, "r", "red", SAY_SHORT_MS).state;
   assert.deepEqual(t.waiting, []);
 }
 
@@ -64,11 +83,12 @@ const saying = (state) => state.saying?.entry.id ?? null;
   assert.deepEqual(s.saying.entry.many, ["c", "d", "b"], "the most urgent first");
   assert.equal(s.saying.entry.tone, "blue", "in the color of the most urgent");
   let r = drawn(come(EMPTY, "a", "green", 0).state, 0);
-  for (const [key, tone] of [["x", "red"], ["y", "red"], ["b", "green"], ["c", "green"]]) r = come(r, key, tone, 3000).state;
+  const late = SAY_SHORT_MS;
+  for (const [key, tone] of [["x", "red"], ["y", "red"], ["b", "green"], ["c", "green"]]) r = come(r, key, tone, late).state;
   assert.equal(saying(r), "x", "the first red at once");
-  r = drawn(next(drawn(r, 3000), 3000 + SAY_SHORT_MS, all), 3000 + SAY_SHORT_MS);
+  r = drawn(next(drawn(r, late), late + SAY_SHORT_MS, all), late + SAY_SHORT_MS);
   assert.equal(saying(r), "y", "the second red, alone, after it");
-  r = next(r, 3000 + 2 * SAY_SHORT_MS, all);
+  r = next(r, late + 2 * SAY_SHORT_MS, all);
   assert.equal(saying(r), "b", "two calm ones left: each its turn");
 }
 
@@ -118,6 +138,19 @@ const saying = (state) => state.saying?.entry.id ?? null;
   const { joined } = come(s, "f2", "red", 100, "failed");
   assert.equal(joined, false);
   assert.deepEqual(s.groups, []);
+}
+
+// The same agent finishing once more is news (#305): it rings, and its phrase speaks again.
+{
+  let { state: s } = come(EMPTY, "a1", "green", 0, "done");
+  s = drawn(s, 0);
+  s = next(s, SAY_MS + 1, all);
+  let joined;
+  ({ state: s, joined } = come(s, "a1", "green", 60_000, "done"));
+  assert.equal(joined, false, "again: it rings");
+  assert.ok(s.saying, "and says so");
+  ({ joined } = come(s, "a2", "green", 61_000, "done"));
+  assert.equal(joined, true, "another one joins");
 }
 
 // A notice that comes again in another color is said where it goes now: an
@@ -180,6 +213,10 @@ const saying = (state) => state.saying?.entry.id ?? null;
   assert.equal(ends(s.saying), Infinity, "not while covered");
   s = drawn(s, 9000);
   assert.equal(ends(s.saying), 9000 + SAY_MS);
+  // Held under the pointer when the card came: back, it ends again.
+  s = covered(hold(s, true, 9500));
+  s = drawn(s, 20_000);
+  assert.equal(ends(s.saying), 20_000 + SAY_MS, "a hold does not outlive the card");
 }
 
 // A group said in "4 new notices" that grew and came back: each notice once.
@@ -243,6 +280,61 @@ const saying = (state) => state.saying?.entry.id ?? null;
   assert.equal(s.saying.entry.many, undefined);
   assert.deepEqual(members(s, s.saying.entry), ["p"]);
   assert.deepEqual(s.waiting.flatMap((e) => members(s, e)), ["x"]);
+}
+
+{
+  // A question stays until answered (28/12); what comes meanwhile has its turn, and the question comes back.
+  let s = arrive(EMPTY, { key: "ask", tone: "amber", kind: null, stays: true }, 0).state;
+  s = drawn(s, 0);
+  assert.equal(ends(s.saying), Infinity);
+  s = arrive(s, { key: "done", tone: "green", kind: null }, 60_000).state;
+  assert.equal(s.saying.entry.id, "ask");
+  s = drawn(next(s, 60_000, () => true), 60_000);
+  assert.equal(s.saying.entry.id, "done");
+  assert.equal(ends(s.saying), 60_000 + SAY_SHORT_MS);
+  s = drawn(next(s, 60_000 + SAY_SHORT_MS, () => true), 70_000);
+  assert.equal(s.saying.entry.id, "ask");
+  assert.equal(ends(s.saying), Infinity);
+  assert.equal(ends(hold(hold(s, true, 71_000), false, 72_000).saying), Infinity, "let go, it still stays");
+  assert.equal(next(s, 80_000, (key) => key !== "ask").saying, null, "answered: it goes");
+  assert.equal(skip(s, 80_000, () => true).saying, null, "put away: it goes");
+}
+
+{
+  // A failure goes before a question, however long it has been out: the question comes back.
+  let s = drawn(arrive(EMPTY, { key: "ask", tone: "amber", kind: null, stays: true }, 0).state, 0);
+  s = drawn(arrive(s, { key: "broke", tone: "red", kind: null }, 90_000).state, 90_000);
+  assert.equal(s.saying.entry.id, "broke");
+  assert.equal(next(s, 90_000 + SAY_SHORT_MS, () => true).saying.entry.id, "ask");
+}
+
+{
+  // Two questions do not trade places: the second waits for the first's answer.
+  let s = drawn(arrive(EMPTY, { key: "one", tone: "amber", kind: null, stays: true }, 0).state, 0);
+  s = arrive(s, { key: "two", tone: "amber", kind: null, stays: true }, 1000).state;
+  assert.equal(ends(s.saying), Infinity);
+  assert.equal(next(s, 600_000, () => true).saying.entry.id, "one");
+  // Something else has its turn: the first one is back after it, not the second.
+  let t = arrive(s, { key: "done", tone: "green", kind: null }, 700_000).state;
+  t = drawn(next(t, 700_000, () => true), 700_000);
+  assert.equal(t.saying.entry.id, "done");
+  assert.equal(next(t, 700_000 + SAY_MS, () => true).saying.entry.id, "one");
+  t = arrive(t, { key: "three", tone: "amber", kind: null, stays: true }, 701_000).state;
+  assert.equal(t.saying.entry.id, "done", "a third does not cut in");
+  assert.deepEqual(next(t, 700_000 + SAY_MS, () => true).waiting.map((e) => e.id), ["two", "three"]);
+  s = next(s, 600_000, (key) => key !== "one");
+  assert.equal(s.saying.entry.id, "two");
+  assert.equal(ends(drawn(s, 600_000).saying), Infinity);
+}
+
+{
+  // "3 new notices" never takes a question in: it comes back after them.
+  let s = drawn(arrive(EMPTY, { key: "ask", tone: "amber", kind: null, stays: true }, 0).state, 0);
+  for (const key of ["a", "b", "c"]) s = arrive(s, { key, tone: "green", kind: null }, 1000).state;
+  s = drawn(next(s, SAY_SHORT_MS, () => true), SAY_SHORT_MS);
+  assert.deepEqual(s.saying.entry.many, ["a", "b", "c"]);
+  s = next(s, 2 * SAY_MS, () => true);
+  assert.equal(s.saying.entry.id, "ask");
 }
 
 console.log("check-notices: ok");

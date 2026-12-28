@@ -32,6 +32,10 @@ pub struct Record {
     /// The mode it ran in (#219); `None` before there was a choice.
     #[serde(default, deserialize_with = "saved_mode")]
     pub mode: Option<Mode>,
+    /// Sent to one of your agents that only reads (23/12): its conversation
+    /// still only reads once that agent is deleted.
+    #[serde(default)]
+    pub only_reads: bool,
     pub folder: String,
     pub prompt: String,
     pub started_ms: u64,
@@ -94,6 +98,7 @@ impl Record {
             agent,
             model: model.to_owned(),
             mode: None,
+            only_reads: false,
             folder: folder.to_owned(),
             prompt: prompt.to_owned(),
             started_ms: now_ms,
@@ -144,6 +149,27 @@ impl Record {
             && self.state == RunState::Done
             && !self.files.is_empty()
             && self.review.is_none()
+    }
+
+    /// "Review now" (20/12): a Claude Code request that went through and
+    /// changed files, whose changes Ferlo still holds, reviewed on your click
+    /// with the reviewer on or off; not while one reads, nor again after one
+    /// found points you did not set aside.
+    pub fn can_review_now(&self) -> bool {
+        let again = match &self.review {
+            None => true,
+            Some(review) => match review.state {
+                ReviewState::Running => false,
+                ReviewState::Failed => true,
+                ReviewState::Done => review.dismissed || review.points.is_empty(),
+            },
+        };
+        again
+            && self.agent == Agent::ClaudeCode
+            && self.mode != Some(Mode::Plan)
+            && self.state == RunState::Done
+            && !self.files.is_empty()
+            && !self.changes.is_empty()
     }
 
     /// Take in what one line of output said.
@@ -285,6 +311,18 @@ impl Last {
         model.clone_into(kept_model);
         *kept_mode = Some(mode);
         effort.clone_into(kept_effort);
+    }
+
+    /// The box's choices with the models new conversations start with, as
+    /// Settings has them (21/12): `None` keeps the last one picked.
+    pub fn starting_with(mut self, claude: Option<&str>, codex: Option<&str>) -> Last {
+        if let Some(model) = claude {
+            model.clone_into(&mut self.claude_model);
+        }
+        if let Some(model) = codex {
+            model.clone_into(&mut self.codex_model);
+        }
+        self
     }
 }
 

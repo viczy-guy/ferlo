@@ -1,0 +1,13 @@
+/* What is attached to a message (23/12): small, with its ×, above where you write; in a message sent, above its words. */
+.att-list { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.att-list--sent { justify-content: flex-end; }
+.att { display: inline-flex; align-items: center; gap: 6px; max-width: 190px; padding: 3px 8px 3px 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-inset); color: var(--text-dim); font-size: var(--text-xs); }
+.att > img { flex: none; width: 34px; height: 34px; border-radius: 7px; object-fit: cover; }
+.att > small { overflow: hidden; font-size: inherit; text-overflow: ellipsis; white-space: nowrap; }
+.att-kind { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 7px; background: var(--fill-hover); color: var(--text-dim); font-size: 9px; font-weight: 700; }
+.att--busy { padding-left: 8px; min-height: 34px; }
+.btn.att-off { flex: none; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-faint); line-height: 1; }
+.btn.att-off:hover { background: var(--fill-hover); color: var(--text); }
+.btn.att-plus { display: grid; flex: none; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: var(--fill-hover); color: var(--text-dim); font-size: var(--text-md); }
+.btn.att-plus:hover { color: var(--text); }
+.att-over [data-attach] { outline: 2px dashed var(--brand); outline-offset: 4px; border-radius: 8px; }

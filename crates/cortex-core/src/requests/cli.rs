@@ -70,6 +70,7 @@ pub fn claude_args(
         "--output-format",
         "stream-json",
         "--verbose",
+        "--include-partial-messages",
         "--permission-mode",
         permission,
         "--disallowedTools",
@@ -104,7 +105,7 @@ pub fn codex_args(
     effort: &str,
     folder: &str,
     start: Start<'_>,
-    mcp: &[String],
+    mcp: &[McpServer],
 ) -> Vec<String> {
     let sandbox = if mode == Mode::Plan {
         "read-only"
@@ -127,8 +128,14 @@ pub fn codex_args(
     args.extend(CODEX_TERMS.map(String::from));
     // Codex merges its settings' tables: an empty `mcp_servers` would keep
     // yours. Each one is turned off by its name instead.
-    for name in mcp.iter().filter(|n| is_server_name(n)) {
+    for server in mcp.iter().filter(|s| is_server_name(&s.name)) {
+        let name = &server.name;
         args.extend(["-c".into(), format!("mcp_servers.{name}.enabled=false")]);
+        // One a plugin brings is not in config.toml: alone, `enabled` would
+        // make it a server with no way to start, and Codex refuses its settings.
+        if server.stdio {
+            args.extend(["-c".into(), format!("mcp_servers.{name}.command=\"false\"")]);
+        }
     }
     if let Start::New(_) = start {
         args.extend(["-C".into(), folder.to_owned()]);
@@ -160,15 +167,18 @@ pub(super) fn codex_approvals(mode: Mode) -> &'static [&'static str] {
 /// The sandbox's terms, whatever your Codex settings say (ADR 0006): no
 /// network, no folder beyond the request's and the temporary ones, and no
 /// apps (Codex's connectors, which would run outside the sandbox with nobody
-/// to ask). Your MCP servers are turned off one by one
-/// ([`codex_mcp_servers`]).
-pub(super) const CODEX_TERMS: [&str; 6] = [
+/// to ask), nor plugins (your choice, 22/12: they held each start ~30 s, and
+/// their tools are as much outside the sandbox). Your MCP servers are turned
+/// off one by one ([`codex_mcp_servers`]).
+pub(super) const CODEX_TERMS: [&str; 8] = [
     "-c",
     "sandbox_workspace_write.network_access=false",
     "-c",
     "sandbox_workspace_write.writable_roots=[]",
     "-c",
     "features.apps=false",
+    "-c",
+    "features.plugins=false",
 ];
 
 /// An MCP server's name, safe in a `-c mcp_servers.<name>…` setting.
@@ -180,18 +190,34 @@ fn is_server_name(name: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
 }
 
+/// An MCP server Codex knows; `stdio`, one it starts as a program.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct McpServer {
+    pub name: String,
+    pub stdio: bool,
+}
+
 /// The MCP servers Codex knows (`codex mcp list --json`), to turn each off.
 /// `None` when the list cannot be read: then no Codex request starts, since
 /// Ferlo could not keep its promise of no MCP servers (ADR 0006).
-pub fn codex_mcp_servers(list: &str) -> Option<Vec<String>> {
+// shortcut: a plugin's server over a URL would still break Codex's settings; none ships one yet.
+pub fn codex_mcp_servers(list: &str) -> Option<Vec<McpServer>> {
     let value: Value = serde_json::from_str(list).ok()?;
     let items = value
         .as_array()
         .or_else(|| value.get("servers")?.as_array())?;
-    let names: Vec<String> = items
+    let servers: Vec<McpServer> = items
         .iter()
-        .filter_map(|s| s.get("name")?.as_str().map(str::to_owned))
+        .filter_map(|s| {
+            Some(McpServer {
+                name: s.get("name")?.as_str()?.to_owned(),
+                stdio: s["transport"]["type"] == "stdio",
+            })
+        })
         .collect();
     // A name that could not be turned off safely: refuse rather than skip it.
-    names.iter().all(|n| is_server_name(n)).then_some(names)
+    servers
+        .iter()
+        .all(|s| is_server_name(&s.name))
+        .then_some(servers)
 }

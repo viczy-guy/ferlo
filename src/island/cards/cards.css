@@ -4,7 +4,6 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  max-height: calc(330px + var(--grow-h, 0px));
   overflow-y: auto;
 }
 
@@ -72,19 +71,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-/* Done and failed (#255): connected, the mascot smiles; an error has no
-   mascot, only its color, a "!" and what happened. */
-.state-done {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 16px 0;
-  text-align: center;
-}
-.state-done b { font-size: var(--text-md); }
-.state-done p { max-width: 320px; color: var(--text-dim); font-size: var(--text-sm); }
 .error-note {
   display: flex;
   align-items: flex-start;
@@ -152,11 +138,12 @@
 }
 .card-risk::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--tone-red); }
 
-/* One filled button, Allow, at the right; Always far to the left, as it counts for good. */
+/* As in the Claude app (21/12): one light button, Allow, at the right, with its key; Deny plain beside it; Always far to the left, as it counts for good. */
 .permission .actions { flex-wrap: wrap; justify-content: flex-end; }
 .permission .card-always { margin-right: auto; }
-.permission .card-deny { color: var(--btn-deny-fg); }
-.permission .btn-allow { border-color: transparent; background: var(--tone-green); color: var(--accent-ink); }
+.permission .card-deny { border-color: transparent; background: transparent; color: var(--text-dim); }
+.permission .btn-allow { border-color: transparent; background: var(--text); color: var(--surface-solid); }
+.card-key { margin-left: 6px; padding: 0 4px; border: 1px solid currentColor; border-radius: 4px; font: 600 10px / 14px var(--font); opacity: 0.5; }
 /* Dim until a click on them counts (#242). */
 .permission .actions .btn { transition: opacity var(--base) var(--ease), filter var(--fast) ease; }
 .permission:not(.card--ready) .actions .btn { opacity: 0.4; }
@@ -183,9 +170,9 @@
 }
 .rule-saved b { color: var(--text); font-weight: 600; }
 
-.permission .detail i { margin-right: 8px; color: var(--text-faint); font-style: normal; }
+:is(.permission, .fl-balloon) .detail i { margin-right: 8px; color: var(--text-faint); font-style: normal; }
 
-.approval .detail {
+:is(.approval, .fl-balloon) .detail {
   font-family: var(--font-mono);
   font-size: var(--text-sm);
   color: var(--text);
@@ -193,9 +180,13 @@
   border-radius: 7px;
   padding: 8px 8px;
   word-break: break-all;
-  max-height: 72px;
+  white-space: pre-wrap;
+  max-height: 108px;
   overflow-y: auto;
 }
+/* Always drawn: it tells there is more to read before you allow it. */
+:is(.approval, .fl-balloon) .detail::-webkit-scrollbar { width: 6px; }
+:is(.approval, .fl-balloon) .detail::-webkit-scrollbar-thumb { border-radius: 3px; background: var(--border-strong); }
 
 .terminal-link {
   margin-left: auto;
@@ -256,38 +247,21 @@
   color: var(--brand);
 }
 
-/* ---- Settings button --------------------------------------------------- */
-
-.btn-icon {
-  margin-left: auto;
-  flex: none;
-  padding: 2px 4px;
-  border: none;
-  background: transparent;
-  color: var(--text-faint);
-  font-size: var(--text-lg);
-  font-weight: 400;
-  line-height: 1;
-}
-
-.btn-icon:hover { color: var(--text-dim); }
-
 .github-more { color: var(--text-faint); font-size: var(--text-xs); }
 
-.cutout-row .bar-center {
-  flex: none;
-  gap: 4px;
-  padding: 0;
+/* Always, out of its "⋯": what it would allow, and where, in whole. */
+.btn.card-rule {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--surface-border);
+  border-radius: 10px;
+  background: var(--fill-faint);
+  color: var(--text);
+  text-align: left;
+  white-space: normal;
 }
-
-/* A glyph and a dot do not shrink as initials did: the tag keeps its size. */
-.cutout-row .tag {
-  gap: 4px;
-  padding-inline: 4px;
-  flex: none;
-}
-
-.cutout-row .tag-dot { flex: none; }
-.cutout-row .more { padding-inline: 4px; }
-.cutout-row .btn-pr { padding-inline: 1px; }
-.cutout-row .btn-icon { padding-inline: 2px; }
+.btn.card-rule:hover { background: var(--fill-hover); }
+.card-rule > small { color: var(--text-dim); font-size: var(--text-xs); }

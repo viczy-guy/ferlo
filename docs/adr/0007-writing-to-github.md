@@ -18,7 +18,8 @@ writes come later (approving a pull request, #91; replying, #261; Atlantis,
    agent's word: each write is one command, which the page calls only from
    its button. Rust cannot tell a click from a call, so the window that
    may call it is trusted as it is for the hooks it installs: only Settings
-   is granted the suggestion's command, only the island a review's (#91),
+   (its window, and since #311 its pages in the island) is granted the
+   suggestion's command, only the island a review's (#91),
    a reply's (#261) and Atlantis's (#163), and each runs only Ferlo's own
    code and draws data
    with `textContent` (the island already answers the agents' permission
@@ -30,7 +31,7 @@ writes come later (approving a pull request, #91; replying, #261; Atlantis,
    request, the account, where, the numbers and what is destroyed, by name;
    its button says the weight. A plan, which changes nothing, does not ask.
 2. **The place is fixed in Rust.** A suggestion goes only to
-   `viczy-guy/cortex` (`cortex_core::suggestion::REPO`). The page sends what
+   `viczy-guy/ferlo` (`cortex_core::suggestion::REPO`). The page sends what
    it is (one of three kinds), the text and the account; never a repository
    or an address. A review goes only to a pull request Rust read, in its
    last answer for that account, as asking it for its review: the page's

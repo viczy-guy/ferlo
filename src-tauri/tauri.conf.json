@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Ferlo",
-  "version": "0.12.1",
+  "version": "0.13.0",
   "identifier": "io.github.viczyguy.cortex",
   "build": {
     "beforeDevCommand": "cargo build -p cortex-hook && npm run dev",
@@ -28,6 +28,7 @@
         "shadow": false,
         "visibleOnAllWorkspaces": true,
         "acceptFirstMouse": true,
+        "dragDropEnabled": false,
         "focus": false
       }
     ],
@@ -38,7 +39,7 @@
   "plugins": {
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDVDRTM2Mjk4RURBMDVGNUUKUldSZVg2RHRtR0xqWEIycE5FL0xzMlh0Zm9uQ00wanFyNGFaM0F6RDk0YTBnWmEwaEI4MVp6Y0oK",
-      "endpoints": ["https://github.com/viczy-guy/cortex/releases/latest/download/latest.json"],
+      "endpoints": ["https://github.com/viczy-guy/ferlo/releases/latest/download/latest.json"],
       "requireSignedVersion": true,
       "windows": { "installMode": "passive" }
     }

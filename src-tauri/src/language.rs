@@ -1,8 +1,10 @@
 //! The language of every text (#154): the one picked in Settings, else the
 //! system's. The webviews translate their own texts; Rust only draws the
-//! menu-bar item, a window title, a suggestion's kind (its issue's title)
-//! and the line a review from the island ends with (#91).
+//! menu-bar item, a suggestion's kind (its issue's title),
+//! the line a review from the island ends with (#91) and the questions the
+//! system asks (#311).
 
+use crate::question::Question;
 use cortex_core::{
     prefs::{language, Prefs},
     suggestion::Kind,
@@ -11,15 +13,6 @@ use cortex_core::{
 /// The language shown now: "en" or "pt".
 pub fn current(prefs: &Prefs) -> &'static str {
     language(prefs, &system_locale())
-}
-
-/// The Settings window's title.
-pub fn settings_title(lang: &str) -> &'static str {
-    if lang == "pt" {
-        "Ajustes do Ferlo"
-    } else {
-        "Ferlo Settings"
-    }
 }
 
 /// The menu-bar item's three entries (macOS).
@@ -47,9 +40,111 @@ pub fn suggestion_kind(lang: &str, kind: Kind) -> &'static str {
 /// The last line of a review sent from the island (#91): Ferlo sent it.
 pub fn review_mark(lang: &str) -> &'static str {
     if lang == "pt" {
-        "Enviado pelo [Ferlo](https://github.com/viczy-guy/cortex)."
+        "Enviado pelo [Ferlo](https://github.com/viczy-guy/ferlo)."
     } else {
-        "Sent with [Ferlo](https://github.com/viczy-guy/cortex)."
+        "Sent with [Ferlo](https://github.com/viczy-guy/ferlo)."
+    }
+}
+
+/// What the browser shows once you answered on Spotify's page (#315).
+pub fn back_to_ferlo(lang: &str) -> String {
+    let (title, text) = if lang == "pt" {
+        (
+            "Pronto por aqui",
+            "Volte para o Ferlo. Pode fechar esta aba.",
+        )
+    } else {
+        ("Done here", "Go back to Ferlo. You may close this tab.")
+    };
+    format!("<!doctype html><html lang=\"{lang}\"><meta charset=\"utf-8\"><title>Ferlo</title><body style=\"margin:18vh auto;max-width:26em;padding:0 1em;font:17px/1.5 system-ui;text-align:center\"><h1>{title}</h1><p>{text}</p>")
+}
+
+/// A tool, and the folder it runs in when there is one: "Bash in /work/app".
+fn called(tool: &str, word: &str, folder: &str) -> String {
+    if folder.is_empty() {
+        tool.to_owned()
+    } else {
+        format!("{tool} {word} {folder}")
+    }
+}
+
+pub struct Words {
+    pub title: &'static str,
+    pub text: String,
+    pub yes: &'static str,
+    pub no: &'static str,
+}
+
+/// What the system asks before you are less protected (#311).
+pub fn question(lang: &str, question: Question) -> Words {
+    let pt = lang == "pt";
+    let (title, text, yes) = match (question, pt) {
+        (Question::Unhook, true) => (
+            "Desligar o Claude Code do Ferlo?",
+            "Os pedidos dele deixam de aparecer na ilha: você volta a responder só no terminal. Uma cópia do arquivo é salva antes.".into(),
+            "Desligar",
+        ),
+        (Question::Unhook, false) => (
+            "Disconnect Claude Code from Ferlo?",
+            "Its requests stop showing on the island: you answer them only in the terminal again. A copy of the file is saved first.".into(),
+            "Disconnect",
+        ),
+        (Question::Quit, true) => (
+            "Encerrar o Ferlo?",
+            "As conversas e o terminal abertos por ele param, e os pedidos dos agentes deixam de aparecer na ilha.".into(),
+            "Encerrar",
+        ),
+        (Question::Quit, false) => (
+            "Quit Ferlo?",
+            "The conversations and the terminal it opened stop, and the agents' requests no longer show on the island.".into(),
+            "Quit",
+        ),
+        (Question::Look(folder), true) => (
+            "Deixar a Limpeza olhar esta pasta?",
+            format!("{folder}\n\nO que der para refazer nela volta a aparecer na lista. Nada sai sem você marcar e confirmar."),
+            "Deixar",
+        ),
+        (Question::Look(folder), false) => (
+            "Let Cleanup look into this folder?",
+            format!("{folder}\n\nWhat can be made again in it shows on the list again. Nothing goes unless you mark it and confirm."),
+            "Let it",
+        ),
+        (Question::ShowNotes(folder), true) => (
+            "Mostrar esta pasta de novo?",
+            format!("{folder}\n\nAs notas dela voltam a aparecer em Notas e podem ir para o ObsidianBot quando você perguntar."),
+            "Mostrar",
+        ),
+        (Question::ShowNotes(folder), false) => (
+            "Show this folder again?",
+            format!("{folder}\n\nIts notes show in Notes again and may go to ObsidianBot when you ask."),
+            "Show it",
+        ),
+        (Question::NoPassword { file, line }, true) => (
+            "Não é uma senha?",
+            format!("{file}, linha {line}\n\nO Ferlo parou porque esta linha parece ter uma senha ou uma chave. Se for mesmo uma, quem vê o repositório passa a ver ela, e apagar depois não tira do histórico.\n\nSó esta linha deste arquivo é liberada."),
+            "Não é senha, mandar",
+        ),
+        (Question::NoPassword { file, line }, false) => (
+            "Not a password?",
+            format!("{file}, line {line}\n\nFerlo stopped because this line looks like it has a password or a key. If it is one, whoever sees the repository sees it, and deleting it later does not take it out of the history.\n\nOnly this line of this file is let through."),
+            "Not one, send it",
+        ),
+        (Question::Release { tool, folder, what }, true) => (
+            "Liberar uma vez?",
+            format!("{}\n\n{what}\n\nSó isto, só nesta conversa, nos próximos 10 minutos. Peça ao agente para tentar de novo.", called(tool, "em", folder)),
+            "Liberar uma vez",
+        ),
+        (Question::Release { tool, folder, what }, false) => (
+            "Allow it once?",
+            format!("{}\n\n{what}\n\nOnly this, only in this conversation, for the next 10 minutes. Ask the agent to try again.", called(tool, "in", folder)),
+            "Allow once",
+        ),
+    };
+    Words {
+        title,
+        text,
+        yes,
+        no: if pt { "Cancelar" } else { "Cancel" },
     }
 }
 

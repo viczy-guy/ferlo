@@ -5,7 +5,7 @@
  */
 
 export const MASCOTS = [
-  "sticker", "bandana", "bolt", "ferret", "pixel", "neon", "cursor", "monogram", "firefly",
+  "cube", "sticker", "bandana", "bolt", "ferret", "pixel", "neon", "cursor", "monogram", "firefly",
   "eyes", "lens", "owl", "cat", "ghost", "robot", "mustache", "penguin", "skull", "ninja", "bunny", "samurai", "none",
 ] as const;
 export type Mascot = (typeof MASCOTS)[number];
@@ -57,6 +57,25 @@ const STICKER_EYES: Shape[] = [["f", "rect", r(15.9, 9.9, 2.9, 7.5, 1.45)], ["f"
 const crisp = (x: number, y: number, width: number, height: number): Record<string, string | number> => ({ x, y, width, height, "shape-rendering": "crispEdges" });
 
 export const DESIGNS: Record<Exclude<Mascot, "none">, Design> = {
+  // Ferlo's own (22/12), flat: as the 3D cube of mascot-cube.ts is seen from the front, a little from above.
+  // This drawing is the small stickers', and where the cube's eyes are for the reactions' symbols.
+  cube: {
+    shapes: [
+      ["c", "path", { d: "M12.7 3.9h14.6l.9 4.65H11.8z", fill: "var(--cube-top)" }],
+      ["c", "rect", { ...r(11.8, 8.55, 16.4, 14, 1.4), fill: "var(--cube-body)" }],
+      ["c", "rect", { ...r(13.3, 11.4, 13.4, 9.7, 1.1), fill: "var(--cube-screen)" }],
+      ["c", "rect", { ...r(13.3, 9.4, 1.2, 1.2, 0.3), fill: "var(--cube-dot)" }],
+      ["c", "rect", { ...r(15.3, 9.4, 1.2, 1.2, 0.3), fill: "var(--cube-dot)" }],
+      ["f", "rect", r(25.3, 9.35, 1.4, 1.4, 0.3)],
+      ["c", "rect", { ...r(19.6, 2.4, 0.8, 4, 0), fill: "var(--cube-stick)" }],
+      ["f", "rect", r(19, 0.6, 2, 2, 0.5)],
+      ["c", "rect", { ...r(17.2, 13.9, 1.9, 4.1, 0.4), fill: "var(--cube-eye)" }],
+      ["c", "rect", { ...r(20.9, 13.9, 1.9, 4.1, 0.4), fill: "var(--cube-eye)" }],
+    ],
+    look: [8, 9],
+    lids: [8, 9],
+    face: [2],
+  },
   sticker: { shapes: [STICKER_FILL, STICKER_EDGE, ...STICKER_EYES], look: [2, 3], lids: [2, 3], reach: [1.4, 1.1], tilt: -8 },
   bandana: {
     shapes: [
@@ -288,6 +307,33 @@ export const DESIGNS: Record<Exclude<Mascot, "none">, Design> = {
     reach: [1.2, 0.8],
   },
 };
+
+/** The cube's states (22/12), each with its look: fine, an agent at work, something waits for you, something failed. */
+export const CUBE_STATES = ["ok", "work", "wait", "fail"] as const;
+export type CubeState = (typeof CUBE_STATES)[number];
+
+/** The cube's state from the island's color, and whether it shows an agent at work: a failure first, then what waits for you. */
+export function cubeState(tone: string, working: boolean): CubeState {
+  if (tone === "red") return "fail";
+  if (tone === "amber") return "wait";
+  return working ? "work" : "ok";
+}
+
+/**
+ * What the cube does now and then at rest (22/12), and how long each plays, ms
+ * (its animation in mascot.css lasts as long): a full turn, a peek to one side,
+ * its antenna (or hat) springing, a little hop (the island's `pip` move).
+ */
+export const CUBE_ACTS = { turn: 1600, peek: 2200, boing: 900, pip: 500 } as const;
+export type CubeAct = keyof typeof CUBE_ACTS;
+
+/** An act for `r` in 0..1: peeks and boings the most, a full turn about one time in five. */
+export function pickAct(r: number): CubeAct {
+  if (r < 0.3) return "peek";
+  if (r < 0.55) return "boing";
+  if (r < 0.75) return "turn";
+  return "pip";
+}
 
 /** Where a shape goes in the mascot with volume (#254). */
 export interface Placed {

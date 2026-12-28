@@ -1,6 +1,6 @@
 /**
  * The mascot in a window (#244, with the volume of #254), at its moments:
- * in Settings small beside the name, floating on the Overview and in About,
+ * in Settings floating in About,
  * asleep on an empty list, smiling at a success, never by an error; big in
  * the opening (#264). It turns its face
  * toward the mouse only while the mouse is in the window, blinks, and a
@@ -11,11 +11,16 @@
 
 import { t } from "./i18n";
 import { onClick } from "./mascot-ladder";
-import { aim, endReaction, type LayerOptions, type Layered, layeredMascot, play, REACTION_MS, showReaction, sulking } from "./mascot-layers";
+import { pickAct } from "./mascot-designs";
+import { aim, endReaction, fidget, type LayerOptions, type Layered, layeredMascot, play, REACTION_MS, showReaction, sulking } from "./mascot-layers";
+import type { Hat } from "./mascot-hats";
 import type { Mascot } from "./mascots";
 import { playSound } from "./sounds";
 
-export type Moment = "brand" | "hero" | "about" | "empty" | "done" | "gallery" | "pill" | "island" | "opening" | "road" | "news";
+export type Moment = "about" | "empty" | "done" | "gallery" | "pill" | "island" | "opening" | "road" | "news" | "studio" | "closed" | "hat" | "mood";
+/** What the island may be saying (23/12), shown in Settings on the mascot's screen. */
+export const STATES = ["ok", "work", "wait", "fail", "nap"] as const;
+export type MascotState = (typeof STATES)[number];
 type Mood = "happy" | "wide" | "dizzy" | "angry" | "asleep";
 
 interface Look extends LayerOptions {
@@ -27,19 +32,22 @@ interface Look extends LayerOptions {
 }
 
 const LOOK: Record<Moment, Look> = {
-  brand: { w: 44, turn: 0.8, poke: true, follow: true },
-  hero: { w: 92, float: "always", floatPx: 4, floatS: 4.2, turn: 0.7, shine: true, shadow: true, poke: true, follow: true },
   about: { w: 120, float: "always", floatPx: 7, shine: true, shadow: true, poke: true, follow: true },
   empty: { w: 64, float: "always", floatPx: 1.5, floatS: 5.2, turn: 0.6, gray: true, poke: true, follow: true, mood: "asleep" },
   done: { w: 52, float: "always", floatPx: 2.5, turn: 0.8, poke: true, follow: true, mood: "happy" },
-  gallery: { w: 40, poke: false, follow: false },
-  pill: { w: 26, island: true, turn: 0.8, poke: false, follow: false },
+  gallery: { w: 40, still: true, poke: false, follow: false },
+  pill: { w: 26, still: true, island: true, turn: 0.8, poke: false, follow: false },
   island: { w: 30, island: true, float: "near", floatPx: 1, turn: 0.8, poke: true, follow: true },
   opening: { w: 168, float: "always", floatPx: 6, floatS: 3.6, shine: true, shadow: true, poke: true, follow: true },
   // At the wheel of the update's car (#265): it looks ahead, down the road.
   road: { w: 48, turn: 0.5, poke: false, follow: false },
   // What's new (#265): smiling over the list.
   news: { w: 46, turn: 0.7, poke: true, follow: true, mood: "happy" },
+  // The mascot's screen in Settings (23/12): it, big, and as on the closed island, both live; each hat and mood small, a picture.
+  studio: { w: 290, float: "always", floatPx: 5, floatS: 4.2, poke: true, follow: true },
+  closed: { w: 26, island: true, turn: 0.8, poke: false, follow: false },
+  hat: { w: 74, still: true, poke: false, follow: false },
+  mood: { w: 74, still: true, poke: false, follow: false },
 };
 
 interface Live {
@@ -54,13 +62,14 @@ interface Live {
   near: boolean;
   base: Mood | null;
   mood: Mood | null;
+  state: MascotState;
   clicks: number[];
   moodTimer: number | undefined;
   sleepTimer: number | undefined;
 }
 
 const all: Live[] = [];
-let picked: Mascot = "sticker";
+let picked: Mascot = "cube";
 const calm = (): boolean => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 // The same spreads as the island's eyes (cortex-core/src/gaze.rs).
 const SPREAD_X = 260;
@@ -90,6 +99,7 @@ function paint(live: Live): void {
   const root = live.l?.root;
   if (!root) return;
   for (const mood of ["happy", "wide", "dizzy", "angry", "asleep"] as const) root.classList.toggle(mood, live.mood === mood);
+  for (const state of ["work", "wait", "fail"] as const) root.classList.toggle(`q-${state}`, live.state === state);
   root.classList.toggle("near", live.near && live.mood !== "asleep");
   // Dizzy, its eyes roll on their own (mascot.css).
   if (live.mood === "dizzy") return;
@@ -136,10 +146,10 @@ function poke(live: Live): void {
 /**
  * The mascot of a moment: the user's pick (drawn again by `setMascot`), or
  * `own` for a gallery's. `gaze` holds its eyes still, as the preview of one
- * reading.
+ * reading; `hat`, the cube in it whatever the user's.
  */
-export function momentMascot(moment: Moment, own: Mascot | null = null, gaze: [number, number] | null = null): HTMLElement {
-  const look = LOOK[moment];
+export function momentMascot(moment: Moment, own: Mascot | null = null, gaze: [number, number] | null = null, hat?: Hat | null): HTMLElement {
+  const look = hat === undefined ? LOOK[moment] : { ...LOOK[moment], hat };
   const host = document.createElement(look.poke ? "button" : "span");
   host.className = `m-host m-host-${moment}`;
   if (host instanceof HTMLButtonElement) {
@@ -148,7 +158,7 @@ export function momentMascot(moment: Moment, own: Mascot | null = null, gaze: [n
   } else {
     host.setAttribute("aria-hidden", "true");
   }
-  const live: Live = { host, look, own, l: null, step: [0, 0], gaze, near: false, base: look.mood ?? null, mood: look.mood ?? null, clicks: [], moodTimer: undefined, sleepTimer: undefined };
+  const live: Live = { host, look, own, l: null, step: [0, 0], gaze, near: false, base: look.mood ?? null, mood: look.mood ?? null, state: "ok", clicks: [], moodTimer: undefined, sleepTimer: undefined };
   if (look.poke) {
     host.addEventListener("click", (event) => {
       event.stopPropagation();
@@ -168,15 +178,30 @@ export function setMascot(mascot: Mascot): void {
   for (const live of all) if (!live.own) draw(live);
 }
 
-/** At rest, smiling (all done) or not. */
-export const setHappy = (host: HTMLElement, happy: boolean): void => setBase(host, happy ? "happy" : null);
-
 /** Its mood at rest: smiling (all done), eyes wide (the road's car stopped, #265), or none. */
 export function setBase(host: HTMLElement, mood: "happy" | "wide" | null): void {
   const live = all.find((l) => l.host === host);
   if (!live || live.base === mood) return;
   live.base = mood;
   if (!live.l?.reaction) feel(live, live.base);
+}
+
+/** As the island would draw it at work, waiting, failed or asleep. */
+export function setState(host: HTMLElement, state: MascotState): void {
+  const live = all.find((l) => l.host === host);
+  if (!live) return;
+  // Woken by a click just before: it does not fall asleep in this one.
+  window.clearTimeout(live.sleepTimer);
+  live.state = state;
+  live.base = state === "nap" ? "asleep" : null;
+  host.dataset.state = state;
+  feel(live, live.base);
+}
+
+/** It comes onto the screen again: another mascot, or another hat. */
+export function enter(host: HTMLElement): void {
+  const live = all.find((l) => l.host === host);
+  if (live?.l && !calm()) play(live.l, "arrive");
 }
 
 /** A smile with its heart that no click asked for: no sound (the opening's arrival, under its chord). */
@@ -240,8 +265,20 @@ document.documentElement.addEventListener("mouseleave", () => {
 });
 window.addEventListener("resize", queue);
 document.addEventListener("scroll", queue, { capture: true, passive: true });
-/** A page shown: its mascots aim from where they are. */
-export const lookAgain = queue;
+/** A page shown: its mascots aim from where they are, and blink again if they had all gone. */
+export function lookAgain(): void {
+  if (!blinking) blinkSoon();
+  queue();
+}
+/** The ones in `host` are never shown again. */
+export function dropMascots(host: HTMLElement): void {
+  for (const live of all.filter((one) => host.contains(one.host))) {
+    window.clearTimeout(live.moodTimer);
+    window.clearTimeout(live.sleepTimer);
+    if (live.l) seen.unobserve(live.l.root);
+    all.splice(all.indexOf(live), 1);
+  }
+}
 
 // ---- Blinks, only while the window is seen --------------------------------
 // They run while a mascot is on the page: none yet, or none left (What's new
@@ -257,9 +294,11 @@ function blinkSoon(): void {
     if (!document.hidden) {
       for (const live of all) {
         const root = live.l?.root;
-        if (!root?.isConnected || live.mood) continue;
+        if (!root?.isConnected || live.mood || live.look.still) continue;
         root.classList.add("blink");
         window.setTimeout(() => root.classList.remove("blink"), BLINK_MS);
+        // Now and then one floating in sight does something of its own (22/12): the cube turns round, peeks, boings.
+        if (live.l && live.look.float === "always" && !live.look.gray && !root.classList.contains("paused") && !calm() && Math.random() < 0.12) fidget(live.l, pickAct(Math.random()));
       }
     }
     blinkSoon();

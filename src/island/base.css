@@ -16,9 +16,7 @@ body.waiting { visibility: hidden; }
 /* The opening lands on it (#192): a squash inside its own window, which is no bigger than the island. */
 @media (prefers-reduced-motion: no-preference) {
   /* From the edge it sits on. */
-  body.arrive .island { transform-origin: 50% 0; animation: arrive 0.7s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
-  body.arrive .island[data-position="left"] { transform-origin: 0 50%; }
-  body.arrive .island[data-position="right"] { transform-origin: 100% 50%; }
+  body.arrive .island { animation: arrive 0.7s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
   body.arrive .island:is([data-position="bottom-left"], [data-position="bottom-right"]) { transform-origin: 50% 100%; }
 }
 @keyframes arrive {
@@ -48,7 +46,6 @@ body {
   padding: 0 10px;
   background: var(--notch);
   border: 1.5px solid transparent;
-  --edge-glow: 0 -6px;
   border-top-width: 0;
   border-radius: 0 0 var(--radius-notch) var(--radius-notch);
   --tone: var(--mascot);
@@ -57,7 +54,6 @@ body {
 
 .island[data-position="left"] {
   margin: auto auto auto 0;
-  --edge-glow: -6px 0;
   border-top-width: 1.5px;
   border-left-width: 0;
   border-radius: 0 var(--radius-notch) var(--radius-notch) 0;
@@ -65,7 +61,6 @@ body {
 
 .island[data-position="right"] {
   margin: auto 0 auto auto;
-  --edge-glow: 6px 0;
   border-top-width: 1.5px;
   border-right-width: 0;
   border-radius: var(--radius-notch) 0 0 var(--radius-notch);
@@ -73,7 +68,6 @@ body {
 
 .island[data-position="bottom-left"],
 .island[data-position="bottom-right"] {
-  --edge-glow: 0 6px;
   border-top-width: 1.5px;
   border-bottom-width: 0;
   border-radius: var(--radius-notch) var(--radius-notch) 0 0;
@@ -87,6 +81,19 @@ body {
   margin: auto 0 0 auto;
 }
 
+/* Under the pointer the closed island only breathes (23/12): a little bigger,
+   from the edge it hangs on, and back. A click opens it. main.ts gives the
+   window the room (BREATH_ROOM) and the time (BREATH_MS). */
+.island { transform-origin: 50% 0; }
+.island[data-position="left"] { transform-origin: 0 50%; }
+.island[data-position="right"] { transform-origin: 100% 50%; }
+.island[data-position="bottom-left"] { transform-origin: 0 100%; }
+.island[data-position="bottom-right"] { transform-origin: 100% 100%; }
+@media (prefers-reduced-motion: no-preference) {
+  .island { transition: scale 0.42s cubic-bezier(0.3, 1.6, 0.5, 1); }
+  .island--near { scale: 1.07; cursor: pointer; }
+}
+
 /* Easing between sizes: the content keeps its final width and the shape
    reveals it from the edge the island hangs on. */
 .island--morphing {
@@ -98,6 +105,8 @@ body {
   align-items: center;
   /* It eases from the size it had, a standing pill narrower than this included. */
   min-width: 0;
+  /* And the open island, wider than a closed one's 460: folding, it jumped there at once (22/12). */
+  max-width: none;
 }
 .island--morphing > :not(.island-grip) {
   flex: none;
@@ -120,14 +129,6 @@ body {
   justify-content: flex-end;
 }
 
-/* With cards: the full width, as it comes (`OPEN_SIZE` in cortex-core) or as
-   its grip dragged it (#221): `--open-w`, and `--grow-h` the height it gained. */
-.island--open {
-  width: var(--open-w, 460px);
-  max-width: var(--open-w, 460px);
-  padding-bottom: 10px;
-}
-
 /* At rest the mascot, and the dot that stands for it, take the look's color
    (#194): the brand's for the mascots drawn in it, or the user's own. */
 .island.tone-gray :is(.mascot, .brand-dot) { --tone: var(--mascot-rest, var(--mascot)); }
@@ -139,12 +140,12 @@ body {
 .island.tone-blue { --tone: var(--tone-blue); }
 .island.tone-amber { --tone: var(--tone-amber); }
 .island.tone-red { --tone: var(--tone-red); }
-.island.tone-pink { --tone: var(--tone-pink); }
 .island.tone-atlantis { --tone: var(--tone-atlantis); }
-.island:not(.tone-gray) {
-  border-color: var(--tone);
-  box-shadow: inset var(--edge-glow) 14px -8px var(--tone);
-}
+/* The island stays plain black (21/12): a notice tells in its balloon, not on the edge. */
+/* On the small island the mascot keeps its own color (21/12): red or amber only
+   when it tells that itself, out of the island (float.css). */
+.island--small :is(.mascot, .brand-dot) { --tone: var(--mascot-rest, var(--mascot)); }
+.island--small:not(.tone-gray) { --mascot-body: inherit; }
 
 /* Standing at a side edge, folded (#183): the window holds the standing
    pill and, while a phrase speaks, its balloon; only those two paint. */
@@ -157,40 +158,16 @@ body {
 }
 /* Folding into the pill, the panel still shrinks in sight. */
 .island.island--standing.island--morphing { background: var(--notch); }
-/* Open at a side (#189), one piece as on top: the pill grows along the edge
-   into a spine and the panel comes out of it. Hovered, it is at least as
-   tall as the pill it came from. */
+/* Easing from the pill to what it opened, narrower than either. */
 .island[data-position="left"]:not(.island--standing),
-.island[data-position="right"]:not(.island--standing) {
-  min-height: var(--stand-height, 0px);
-  min-width: 0;
-  padding: 0;
-  justify-content: center;
-}
-.side-open {
-  display: flex;
-  align-items: stretch;
-}
-.island[data-position="right"] .side-open { flex-direction: row-reverse; }
-.spine .tag { flex-direction: column; gap: 3px; padding: 4px 5px; }
-.spine .btn-icon { margin: auto 0 0; }
-.side-body {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-width: 0;
-}
-.side-body .panel { padding: 10px 10px 10px 0; }
-.island[data-position="right"] .side-body .panel { padding: 10px 0 10px 10px; }
+.island[data-position="right"]:not(.island--standing) { min-width: 0; }
 .side-row {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 .island[data-position="right"] .side-row { flex-direction: row-reverse; }
-/* The spine is the standing pill grown: one shape, so the pointer that came in stays in. */
-.side-pill,
-.spine {
+.side-pill {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -211,16 +188,7 @@ body {
   border-right-width: 0;
   border-radius: var(--radius-notch) 0 0 var(--radius-notch);
 }
-.island:not(.tone-gray) .side-pill {
-  border-color: var(--tone);
-  box-shadow: inset var(--edge-glow) 14px -8px var(--tone);
-}
-.side-pill .pr-count,
-.side-pill .atl-sign,
-.spine .pr-count,
-.spine .atl-sign { flex-direction: column; gap: 2px; }
-.side-pill .pr-icon,
-.spine .pr-icon { margin: 0; padding: 0; }
+.side-pill .atl-sign { flex-direction: column; gap: 2px; }
 .side-balloon {
   display: flex;
   align-items: center;

@@ -75,6 +75,37 @@ impl EventKind {
     }
 }
 
+/// What a `Notification` is about, by Claude Code's `notification_type`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+pub enum Notice {
+    /// It waits for the user; also one that does not say, or not known here:
+    /// better told for nothing than missed.
+    #[default]
+    Waits,
+    /// Nobody typed for a minute after it finished: its end, told again.
+    Idle,
+    /// Told and over: a sign-in done, a usage limit lifted, a form answered.
+    Told,
+}
+
+impl Notice {
+    fn from_type(name: Option<&str>) -> Self {
+        match name {
+            Some("idle_prompt") => Self::Idle,
+            Some(
+                "auth_success"
+                | "auth_storage_failure"
+                | "elicitation_complete"
+                | "elicitation_response"
+                | "agent_completed"
+                | "quota_auto_resume_fired"
+                | "plugin_notification",
+            ) => Self::Told,
+            _ => Self::Waits,
+        }
+    }
+}
+
 /// The tool whose `PreToolUse` carries a question for the user. Answering it
 /// from a hook is the documented way to reply to `AskUserQuestion`.
 pub const QUESTION_TOOL: &str = "AskUserQuestion";
@@ -89,6 +120,8 @@ pub struct HookEvent {
     pub tool_input: Option<Value>,
     pub prompt: Option<String>,
     pub message: Option<String>,
+    /// What a `Notification` is about; Claude Code's alone say.
+    pub notice: Notice,
     /// Current working directory of the session, when the agent sends one.
     pub cwd: Option<String>,
     /// The project it runs in, as Claude Code gives its hooks
@@ -110,6 +143,11 @@ pub struct HookEvent {
     /// What a `Stop` leaves at work (#257): Claude Code's `background_tasks`.
     /// `None` from one that does not say.
     pub at_work: Option<Vec<AtWork>>,
+    /// What the protection's notes said of this tool call, as the relay
+    /// marks it: a `PreToolUse` it blocked, a permission that is asked each
+    /// time (no Always rule allows it). A forged one only takes an Always
+    /// away, or has the log read again.
+    pub protection: Option<crate::protection::Level>,
 }
 
 /// A task a `Stop` leaves at work (#257).
@@ -205,8 +243,13 @@ impl HookEvent {
             session_id,
             tool_name: get_str("tool_name"),
             tool_input: obj.get("tool_input").cloned(),
-            prompt: get_str("prompt"),
+            prompt: get_str("prompt").and_then(|p| said_by_you(&p)),
             message: get_str("message"),
+            notice: Notice::from_type(
+                get_str("notification_type")
+                    .filter(|_| claude_code)
+                    .as_deref(),
+            ),
             cwd: get_str("cwd"),
             // Claude Code's alone (#256): an agent it started inherits its variable.
             project: get_str("cortex_project").filter(|p| claude_code && !p.is_empty()),
@@ -247,6 +290,11 @@ impl HookEvent {
                         .take(MAX_AT_WORK)
                         .collect()
                 }),
+            protection: match obj.get("cortex_protection").and_then(Value::as_str) {
+                Some("ask") => Some(crate::protection::Level::Ask),
+                Some("block") => Some(crate::protection::Level::Block),
+                _ => None,
+            },
         })
     }
 
@@ -260,6 +308,25 @@ impl HookEvent {
     pub fn is_blocking(&self) -> bool {
         self.kind == EventKind::PermissionRequest || self.is_question()
     }
+}
+
+/// A prompt without the `<system-reminder>` blocks the app adds to it (21/12):
+/// they are not your words. `None` when nothing else is left.
+fn said_by_you(prompt: &str) -> Option<String> {
+    const OPEN: &str = "<system-reminder>";
+    const CLOSE: &str = "</system-reminder>";
+    let mut out = String::new();
+    let mut rest = prompt;
+    while let Some(at) = rest.find(OPEN) {
+        out.push_str(&rest[..at]);
+        // One never closed hides the rest: better than showing it.
+        rest = rest[at..]
+            .find(CLOSE)
+            .map_or("", |end| &rest[at + end + CLOSE.len()..]);
+    }
+    out.push_str(rest);
+    let out = out.trim();
+    (!out.is_empty()).then(|| out.to_owned())
 }
 
 #[cfg(test)]
@@ -448,5 +515,22 @@ mod tests {
                 .is_blocking()
         );
         assert!(!ev(r#"{"hook_event_name":"Stop","session_id":"s"}"#).is_blocking());
+    }
+
+    #[test]
+    fn the_reminders_the_app_adds_to_a_prompt_are_not_your_words() {
+        assert_eq!(
+            said_by_you("<system-reminder>Linked sessions</system-reminder>\nE o chat?").as_deref(),
+            Some("E o chat?")
+        );
+        assert_eq!(
+            said_by_you("<system-reminder>só isso</system-reminder>"),
+            None
+        );
+        assert_eq!(
+            said_by_you("antes <system-reminder>sem fim"),
+            Some("antes".into())
+        );
+        assert_eq!(said_by_you("fix tests").as_deref(), Some("fix tests"));
     }
 }

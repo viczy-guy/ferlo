@@ -51,10 +51,6 @@
   font-size: 11px;
 }
 
-.note-error {
-  color: var(--state-error);
-}
-
 .diff {
   /* grid: every row is as wide as the longest line, so tints survive horizontal scroll */
   display: grid;

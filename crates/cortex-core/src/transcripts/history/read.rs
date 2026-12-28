@@ -1,6 +1,7 @@
 //! What both agents' lines are read with: leniently, a field of another
 //! kind taken as nothing, and an answer or a text never held whole.
 
+use super::body::{MAX_LINES, MAX_WIDE};
 use super::{Part, MAX_ERROR};
 use serde::de::{
     self, value::MapAccessDeserializer, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor,
@@ -97,10 +98,28 @@ impl<'de> Deserialize<'de> for Text {
     }
 }
 
-/// How many lines a text has; anything else, none. Never held: a file
-/// written whole can be megabytes.
+/// A text's lines counted, its first and its last ones kept; anything else,
+/// none. Never held whole: a file written can be megabytes.
 #[derive(Default)]
-pub(super) struct Lines(pub(super) u32);
+pub(super) struct Lines {
+    pub(super) count: usize,
+    pub(super) first: Vec<String>,
+    pub(super) last: Vec<String>,
+}
+
+impl Lines {
+    pub(super) fn of(text: &str) -> Self {
+        // One character more than is shown: that it was cut shows too.
+        let kept = |line: &str| line.chars().take(MAX_WIDE + 1).collect::<String>();
+        let mut last: Vec<String> = text.lines().rev().take(MAX_LINES).map(kept).collect();
+        last.reverse();
+        Self {
+            count: text.lines().count(),
+            first: text.lines().take(MAX_LINES).map(kept).collect(),
+            last,
+        }
+    }
+}
 
 impl<'de> Deserialize<'de> for Lines {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
@@ -111,29 +130,34 @@ impl<'de> Deserialize<'de> for Lines {
                 f.write_str("a text")
             }
             fn visit_str<E: de::Error>(self, text: &str) -> Result<Lines, E> {
-                Ok(Lines(
-                    u32::try_from(text.lines().count()).unwrap_or(u32::MAX),
-                ))
+                Ok(Lines::of(text))
             }
             fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<Lines, A::Error> {
-                drain_seq(seq).map(|()| Lines(0))
+                drain_seq(seq).map(|()| Lines::default())
             }
             fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Lines, A::Error> {
-                drain_map(map).map(|()| Lines(0))
+                drain_map(map).map(|()| Lines::default())
             }
-            nothing_else!(Lines(0));
+            nothing_else!(Lines::default());
         }
         deserializer.deserialize_any(Read)
     }
 }
 
-/// A tool's answer, its beginning only: an output can be megabytes. Plain
-/// text, or the first text among its parts.
+/// A tool's answer, its beginning and its last lines only: an output can be
+/// megabytes. Plain text, or the first text among its parts.
 #[derive(Default)]
-pub(super) struct Head(pub(super) String);
+pub(super) struct Head {
+    pub(super) text: String,
+    pub(super) last: Vec<String>,
+    /// Its lines, those not kept too.
+    pub(super) count: usize,
+}
 
-/// The most of an answer kept, in characters: its first lines are shown.
-const HEAD: usize = 4 * MAX_ERROR;
+/// The most of an answer's beginning kept, in characters.
+const HEAD: usize = 8 * MAX_ERROR;
+/// Of its end, in lines.
+const TAIL: usize = 60;
 
 #[derive(Deserialize)]
 struct HeadPart {
@@ -150,12 +174,18 @@ impl<'de> Deserialize<'de> for Head {
                 f.write_str("a text or its parts")
             }
             fn visit_str<E: de::Error>(self, text: &str) -> Result<Head, E> {
-                Ok(Head(text.chars().take(HEAD).collect()))
+                let mut last = Lines::of(text.trim_end()).last;
+                last.drain(..last.len().saturating_sub(TAIL));
+                Ok(Head {
+                    text: text.chars().take(HEAD).collect(),
+                    last,
+                    count: text.trim_end().lines().count(),
+                })
             }
             fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Head, A::Error> {
                 let mut head = Head::default();
                 while let Some(part) = seq.next_element::<Lenient<HeadPart>>()? {
-                    if head.0.trim().is_empty() {
+                    if head.text.trim().is_empty() {
                         if let Some(text) = part.0.and_then(|p| p.text) {
                             head = text;
                         }

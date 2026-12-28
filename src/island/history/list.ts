@@ -1,7 +1,7 @@
 /**
  * Every conversation on this computer (#262): the Agents tab's "All",
  * beside "Now". Rust reads Claude Code's and the Codex's own files only
- * while this list is shown; the search looks at the title, the folder and
+ * while Agents' lists are shown (Now names where each began, 21/12); the search looks at the title, the folder and
  * the first message, never the rest. One can be hidden from this list (its
  * file stays) or, once stopped, moved to the Trash: 5 s to undo first, and
  * only then Rust moves it.
@@ -9,11 +9,11 @@
 
 import { button, el } from "../../shared/dom";
 import { language, t } from "../../shared/i18n";
-import { api, type ConversationListed, type ConversationOrigin, type TrashedOne } from "../../shared/ipc";
+import { api, type ConversationListed, type ConversationOrigin, type SessionView, type TrashedOne } from "../../shared/ipc";
 import { shortFolder } from "../box/ask";
 import { agentIcon, agentName, type Tone } from "../notch";
 import { fieldText, textField } from "../notices/field";
-import { focusOnDraw, historyOpen, keepFocus, openHistory } from "./history";
+import { closeHistory, focusOnDraw, historyOpen, keepFocus, openHistory } from "./history";
 
 /** Read again, while shown, at most this often: Rust reads only what the agents added since. */
 const FRESH_MS = 15_000;
@@ -67,7 +67,46 @@ let countdown: number | undefined;
 const keyOf = (c: Named): string => `${c.agent} ${c.id}`;
 const named = ({ agent, id }: Named): Named => ({ agent, id });
 
-export const agentsView = (): AgentsView => view;
+/** The list a conversation was opened from: once it closes ("‹ Agentes", Esc), that list shows again (21/12). */
+let returnTo: AgentsView | null = null;
+export function agentsView(): AgentsView {
+  if (returnTo && !historyOpen() && !waiting) {
+    view = returnTo;
+    returnTo = null;
+  }
+  return view;
+}
+
+/** A conversation as All lists it, by its agent ("claude-code", "codex") and id: its title and where it began. */
+export function listedOf(agentId: string, id: string, redraw: () => void): ConversationListed | undefined {
+  if (!reading && Date.now() - readAt > FRESH_MS) void read(redraw);
+  return knownOf(agentId, id);
+}
+
+/** The same, as the list was last read: nothing is read now. */
+export function knownOf(agentId: string, id: string): ConversationListed | undefined {
+  const known = agentId === "claude-code" ? "claude" : agentId === "codex" ? "codex" : null;
+  return listed?.find((c) => c.agent === known && c.id === id);
+}
+
+/** "Esconder da lista", from a conversation's ⋯ (21/12): as its row's Hide. */
+export function hideListed(conversation: ConversationListed, redraw: () => void): void {
+  void hideThem([conversation], true, redraw);
+}
+
+/**
+ * "Mover para o Lixo", from a conversation's ⋯ (21/12): the same question
+ * as its row's; once moved, the same 5 s to undo, in All, where Undo is.
+ */
+export function trashQuestion(conversation: ConversationListed, running: boolean, cancel: () => void, redraw: () => void): HTMLElement {
+  const panel = el("div", "conv-menu hist-trash");
+  asked(panel, [conversation], running, "hist", cancel, redraw, () => {
+    returnTo = null;
+    closeHistory();
+    view = "all";
+  });
+  return panel;
+}
 
 /** The conversation a request's notice opens (#263), once All lists it. */
 let waiting: { agent: ConversationListed["agent"]; id: string; at: number } | null = null;
@@ -76,10 +115,12 @@ let waiting: { agent: ConversationListed["agent"]; id: string; at: number } | nu
 export function showNow(): void {
   view = "now";
   waiting = null;
+  returnTo = null;
 }
 
 /** A request's notice clicked (#263): All, and its conversation's history once listed; one with none (it failed first), All alone. */
 export function openListed(conversation: Named | null): void {
+  if (view !== "all") returnTo ??= view;
   view = "all";
   waiting = conversation && { ...conversation, at: Date.now() };
   if (waiting) staleAll();
@@ -97,7 +138,10 @@ export function openWaiting(redraw: () => void, boxOpen: boolean): void {
 
 /** "Now 3 · All 200": the two views, the one shown pressed. */
 export function viewSwitch(now: number, redraw: () => void): HTMLElement {
+  const row = el("div", "convs-switch");
   const node = el("div", "convs-views");
+  row.append(node);
+  if (view === "now") row.append(el("span", "convs-hint", t("convs.nowHint")));
   node.setAttribute("role", "group");
   node.setAttribute("aria-label", t("convs.views"));
   const views: [AgentsView, string, number | null][] = [
@@ -108,19 +152,26 @@ export function viewSwitch(now: number, redraw: () => void): HTMLElement {
     const pick = keepFocus(button(`convs-view${view === which ? " on" : ""}`, label, () => {
       view = which;
       waiting = null;
+      returnTo = null;
       redraw();
     }), `convs ${which}`);
     pick.setAttribute("aria-pressed", String(view === which));
-    if (count !== null) pick.append(el("span", "convs-n", String(count)));
+    if (count !== null) pick.title = `${label} · ${count}`;
     node.append(pick);
   }
-  return node;
+  return row;
 }
 
 /** One of the agents' at work now (Now's): its color and what it does. */
 export interface Live {
   tone: Tone;
   label: string;
+  /** As the hooks see it (21/12): at work or not, for its chat. */
+  session: SessionView;
+  /** What it does now, in Agents' words. */
+  doing: string;
+  /** Its critter, as on its line. */
+  face: () => HTMLElement;
 }
 
 /** The list: its search and filters, then a section per day. `live`: Now's, by their ids; `just`, the one the box just started (#263). */
@@ -410,7 +461,7 @@ function menuPanel(conversation: ConversationListed, key: string, title: string,
 }
 
 /** "Delete …?": what it does, Cancel and Move to the Trash (`focus` keys them: "<focus> cancel", "<focus> trash"). */
-function asked(panel: HTMLElement, conversations: ConversationListed[], running: boolean, focus: string, cancel: () => void, redraw: () => void): void {
+function asked(panel: HTMLElement, conversations: ConversationListed[], running: boolean, focus: string, cancel: () => void, redraw: () => void, before?: () => void): void {
   panel.classList.add("conv-confirm");
   const [one] = conversations;
   if (conversations.length === 1 && one) {
@@ -419,7 +470,10 @@ function asked(panel: HTMLElement, conversations: ConversationListed[], running:
   } else {
     panel.append(el("p", "", t("convs.deleteMany", conversations.length)));
   }
-  const go = keepFocus(button("btn-deny convs-act", t("convs.toTrash"), () => toTrash(conversations, redraw)), `${focus} trash`);
+  const go = keepFocus(button("btn-deny convs-act", t("convs.toTrash"), () => {
+    before?.();
+    toTrash(conversations, redraw);
+  }), `${focus} trash`);
   go.disabled = running;
   const buttons = el("div", "conv-buttons");
   buttons.append(keepFocus(button("btn-neutral convs-act", t("common.cancel"), () => {
@@ -603,6 +657,13 @@ async function moveNow(redraw: () => void): Promise<void> {
   redraw();
 }
 
+/** Hidden, or shown again, once Ferlo's file says so (here or from Agents): the list read before shows it, one under way is read again. */
+export function markHidden(conversations: Named[], hide: boolean): void {
+  changes++;
+  const keys = new Set(conversations.map(keyOf));
+  for (const c of listed ?? []) if (keys.has(keyOf(c))) c.hidden = hide;
+}
+
 /** Hidden from this list, or shown in it again: their files stay as they are. */
 async function hideThem(conversations: ConversationListed[], hide: boolean, redraw: () => void): Promise<void> {
   note = null;
@@ -613,9 +674,7 @@ async function hideThem(conversations: ConversationListed[], hide: boolean, redr
     redraw();
     return;
   }
-  changes++;
-  const keys = new Set(conversations.map(keyOf));
-  for (const c of listed ?? []) if (keys.has(keyOf(c))) c.hidden = hide;
+  markHidden(conversations, hide);
   menu = null;
   picked = null;
   askingMany = false;

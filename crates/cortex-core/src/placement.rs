@@ -53,9 +53,8 @@ pub struct Rect {
     pub height: f64,
 }
 
-/// The open island's size as it comes, in points: its width, and the height
-/// up to which it grows before its list scrolls.
-pub const OPEN_SIZE: [f64; 2] = [460.0, 440.0];
+/// The open island's size as it comes, in points.
+pub const OPEN_SIZE: [f64; 2] = [660.0, 600.0];
 /// Dragged by its grip (#221), it grows to this at most (the screen first).
 pub const MAX_OPEN: f64 = 1600.0;
 
@@ -73,8 +72,26 @@ pub fn open_size(width: f64, height: f64) -> Option<[f64; 2]> {
     (size != OPEN_SIZE).then_some(size)
 }
 
+/// The open island's sidebar as it comes, and how far its line drags it: at
+/// the least, only its icons.
+pub const SIDE_WIDTH: u16 = 178;
+pub const SIDE_BOUNDS: [u16; 2] = [46, 280];
+
+/// A width its line dragged it to, as it is kept; the width as it comes is
+/// `None`.
+pub fn side_width(width: f64) -> Option<u16> {
+    let [min, max] = SIDE_BOUNDS;
+    let width = width
+        .is_finite()
+        .then(|| width.clamp(f64::from(min), f64::from(max)).round() as u16)?;
+    (width != SIDE_WIDTH).then_some(width)
+}
+
+/// Beside the camera, at least a wing on each side: the page draws them as
+/// wide as the island's look asks (64 points, or the mascot's own in the
+/// small island).
 pub fn island_width(width: f64, cutout_width: Option<f64>, max_width: f64) -> f64 {
-    const CUTOUT_SIDE_WIDTH: f64 = 64.0;
+    const CUTOUT_SIDE_WIDTH: f64 = 28.0;
     cutout_width.map_or(width, |cutout| {
         width.max(cutout + 2.0 * CUTOUT_SIDE_WIDTH).min(max_width)
     })
@@ -112,9 +129,38 @@ pub fn island_origin(
     )
 }
 
+/// Where the island's page starts in its window (23/12). On macOS the page
+/// keeps one width, the window's most, and the window shows the part of it the
+/// island hangs in: a page that took the window's size drew itself a frame or
+/// two later, and what it showed jumped by half the change and came back.
+pub fn page_origin(position: &str, window: (f64, f64), page: (f64, f64)) -> (f64, f64) {
+    let (dx, dy) = (window.0 - page.0, window.1 - page.1);
+    match position {
+        "left" => (0.0, dy / 2.0),
+        "right" => (dx, dy / 2.0),
+        "bottom-left" => (0.0, dy),
+        "bottom-right" => (dx, dy),
+        _ => (dx / 2.0, 0.0),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Where the island hangs from, on the screen, whatever the window's size.
+    #[test]
+    fn the_page_stays_where_it_is_on_the_screen_as_the_window_changes_size() {
+        for position in POSITIONS {
+            let page = (1000.0, 700.0);
+            let place = |width: f64, height: f64| {
+                let (x, y) = island_origin(position, SCREEN, WORK, width, height, CENTER);
+                let (px, py) = page_origin(position, (width, height), page);
+                (x + px, y + py)
+            };
+            assert_eq!(place(360.0, 60.0), place(900.0, 640.0), "{position}");
+        }
+    }
 
     const SCREEN: Rect = Rect {
         x: -1200.0,
@@ -132,17 +178,26 @@ mod tests {
     #[test]
     fn a_dragged_size_is_kept_within_its_bounds_in_whole_points() {
         assert_eq!(open_size(700.4, 620.6), Some([700.0, 621.0]));
-        assert_eq!(open_size(100.0, 9000.0), Some([460.0, MAX_OPEN]));
-        assert_eq!(open_size(460.2, 439.0), None);
+        assert_eq!(open_size(100.0, 9000.0), Some([660.0, MAX_OPEN]));
+        assert_eq!(open_size(660.2, 439.0), None);
         assert_eq!(open_size(f64::NAN, 500.0), None);
         assert_eq!(open_size(500.0, f64::INFINITY), None);
     }
 
     #[test]
+    fn the_sidebar_keeps_a_width_within_its_bounds() {
+        assert_eq!(side_width(210.4), Some(210));
+        assert_eq!(side_width(3.0), Some(46));
+        assert_eq!(side_width(900.0), Some(280));
+        assert_eq!(side_width(178.2), None);
+        assert_eq!(side_width(f64::NAN), None);
+    }
+
+    #[test]
     fn a_cutout_leaves_room_on_both_sides_within_the_maximum_width() {
-        assert_eq!(island_width(90.0, Some(180.0), 460.0), 308.0);
+        assert_eq!(island_width(90.0, Some(180.0), 460.0), 236.0);
         assert_eq!(island_width(400.0, Some(180.0), 460.0), 400.0);
-        assert_eq!(island_width(90.0, Some(350.0), 460.0), 460.0);
+        assert_eq!(island_width(90.0, Some(420.0), 460.0), 460.0);
         assert_eq!(island_width(90.0, None, 460.0), 90.0);
     }
 

@@ -1,0 +1,113 @@
+/* A drawing in sheets (`sheets` in dom.ts): the still one, then each part that moves. */
+.sheets { position: relative; display: inline-block; flex: none; width: var(--side); height: var(--side); }
+.sheets > * { position: absolute; inset: 0; }
+.sheets svg { display: block; width: 100%; height: 100%; overflow: visible; }
+
+/* What moves without end takes 3 s or a whole part of it (beat.ts). */
+
+/* The agents' pixel critters (19/12): a pixel at a time. */
+.critter { position: relative; display: inline-flex; flex: none; width: var(--size); height: var(--size); }
+.critter > .crit-body { shape-rendering: crispEdges; }
+@media (prefers-reduced-motion: no-preference) {
+  .critter:is(.critter--idle, .critter--edit) .crit-look { animation: crit-blink 4.4s linear var(--d, 0s) infinite; }
+  .critter--idle .crit-leg0 { animation: crit-lift 5s linear var(--d, 0s) infinite; }
+  .critter--idle .crit-leg1 { animation: crit-lift 5s linear calc(var(--d, 0s) - 2.5s) infinite; }
+  .critter--read { --step: 0.75s; }
+  .critter--run { --step: 0.3333s; }
+  .critter--edit { --step: 0.25s; }
+  .critter:is(.critter--read, .critter--run, .critter--edit) .crit-leg0 { animation: crit-a var(--step) linear infinite; }
+  .critter:is(.critter--read, .critter--run, .critter--edit) .crit-leg1 { animation: crit-b var(--step) linear infinite; }
+  .critter:is(.critter--run, .critter--edit) .crit-body { animation: crit-bob var(--step) linear infinite; }
+  .critter--read .crit-look { animation: crit-blink 4.4s linear var(--d, 0s) infinite, crit-glance 1.5s linear var(--d, 0s) infinite; }
+  .critter--wait .crit-body { animation: crit-hop 1.5s linear var(--d, 0s) infinite; }
+  .critter--done .crit-body { animation: crit-hop 1.3s linear; }
+  .critter--fail .crit-body { animation: crit-shake 0.3s linear 4; }
+}
+/* Nobody looking (#51, #157): still. */
+.island--away :is(.critter, .model-face, .bot-av, .bot-face, .tiny-run),
+.island--away :is(.critter, .model-face, .bot-av, .bot-face, .tiny-run) * { animation: none !important; }
+/* Each step holds, then jumps: `steps()` looks the same, but WebKit draws it on the processor (23/12); so it does a move in `var()`. A pixel of a critter is 9.09% of it (of 11), of a face 4.17% (24), of a bot 3.13% (32). */
+@keyframes crit-blink { 0%, 93.9%, 97%, 100% { opacity: 1; } 94%, 96.9% { opacity: 0; } }
+@keyframes crit-lift { 0%, 85.9%, 90%, 100% { opacity: 1; } 86%, 89.9% { opacity: 0; } }
+@keyframes crit-a { 0%, 49.9% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes crit-b { 0%, 49.9% { opacity: 0; } 50%, 100% { opacity: 1; } }
+@keyframes crit-bob { 0%, 49.9% { transform: translateY(0); } 50%, 100% { transform: translateY(-9.09%); } }
+@keyframes crit-glance { 0%, 49.9% { transform: translateX(-9.09%); } 50%, 100% { transform: translateX(9.09%); } }
+@keyframes crit-hop {
+  0%, 7.9%, 32%, 39.9%, 48%, 100% { transform: translateY(0); }
+  8%, 15.9%, 24%, 31.9%, 40%, 47.9% { transform: translateY(-9.09%); }
+  16%, 23.9% { transform: translateY(-18.18%); }
+}
+@keyframes crit-shake { 0%, 49.9% { transform: translateX(-9.09%); } 50%, 100% { transform: translateX(9.09%); } }
+
+/* Stopped, or from before (P:941): greyed, its eyes shut. */
+.critter--old, .model-face--old, .bot-av--old { opacity: 0.55; filter: grayscale(0.7); }
+
+/* The corner badge (P:942): dots at work, "!" waiting or failed, "✓" done. */
+.av-badge { position: absolute; right: -3px; bottom: -3px; min-width: 11px; height: 11px; padding: 0 2px; border-radius: 6px; color: var(--black); font: 800 8px / 11px var(--font); text-align: center; box-shadow: 0 0 0 2px var(--av-ring); }
+.av-badge--wait { background: var(--tone-amber); }
+.av-badge--done { background: var(--tone-green); }
+.av-badge--fail { background: var(--tone-red); }
+.av-dots { position: absolute; right: -6px; bottom: -4px; display: inline-flex; gap: 1.5px; padding: 2.5px 3px; border-radius: 6px; background: var(--av-dots-bg); box-shadow: 0 0 0 1.5px var(--av-ring); }
+.av-dots > i { width: 2.5px; height: 2.5px; border-radius: 50%; background: var(--brand); }
+
+/* Claude Code's and the Codex's faces (P:905): the tile, its dark screen, two eyes. A guide of yours paints it in its color. */
+.model-face { position: relative; display: inline-flex; flex: none; width: var(--size); height: var(--size); --face-tile: var(--face-own); --face-eye: var(--face-own-eye, var(--white)); }
+.model-tile { fill: var(--face-tile); }
+.model-screen { fill: var(--face-screen); }
+.model-eye { fill: var(--face-eye); }
+.model-line { fill: none; stroke: var(--face-eye); stroke-linecap: round; }
+.model-face.guide-cyan { --face-tile: var(--cyan-400); --face-eye: var(--white); }
+.model-face.guide-violet { --face-tile: var(--violet-400); --face-eye: var(--white); }
+.model-face.guide-emerald { --face-tile: var(--emerald-400); --face-eye: var(--white); }
+.model-face.guide-amber { --face-tile: var(--amber-400); --face-eye: var(--white); }
+.model-face.guide-pink { --face-tile: var(--pink-400); --face-eye: var(--white); }
+.model-face--edit .model-look { translate: 0 4.17%; }
+.model-face--fail > .model-body { transform: rotate(-8deg) translateY(1px); }
+
+/* The bots never stand still (P:891): they float, their lights sway, their eyes blink and look around; reading, the eyes read and the lights pulse. */
+.bot-face { flex: none; transform-origin: 50% 90%; }
+.bot-face .bot-eyes { transform-origin: 50% 60%; }
+.bot-av { position: relative; display: inline-flex; flex: none; width: var(--size); height: var(--size); }
+.bot-av--fail > .bot-face { transform: rotate(-8deg) translateY(1px); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .av-dots > i { animation: av-dot 1s ease-in-out infinite; }
+  .av-dots > i:nth-child(2) { animation-delay: 0.13s; }
+  .av-dots > i:nth-child(3) { animation-delay: 0.26s; }
+  .model-face--edit .model-look { animation: face-blink 4.4s var(--d, 0s) infinite; }
+  .model-face--idle .model-look { animation: face-blink 4.4s var(--d, 0s) infinite, face-peek 7s ease-in-out var(--d, 0s) infinite; }
+  .model-face--read .model-look { animation: face-blink 4.4s var(--d, 0s) infinite, face-scan 3s ease-in-out var(--d, 0s) infinite; }
+  .model-face:is(.model-face--run, .model-face--edit) > .model-body { animation: face-bob 1s ease-in-out var(--d, 0s) infinite; }
+  .model-face--wait > .model-body { animation: face-nudge 1.5s ease var(--d, 0s) infinite; }
+  .model-face--done > .model-body { animation: face-yay 0.6s ease var(--yay, 0s) 2; }
+  .bot-face { animation: bot-float 3s ease-in-out var(--d, 0s) infinite; }
+  .bot-face .bot-lights { animation: bot-tip 3s ease-in-out var(--d, 0s) infinite; }
+  .bot-face .bot-eyes { animation: bot-blink 4.6s infinite, bot-peek 7s ease-in-out var(--d, 0s) infinite; }
+  .bot-face.bot-thinks .bot-eyes { animation: bot-look 1.5s ease-in-out infinite; }
+  .bot-av:is(.bot-av--read, .bot-av--run, .bot-av--edit) > .bot-face { animation: face-bob 1s ease-in-out var(--d, 0s) infinite; }
+  .bot-av:is(.bot-av--read, .bot-av--run, .bot-av--edit) .bot-lights { animation: bot-dot 1s ease-in-out infinite; }
+  .bot-face.bot-thinks .bot-lights { animation: bot-tip 3s ease-in-out var(--d, 0s) infinite, bot-dot 1.5s ease-in-out infinite; }
+  .bot-face.bot-thinks .bot-lights + .bot-lights { animation-delay: var(--d, 0s), 0.75s; }
+  .bot-av--wait > .bot-face:not(.bot-kid) { animation: face-nudge 1.5s ease var(--d, 0s) infinite; }
+  .bot-av--done > .bot-face:not(.bot-kid) { animation: face-yay 0.6s ease var(--yay, 0s) 2; }
+  .bot-av--wait > .bot-kid { animation: kid-hop 1.5s ease-in-out var(--d, 0s) infinite; }
+  .bot-av--done > .bot-kid { animation: kid-hop 1.3s ease-in-out var(--yay, 0s); }
+  .bot-av--fail > .bot-face { animation: none; }
+  .bot-av--fail > .bot-kid { animation: kid-shake 0.3s 4; }
+}
+@keyframes av-dot { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(-2px); } }
+@keyframes face-blink { 0%, 92%, 100% { transform: none; } 96% { transform: scaleY(0.1); } }
+@keyframes face-peek { 0%, 66%, 92%, 100% { translate: 0 0; } 74% { translate: -5.83% 0; } 84% { translate: 5.83% 0; } }
+@keyframes face-scan { 0%, 100% { translate: -6.67% 3.33%; } 50% { translate: 6.67% 3.33%; } }
+@keyframes face-bob { 50% { transform: translateY(-1.6px) rotate(-3deg); } }
+@keyframes face-nudge { 0%, 40%, 100% { transform: none; } 10% { transform: translateY(-2.5px) rotate(-7deg); } 20% { transform: rotate(6deg); } 30% { transform: translateY(-1px); } }
+@keyframes face-yay { 50% { transform: translateY(-2px) scale(1.08); } }
+@keyframes bot-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.3px); } }
+@keyframes bot-tip { 0%, 100% { translate: 0 0; opacity: 1; } 30% { translate: -2.19% -2.81%; opacity: 0.6; } 60% { translate: 2.19% -1.25%; opacity: 1; } }
+@keyframes bot-blink { 0%, 93%, 100% { transform: scaleY(1); } 96.5% { transform: scaleY(0.1); } }
+@keyframes bot-peek { 0%, 30%, 100% { translate: 0 0; } 38%, 50% { translate: -4.06% 0; } 58%, 72% { translate: 4.06% 0; } }
+@keyframes bot-look { 0%, 100% { translate: -4.38% 0; } 50% { translate: 4.38% 0; } }
+@keyframes bot-dot { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+@keyframes kid-hop { 0%, 40%, 100% { transform: none; } 14% { transform: translateY(-2.5px); } 26% { transform: none; } 33% { transform: translateY(-1px); } }
+@keyframes kid-shake { 25% { transform: translateX(-1px); } 75% { transform: translateX(1px); } }

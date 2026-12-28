@@ -11,6 +11,11 @@ assert.ok(!newer("0.9.1", "0.9.2"));
 // Pre-releases come before their release; a build changes nothing.
 assert.ok(newer("0.9.1", "0.9.1-beta.2"));
 assert.ok(!newer("0.9.1-beta.2", "0.9.1"));
+// Test versions, by their number (ADR 0004).
+assert.ok(newer("0.14.0-10", "0.14.0-9"));
+assert.ok(!newer("0.14.0-9", "0.14.0-9"));
+assert.ok(newer("0.14.0", "0.14.0-10"));
+assert.ok(newer("0.14.0-1", "0.13.4"));
 assert.ok(newer("0.9.2", "0.9.1+build.7"));
 assert.ok(!newer("0.9.1+build.7", "0.9.1"));
 assert.ok(!newer("0.9.1", "0.9.1+build.7"));

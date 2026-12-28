@@ -9,13 +9,20 @@ import { button, el } from "../../shared/dom";
 import { t } from "../../shared/i18n";
 import type { AtlantisRun, Plan, Watched } from "../../shared/ipc";
 import { readyToMerge } from "../github/cares";
+import { keepFocus } from "../history/history";
 import { atlantisIcon } from "../notch";
 import { asking, asPlanned, atlantisAsks, atlantisOnly, mergeLine } from "./act";
 import { explainButton, explanation } from "./explain";
-import { appliedLine, envTags, planChips, planSummary } from "./plans";
+import { appliedLine, envTags, hotLines, planSummary } from "./plans";
 
 /** A plan or an apply going now. */
 export const running = (plan: Plan | null): boolean => plan?.stage === "planning" || plan?.stage === "applying";
+
+/** The tab's subtitle (21/12): how many run now, each pull request with its own timeline. */
+export function atlantisAbout(cards: Watched[]): string {
+  const going = cards.filter((w) => running(w.pull.plan)).length;
+  return going > 0 ? t("atl.about.going", going) : t("atl.about.still");
+}
 
 /** A small ring turning, for a run going. */
 const mini = (): HTMLElement => el("span", "atl-mini");
@@ -51,7 +58,8 @@ export function since(iso: string, now = Date.now()): string {
   return hours > 0 ? `${hours}:${pad(minutes)}:${pad(total % 60)}` : `${minutes}:${pad(total % 60)}`;
 }
 
-function timer(iso: string): HTMLElement {
+/** A clock since `iso`, which `tick` keeps going. */
+export function timer(iso: string): HTMLElement {
   const node = el("span", "atl-timer", since(iso));
   node.dataset.since = iso;
   return node;
@@ -72,7 +80,7 @@ interface Step {
 const STEPS = ["atl.step.prepare", "atl.step.plan", "atl.step.approval", "atl.step.apply", "atl.step.merge"] as const;
 
 /** "+3 ~1": what the plan does, or that it changes nothing. */
-function counts(plan: Plan): string {
+export function counts(plan: Pick<Plan, "add" | "change" | "replace" | "destroy">): string {
   const parts = [
     plan.add ? `+${plan.add}` : "",
     plan.change ? `~${plan.change}` : "",
@@ -131,14 +139,14 @@ function stepList(list: Step[]): HTMLElement {
   return node;
 }
 
-function logLink(url: string, live: boolean, open: (url: string) => void): HTMLButtonElement {
+export function logLink(url: string, live: boolean, open: (url: string) => void): HTMLButtonElement {
   const node = plain("atl-link", () => open(url));
   node.textContent = t(live ? "atl.liveLog" : "atl.log");
   return node;
 }
 
 /** What happens now, in a line: what runs and for how long, or what it waits for. */
-function nowLine(w: Watched, plan: Plan, open: (url: string) => void): HTMLElement {
+export function nowLine(w: Watched, plan: Plan, open: (url: string) => void): HTMLElement {
   const node = el("div", "atl-now");
   const say = (text: string): void => void node.append(el("span", undefined, text));
   const small = (text: string | null): void => void (text && node.append(el("small", undefined, text)));
@@ -170,7 +178,7 @@ function nowLine(w: Watched, plan: Plan, open: (url: string) => void): HTMLEleme
     case "planned":
       if (!w.own) say(t("atl.now.yourReview"));
       else if (w.pull.review !== "approved") say(t("atl.now.approval"));
-      else node.append(el("span", undefined, t("atl.now.comment")), el("code", undefined, "atlantis apply"));
+      else say(t("atl.now.comment"));
       break;
     case "applied":
       say(t(w.merged ? "atl.now.merged" : "atl.now.applied"));
@@ -198,8 +206,8 @@ function projectList(plan: Plan, open: (url: string) => void): HTMLElement | nul
     if (run.state === "running" && plan.live?.project === run.name) right.append(timer(plan.live.since));
     else if (run.state === "queued") right.append(el("span", undefined, t(plan.stage === "applying" ? "atl.queued" : "atl.notApplied")));
     else if (run.state === "failed") right.append(el("span", undefined, t("atl.failed")));
-    else if (run.state === "done" && run.add + run.change + run.destroy > 0) right.append(planChips({ ...run, replace: 0 }));
-    else if (run.state !== "running") right.append(el("span", undefined, t("atl.noChanges")));
+    // Plain "+1 ~1", as the card's own steps say it (21/12).
+    else if (run.state !== "running") right.append(el("span", undefined, counts({ ...run, replace: 0 })));
     if (run.url) right.append(logLink(run.url, run.state === "running", open));
     item.append(mark, name, right);
     list.append(item);
@@ -245,21 +253,44 @@ export function atlantisCard(w: Watched, opened: boolean, actions: CardActions):
   if (plan.stage === "applied") card.append(appliedLine(plan));
   // Yours, applied, approved and green: only the merge is left, on GitHub (#163).
   if (w.own && !w.merged && readyToMerge(w.pull)) card.append(mergeLine(name, () => actions.open(w.pull.url)));
-  if (plan.stage === "planned" || plan.stage === "applying" || plan.stage === "applied") card.append(...planSummary(plan, w.pull.url, atlantisOnly(w.pull.url, raw, name, actions)));
+  const read = plan.stage === "planned" || plan.stage === "applying" || plan.stage === "applied";
+  // What destroys or replaces, said always (safety); the rest behind "Whole plan" (21/12).
+  if (read) card.append(...hotLines(plan));
+  const all = read && whole.has(w.pull.url);
+  if (all) {
+    card.append(...planSummary(plan, w.pull.url, atlantisOnly(w.pull.url, raw, name, actions)).filter((part) => !part.classList.contains("plan-alert--hot")));
+    const comment = plan.comment_url;
+    if (comment) {
+      const go = button("btn-text box-inline", `${t("belt.openPlan")} ↗`, () => actions.open(comment));
+      const line = el("p", "belt-note");
+      line.append(go);
+      card.append(line);
+    }
+  }
   const explained = explanation(w.pull.url, plan);
   if (explained) card.append(explained);
   const projects = projectList(plan, actions.open);
   if (projects) card.append(projects);
   if (question) card.append(question);
   const links = el("div", "atl-acts");
-  links.append(button("btn-neutral", t("plan.openPr"), () => actions.open(w.pull.url)));
-  const comment = plan.comment_url;
-  if (comment) links.append(button("btn-neutral", t("plan.full"), () => actions.open(comment)));
-  const explain = explainButton(w.pull.url, plan, actions.redraw);
+  links.append(button("btn-neutral", `${t("plan.openPr")} ↗`, () => actions.open(w.pull.url)), el("span", "box-gap"));
+  if (read) {
+    const more = keepFocus(button("btn-neutral", t("plan.whole"), () => {
+      if (all) whole.delete(w.pull.url);
+      else whole.add(w.pull.url);
+      actions.redraw();
+    }), `atl whole ${w.pull.url}`);
+    more.setAttribute("aria-expanded", String(all));
+    links.append(more);
+  }
+  const explain = plan.stage === "planning" ? null : explainButton(w.pull.url, plan, actions.redraw);
   if (explain) links.append(explain);
-  // Run plan, Apply… (#163), as the account shown.
-  const asks = atlantisAsks(w.pull.url, raw, name, actions);
+  // Run plan, and Apply… in green only on yours once approved (#163), as the account shown.
+  const asks = atlantisAsks(w.pull.url, raw, name, actions, w.own && w.pull.review === "approved" ? "btn-allow" : null);
   if (asks) links.append(asks);
   card.append(links);
   return card;
 }
+
+/** The cards whose whole plan is open. */
+const whole = new Set<string>();

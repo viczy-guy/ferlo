@@ -4,24 +4,20 @@
  * who answers and where; a click on it, or on the mascot, opens it. Open,
  * who answers by name (Claude Code, the Codex, the terminal), what you ask
  * in one field with its icon, and under it the folder, the model and the
- * mode. Enter sends; Close or Esc closes it and keeps what you wrote. Three
- * ways to show who answers (Personalization): their row over the field, one
- * field alone (its icon, or Tab, shows the row), or a fan out of the closed
- * island (a pick opens the field).
+ * mode. Enter sends; Close or Esc closes it and keeps what you wrote.
  * Only a gesture here starts an agent: nothing that arrives writes in it.
  *
  * View state only: the requests themselves live in Rust.
  */
 
+import { attached, attachError, attaches, attachFits, attachPut, attachReady, attachSent, withFiles } from "../attach/attach";
 import { button, el } from "../../shared/dom";
 import { t } from "../../shared/i18n";
-import { api, type BoxLayout, type ModelInfo, type RequestAgent, type RequestMode, type RequestsView, type Reviewer, type TerminalResume } from "../../shared/ipc";
+import { api, type Guide, type ModelInfo, type RequestAgent, type RequestMode, type RequestsView, type Reviewer, type Attached } from "../../shared/ipc";
 import { agentGlyph, agentName } from "../notch";
-import { blurTerminal, endTerminal, startTerminal, terminalDrawn, terminalError, terminalFocused, terminalHost, terminalResuming, terminalState } from "./terminal";
-
-type Who = RequestAgent | "terminal";
-/** What a click in the fan asks for: one of them, or your own agents' notice. */
-export type FanPick = Who | "yours";
+import { openShell } from "./shell";
+import { settingsAt } from "../settings/settings";
+import { emptied, putIn, typedIn, wroteIt } from "./typed";
 
 /** A request as you sent it: what "Trust and send" sends, exactly. */
 interface Pending {
@@ -32,7 +28,10 @@ interface Pending {
   ultracode: boolean;
   folder: string;
   prompt: string;
+  /** What of it you wrote yourself. */
+  typed: string;
   resume: string | null;
+  files: Attached[];
 }
 
 const MAX_PROMPT = 20_000;
@@ -41,7 +40,7 @@ const MAX_FIELD_HEIGHT = 96;
 
 const state = {
   open: false,
-  who: "claude-code" as Who,
+  who: "claude-code" as RequestAgent,
   models: { "claude-code": "", codex: "" } as Record<RequestAgent, string>,
   modes: { "claude-code": "manual", codex: "edits" } as Record<RequestAgent, RequestMode>,
   /** "" is the agent's own effort. */
@@ -50,7 +49,7 @@ const state = {
   ultracode: false,
   folder: null as string | null,
   draft: "",
-  menu: null as "folder" | "model" | "mode" | "yours" | null,
+  menu: null as "folder" | "model" | "mode" | null,
   /** The request waiting for "Trust this folder?", its folder as the system resolves it. */
   trust: null as Pending | null,
   trusting: false,
@@ -64,18 +63,11 @@ const state = {
   sending: false,
   /** The last choices, taken once from the log. */
   seeded: false,
-  /** The terminal drawn taller (its ⤢). */
-  bigTerminal: false,
-  layout: "row" as BoxLayout,
-  /** One field: the row shows while you pick (its icon, or Tab). */
-  rowShown: false,
-  /** The keys go to the row's icon once it is drawn (Tab in one field). */
-  focusPuck: false,
-  /** A pick: the keys go where the one picked takes them (its field, its shell), not back to the icon clicked. */
+  /** The models new conversations start with, as last read: a new one in Settings › Inteligência reaches the box. */
+  seededModels: { "claude-code": "", codex: "" } as Record<RequestAgent, string>,
+  /** A pick: the keys go where the one picked takes them (its field), not back to the icon clicked. */
   focusField: false,
-  /** The fan is out of the closed island. */
-  fan: false,
-  /** Who answers was picked (the fan, the row): the log's last one does not take its place. */
+  /** Who answers was picked: the log's last one does not take its place. */
   chosen: false,
 };
 
@@ -86,8 +78,6 @@ const asItCame = (r: Reviewer): boolean =>
 /** The requests' view as the box last drew it: Enter sends what it showed. */
 let lastView: RequestsView | null = null;
 
-/** The terminal had the keys when the island redrew: they go back to it. */
-let terminalHadFocus = false;
 /** One of the row's icons had the keys when the island redrew: they go back to it. */
 let puckHadFocus: string | null = null;
 /** Something out of the box had the keys when the island redrew (the list below it): a redraw never moves them into the box. */
@@ -119,12 +109,10 @@ export function setAskHooks(redraw: () => void, onSent: (id: string) => void, on
 }
 
 export const asking = (): boolean => state.open;
-export const askLayout = (): BoxLayout => state.layout;
-export const fanOpen = (): boolean => state.fan;
 
 /**
  * Who holds the keyboard (ADR 0006: the island never takes it by itself):
- * the box or the fan, a click that keeps the island open (#255), a field
+ * the box, a click that keeps the island open (#255), a field
  * you clicked (a notice's, #91; a reply's, #263). The island holds it
  * while one does, and gives it back once
  * none does: one giving it back never takes it from another.
@@ -143,39 +131,16 @@ export function holdKeys(who: KeyHolder, on: boolean): void {
   });
 }
 
-/** Personalization: how the box appears; a fan out already goes. */
-export function setAskLayout(layout: BoxLayout): void {
-  state.layout = layout;
-  if (layout !== "fan") closeFan();
-}
-
-/** The mascot's click with the fan: its icons come out; the island stays closed. It takes the keys, as the box does: Esc puts the fan away, and a click elsewhere blurs it (Windows, Linux). */
-export function openFan(): void {
-  state.fan = true;
-  holdKeys("box", true);
-}
-
-/** The fan goes; the keys go back unless the box took over from it. */
-export function closeFan(): void {
-  if (!state.fan) return;
-  state.fan = false;
-  if (!state.open) holdKeys("box", false);
-}
 export const askPicking = (): boolean => state.picking;
 export const askComposing = (): boolean => state.composing;
 
-/** Opened by your click: the island may take the keyboard until it closes. `picked` is the fan's icon you clicked. */
-export function openAsk(picked?: FanPick): void {
+/** Opened: the island may take the keyboard until it closes. `picked` answers it. */
+function openAsk(picked?: RequestAgent): void {
   state.open = true;
-  state.fan = false;
   state.menu = null;
   state.error = null;
   state.trust = null;
-  state.rowShown = false;
-  if (picked === "yours") state.menu = "yours";
-  else if (picked) {
-    // The click on the terminal's icon is the click that starts your shell (ADR 0006, 13).
-    if (picked === "terminal" && terminalState() === "off") startTerminal(rerender);
+  if (picked) {
     state.who = picked;
     state.chosen = true;
   }
@@ -183,8 +148,8 @@ export function openAsk(picked?: FanPick): void {
   state.wantKeys = true;
 }
 
-/** A message that failed before its agent started a conversation (#263): its notice's click puts it back in the box, above what you wrote, with why. */
-export function retryInBox(agent: RequestAgent, folder: string, prompt: string, why: string): void {
+/** A message that failed before its agent started a conversation (#263): its notice's click puts it back in the box, above what you wrote, with why; `typed`, what of it you wrote yourself. */
+export function retryInBox(agent: RequestAgent, folder: string, prompt: string, typed: string, why: string): void {
   // Already there (a second click): left as it is.
   const kept = state.draft.includes(prompt) ? state.draft : state.draft.trim() ? `${prompt}\n\n${state.draft}` : prompt;
   // Past the limit, what you wrote stays as it was, with its agent and folder: never sent elsewhere.
@@ -193,27 +158,12 @@ export function retryInBox(agent: RequestAgent, folder: string, prompt: string, 
   if (fits) {
     state.folder = folder;
     state.draft = kept;
+    putIn(BOX, prompt, typed);
     // The caret after it, before what was kept.
     const caret = kept.indexOf(prompt) + prompt.length;
     focus = { start: caret, end: caret };
   }
   state.error = why;
-}
-
-/**
- * "Continue" in a conversation's history (#262): the box opens on the
- * terminal, the agent going on with the conversation there. `false` while a
- * shell runs in it: ending it is yours to say.
- */
-export function continueInTerminal(resume: TerminalResume): boolean {
-  const now = terminalState();
-  if (now === "on" || now === "starting") return false;
-  // Started first: opening on the terminal starts your shell only when none is.
-  startTerminal(rerender, resume);
-  openAsk("terminal");
-  // The box is drawn over the list, not over the history the click came from.
-  opened();
-  return true;
 }
 
 /** Closed (Esc, Close, a click elsewhere): what you wrote waits for the next time. */
@@ -225,14 +175,23 @@ export function closeAsk(): void {
   state.wantKeys = false;
   focus = null;
   area?.blur();
-  blurTerminal();
   holdKeys("box", false);
 }
 
 /** The last agent, folder, and each agent's model, mode and effort, once, when the log first comes. */
 function seed(view: RequestsView | null, folders: string[]): void {
-  if (state.seeded || !view) return;
+  if (!view) return;
+  const models = { "claude-code": view.last.claude_model, codex: view.last.codex_model };
+  if (state.seeded) {
+    for (const agent of ["claude-code", "codex"] as const) {
+      if (models[agent] === state.seededModels[agent]) continue;
+      state.seededModels[agent] = models[agent];
+      state.models[agent] = models[agent];
+    }
+    return;
+  }
   state.seeded = true;
+  state.seededModels = { ...models };
   if (view.last.agent && !state.chosen) state.who = view.last.agent;
   // One a click brought ("+ New in this folder", #263) stays.
   state.folder ??= view.last.folder ?? folders[0] ?? null;
@@ -242,16 +201,28 @@ function seed(view: RequestsView | null, folders: string[]): void {
   state.efforts = { "claude-code": last.claude_effort, codex: last.codex_effort };
 }
 
-/** The box at the top of the Agents tab, drawn again on every redraw (the text field is kept): one line closed, all of it open. */
-export function askBox(view: RequestsView | null, sessionFolders: string[]): HTMLElement {
-  const folders = [...new Set([...(state.folder ? [state.folder] : []), ...(view?.folders ?? []), ...sessionFolders])];
+/** The folders to pick from: the one picked, the log's, the agents' at work. */
+const foldersOf = (view: RequestsView | null, sessionFolders: string[]): string[] =>
+  [...new Set([...(state.folder ? [state.folder] : []), ...(view?.folders ?? []), ...sessionFolders])];
+
+/** Where what you write outside the box goes (19/12): the box's agent (the log's last until you pick one) and its folder. */
+export function askChoice(view: RequestsView | null, sessionFolders: string[]): { who: RequestAgent; folder: string | null } {
+  seed(view, foldersOf(view, sessionFolders));
+  return { who: state.who, folder: state.folder };
+}
+
+/** The box has something to show: it is open, or keeps what you wrote. */
+export const askHolds = (): boolean => state.open || state.draft.trim() !== "";
+
+/** The box at the top of the Agents tab, drawn again on every redraw (the text field is kept): one line closed, all of it open. `bots`, after the terminal: each leads to its own section. */
+export function askBox(view: RequestsView | null, sessionFolders: string[], bots: HTMLElement[]): HTMLElement {
+  const folders = foldersOf(view, sessionFolders);
   lastView = view;
   seed(view, folders);
   // Its line had the keys when the island redrew: they go back to it.
   if (document.activeElement instanceof HTMLElement && document.activeElement.matches(".ask-closed")) lineKeys = true;
   if (!state.open) return closedLine();
-  const oneField = state.layout !== "row";
-  const box = el("div", oneField ? "ask ask--field" : "ask");
+  const box = el("div", "ask");
   box.dataset.who = state.who;
   box.tabIndex = -1;
   box.setAttribute("role", "group");
@@ -259,49 +230,39 @@ export function askBox(view: RequestsView | null, sessionFolders: string[]): HTM
   box.addEventListener("pointerdown", (event) => {
     if (event.target instanceof Element && event.target.closest("button")) pressedButton = true;
   }, true);
-  // Esc closes the box from anywhere in it, unless a character is being
-  // composed, or it is the shell's (vim, a pager).
-  terminalHadFocus = terminalFocused();
+  // Esc closes the box from anywhere in it, unless a character is being composed.
   const active = document.activeElement;
   keysElsewhere = active instanceof HTMLElement && active !== document.body && active.closest(".ask") === null;
   const focused = active instanceof HTMLElement ? active.closest<HTMLElement>(".ask .ask-puck") : null;
   puckHadFocus = focused?.dataset.who ?? null;
   box.addEventListener("keydown", (event) => {
-    const live = terminalState() === "on" || terminalState() === "starting";
-    const inShell = live && event.target instanceof Element && event.target.closest(".ask-term") !== null;
-    if (event.key === "Escape" && !event.isComposing && !inShell) {
+    if (event.key === "Escape" && !event.isComposing) {
       event.preventDefault();
       shut();
     }
   });
   box.append(head());
-  // One field shows the row while you pick, and with the terminal, which has no field.
-  if (!oneField || state.rowShown || state.who === "terminal") box.append(whoRow(view));
-  if (state.menu === "yours") box.append(yoursNotice());
+  box.append(whoRow(view, bots));
   if (state.trust) {
     box.append(trustPrompt(state.trust));
     return box;
   }
-  if (state.who === "terminal") {
-    box.append(terminalBlock());
-    return box;
-  }
   // With the reviewer on, the box says what it is, and what it misses, before you send (ADR 0006, 12).
   if (state.who === "claude-code" && view?.reviewer.on) box.append(reviewerBadge(view));
-  box.append(field(oneField));
+  box.append(field());
   if (state.error) box.append(el("div", "ask-error", errorText(state.error)));
   box.append(quietLine(view));
   if (state.menu === "folder") box.append(folderMenu(folders));
   if (state.menu === "model") box.append(modelMenu(view, state.who, closeMenu));
   if (state.menu === "mode") box.append(modeMenu(view, state.who, closeMenu));
-  box.append(el("div", "ask-hint", oneField && !state.rowShown ? `${t("ask.keys")} · ${t("ask.tabHint")}` : t("ask.keys")));
+  box.append(el("div", "ask-hint", t("ask.keys")));
   return box;
 }
 
 /** Closed: one line, what you wrote kept ("Draft: …"), who answers and where; a click opens it. */
 function closedLine(): HTMLElement {
   const folder = state.folder;
-  const where = state.who === "terminal" ? t("ask.terminal") : [agentName(state.who), ...(folder ? [shortFolder(folder)] : [])].join(" · ");
+  const where = [agentName(state.who), ...(folder ? [shortFolder(folder)] : [])].join(" · ");
   const draft = state.draft.trim().replace(/\s+/g, " ");
   const line = button("ask-closed", "", () => {
     openAsk();
@@ -329,7 +290,7 @@ function head(): HTMLElement {
   return node;
 }
 
-/** Called once the island drew: the keyboard is taken (only now, the box in sight), and the text field gets back its focus and caret; with none (the trust question, the terminal), the box takes the focus, so Esc reaches it. */
+/** Called once the island drew: the keyboard is taken (only now, the box in sight), and the text field gets back its focus and caret; with none (the trust question), the box takes the focus, so Esc reaches it. */
 export function askDrawn(): void {
   const box = document.querySelector<HTMLElement>(".ask");
   const pressed = pressedButton;
@@ -347,25 +308,13 @@ export function askDrawn(): void {
     // Opened over a list scrolled down: back in sight.
     box.scrollIntoView({ block: "nearest" });
   }
-  // Tab in one field: the keys on the one answering now; a redraw while you pick keeps them on the same icon.
-  const keysOn = state.focusPuck ? state.who : state.focusField ? null : puckHadFocus;
-  state.focusPuck = false;
+  // A redraw while you pick keeps them on the same icon.
+  const keysOn = state.focusField ? null : puckHadFocus;
   state.focusField = false;
   puckHadFocus = null;
   const puck = keysOn ? box.querySelector<HTMLElement>(`.ask-puck[data-who="${keysOn}"]`) : null;
   if (puck) {
     puck.focus({ preventScroll: true });
-    return;
-  }
-  if (state.who === "terminal" && !state.trust) {
-    if (terminalState() === "on" || terminalState() === "starting") {
-      // The keys go to the shell, unless you are on one of the box's own buttons.
-      terminalDrawn(terminalHadFocus || free);
-      return;
-    }
-    // No shell running: its last words stay in sight, and the box keeps the focus, so Esc closes it.
-    terminalDrawn(false);
-    if (free) box.focus({ preventScroll: true });
     return;
   }
   if (area?.isConnected) {
@@ -422,13 +371,6 @@ function textField(): HTMLTextAreaElement {
         event.preventDefault();
         void submit();
       }
-      // One field: Tab shows who can answer, the keys on the one answering now.
-      if (event.key === "Tab" && !event.shiftKey && !event.isComposing && state.layout !== "row" && !state.rowShown) {
-        event.preventDefault();
-        state.rowShown = true;
-        state.focusPuck = true;
-        rerender();
-      }
     });
     area = node;
   }
@@ -453,87 +395,59 @@ function keepCaret(): void {
   if (area) focus = { start: area.selectionStart, end: area.selectionEnd };
 }
 
-/** "With" the programs, each by name; your own agents on the right (a notice, for now). */
-function whoRow(view: RequestsView | null): HTMLElement {
+/** "With" the programs, each by name. */
+function whoRow(view: RequestsView | null, bots: HTMLElement[]): HTMLElement {
   const row = el("div", "ask-who");
   row.setAttribute("role", "group");
-  row.setAttribute("aria-label", t("ask.fan"));
+  row.setAttribute("aria-label", t("ask.who"));
   row.append(el("span", "ask-with", t("ask.with")));
-  for (const who of WHO) row.append(puck(who, view, () => pick(who), true));
-  row.append(el("span", "ask-sep"));
-  const yours = button(`ask-yours${state.menu === "yours" ? " on" : ""}`, `+ ${t("ask.yours")}`, () => {
-    state.menu = state.menu === "yours" ? null : "yours";
-    rerender();
-  });
-  yours.append(el("span", "ask-new", t("ask.new")));
-  yours.setAttribute("aria-expanded", String(state.menu === "yours"));
-  row.append(yours);
+  for (const who of WHO) row.append(puck(who, view, () => pick(who)));
+  row.append(...bots);
   return row;
 }
 
 const WHO = ["claude-code", "codex", "terminal"] as const;
 
-/** One who answers, in its color: a round icon (the fan), or its icon and name (the box); the one answering now has its ring. */
-function puck(who: Who, view: RequestsView | null, act: () => void, named = false): HTMLButtonElement {
+/** One who answers, in its color, its icon and name; the one answering now has its ring. The terminal's leads to its section. */
+function puck(who: (typeof WHO)[number], view: RequestsView | null, act: () => void): HTMLButtonElement {
   const found = who === "terminal" || !view || view.agents.some((a) => a.id === who && a.path !== null);
-  const node = button(`ask-puck${named ? " ask-puck--named" : ""}${state.who === who ? " on" : ""}${found ? "" : " missing"}`, "", act);
+  const node = button(`ask-puck ask-puck--named${state.who === who ? " on" : ""}${found ? "" : " missing"}`, "", act);
   node.dataset.who = who;
   node.append(who === "terminal" ? terminalGlyph() : agentGlyph(who));
   const name = who === "terminal" ? t("ask.terminal") : agentName(who);
-  if (named) node.append(el("span", undefined, name));
+  node.append(el("span", undefined, name));
   node.title = found ? name : t("ask.install", name);
   node.setAttribute("aria-label", node.title);
   node.setAttribute("aria-pressed", String(state.who === who));
   return node;
 }
 
-/** The fan (one of the three ways): the icons out of the closed island, in an arc; a click opens the field. */
-export function fanNode(view: RequestsView | null, open: (picked: FanPick) => void): HTMLElement {
-  const fan = el("div", "ask-fan");
-  fan.setAttribute("role", "group");
-  fan.setAttribute("aria-label", t("ask.fan"));
-  const items: HTMLElement[] = WHO.map((who) => puck(who, view, () => open(who)));
-  const yours = button("ask-puck ask-puck-add", "+", () => open("yours"));
-  yours.title = t("ask.yours");
-  yours.setAttribute("aria-label", t("ask.yours"));
-  items.push(yours);
-  const middle = (items.length - 1) / 2;
-  items.forEach((item, i) => {
-    item.style.setProperty("--i", String(i));
-    // An arc: the outer ones hang lower.
-    item.style.setProperty("--dy", `${Math.round(FAN_DROP * ((i - middle) / middle) ** 2)}px`);
-    fan.append(item);
-  });
-  return fan;
+/** What is attached here (23/12). */
+const BOX = "ask box";
+function addPath(path: string): void {
+  const kept = state.draft.trim() ? `${state.draft.trimEnd()} ${path}` : path;
+  if (kept.length > MAX_PROMPT) return;
+  state.draft = kept;
+  putIn(BOX, path);
+  if (area) area.value = kept;
 }
 
-/** How much lower the fan's outer icons hang than its middle ones. */
-const FAN_DROP = 12;
-
-/** The field: its icon (a click there, in one field, shows who can answer), what you write, Enter. */
-function field(oneField: boolean): HTMLElement {
+/** The field: its icon, what you write, Enter. */
+function field(): HTMLElement {
   const node = el("div", "ask-field");
-  const who = state.who === "terminal" ? "claude-code" : state.who;
-  let lead: HTMLElement;
-  if (oneField) {
-    lead = button(`ask-lead${state.rowShown ? " on" : ""}`, "", () => {
-      state.rowShown = !state.rowShown;
-      state.focusPuck = state.rowShown;
-      rerender();
-    });
-    lead.title = t("ask.switch");
-    lead.setAttribute("aria-label", `${agentName(who)} · ${t("ask.switch")}`);
-    lead.setAttribute("aria-expanded", String(state.rowShown));
-  } else {
-    lead = el("span", "ask-lead");
-  }
-  lead.append(agentGlyph(who));
+  const lead = el("span", "ask-lead");
+  lead.append(agentGlyph(state.who));
   const send = button("ask-send", "↵", () => void submit());
   send.title = t("ask.send");
   send.setAttribute("aria-label", t("ask.send"));
   send.disabled = state.sending;
-  node.append(lead, textField(), send);
-  return node;
+  const text = textField();
+  const files = attaches(text, BOX, addPath);
+  node.append(lead, text, files.plus, send);
+  if (files.strip.length === 0) return node;
+  const all = el("div", "ask-files");
+  all.append(...files.strip, node);
+  return all;
 }
 
 /** The reviewer on: its name, that it only reads, what it looks at; and what it misses to run. "Adjust…" opens its settings. */
@@ -549,13 +463,15 @@ export function reviewerBadge(view: RequestsView): HTMLElement {
   } else {
     badge.append(el("span", "ask-reviewer-missing", t("ask.reviewer.noClaude")));
   }
-  badge.append(button("ask-reviewer-adjust", t("ask.reviewer.adjust"), () => void api.openSettings("reviewer").catch(() => { /* Settings stays where it was. */ })));
+  badge.append(button("ask-reviewer-adjust", t("ask.reviewer.adjust"), () => void settingsAt("reviewer")));
   return badge;
 }
 
-function pick(who: Who): void {
-  // A click on the terminal's icon is the click that starts your shell (ADR 0006, 13).
-  if (who === "terminal" && terminalState() === "off") startTerminal(rerender);
+function pick(who: (typeof WHO)[number]): void {
+  if (who === "terminal") {
+    openShell();
+    return;
+  }
   state.who = who;
   state.chosen = true;
   state.menu = null;
@@ -563,65 +479,9 @@ function pick(who: Who): void {
   // "Trust this folder?" was for the request to the one before: it goes with it.
   state.trust = null;
   state.focusField = true;
-  // Picked: the caret is back in the field, where it was; in one field, the row goes.
-  if (who !== "terminal") {
-    state.rowShown = false;
-    focus = area ? { start: area.selectionStart, end: area.selectionEnd } : { start: state.draft.length, end: state.draft.length };
-  }
+  // Picked: the caret is back in the field, where it was.
+  focus = area ? { start: area.selectionStart, end: area.selectionEnd } : { start: state.draft.length, end: state.draft.length };
   rerender();
-}
-
-/** The terminal: your shell, or what starts it; its size and its end. */
-function terminalBlock(): HTMLElement {
-  const node = el("div", `ask-term-block${state.bigTerminal ? " big" : ""}`);
-  const now = terminalState();
-  if (now === "off" || now === "failed") {
-    node.append(el("p", "ask-soon", t("ask.term.what")));
-    if (now === "failed") node.append(el("div", "ask-error", terminalFailure(terminalError())));
-    node.append(button("btn-allow ask-term-open", t("ask.term.open"), () => {
-      startTerminal(rerender);
-      rerender();
-    }));
-    return node;
-  }
-  const bar = el("div", "ask-term-bar");
-  const resumed = terminalResuming();
-  const running = resumed ? t("ask.term.resumed", agentName(resumed.agent === "claude" ? "claude-code" : "codex")) : t("ask.term.shell");
-  bar.append(el("span", "ask-term-state", now === "ended" ? t("ask.term.ended") : running));
-  const size = button("btn-icon", state.bigTerminal ? "⤡" : "⤢", () => {
-    state.bigTerminal = !state.bigTerminal;
-    rerender();
-  });
-  size.title = t(state.bigTerminal ? "ask.term.smaller" : "ask.term.bigger");
-  size.setAttribute("aria-label", size.title);
-  const next = now === "ended"
-    ? button("btn-neutral", t("ask.term.again"), () => {
-      startTerminal(rerender);
-      rerender();
-    })
-    : button("btn-neutral", t("ask.term.end"), () => {
-      endTerminal();
-      rerender();
-    });
-  bar.append(size, next);
-  node.append(bar, terminalHost());
-  return node;
-}
-
-/** Why the terminal did not start, in words. */
-function terminalFailure(code: string): string {
-  switch (code) {
-    case "closing":
-      return t("ask.err.closing");
-    case "gone":
-      return t("ask.term.gone");
-    case "no-folder":
-      return t("ask.term.noFolder");
-    case "no-agent":
-      return t("ask.term.noAgent");
-    default:
-      return t("ask.term.failed");
-  }
 }
 
 /** A terminal's mark: a window, its bar, and a cursor in the brand's color. */
@@ -641,24 +501,6 @@ function terminalGlyph(): SVGSVGElement {
   cursor.setAttribute("height", "3");
   svg.append(path, cursor);
   return svg;
-}
-
-/** The agents you create are on their way (A7): where they will be, and what can be tried now. */
-function yoursNotice(): HTMLElement {
-  const box = el("div", "ask-yours-box");
-  const head = el("div", "ask-yours-head");
-  head.append(el("b", undefined, t("ask.yours.title")), el("span", "ask-chip", t("ask.yours.soon")));
-  box.append(head, el("p", undefined, t("ask.yours.text")));
-  const actions = el("div", "actions");
-  actions.append(
-    button("btn-neutral", t("ask.yours.reviewer"), () => void api.openSettings()),
-    button("btn-neutral", t("ask.yours.ok"), () => {
-      state.menu = null;
-      rerender();
-    }),
-  );
-  box.append(actions);
-  return box;
 }
 
 /** "Trust this folder?": once per folder, and it says what trusting means. "Trust and send" sends the request you sent, as it was. */
@@ -707,7 +549,7 @@ function quietLine(view: RequestsView | null): HTMLElement {
   const folder = option("folder", t("ask.folderWord"), where ? shortFolder(where) : t("ask.folderPick"), state.menu, toggleMenu);
   folder.title = where ?? t("ask.folderPick");
   line.append(folder);
-  if (state.who !== "terminal") line.append(...agentOptions(view, state.who, state.menu, toggleMenu));
+  line.append(...agentOptions(view, state.who, state.menu, toggleMenu));
   return line;
 }
 
@@ -728,6 +570,7 @@ function agentOptions(view: RequestsView | null, agent: RequestAgent, open: stri
     });
     switched.style.setProperty("--reviewer", reviewer.color);
     switched.setAttribute("aria-pressed", String(reviewer.on));
+    switched.title = `${t("ask.reviewer.reads")} ${t("ask.reviewer.looks", reviewer.looks.map((look) => t(`reviewer.look.${look}`).toLowerCase()).join(", "))}`;
     out.push(switched);
   }
   return out;
@@ -738,18 +581,122 @@ function agentOptions(view: RequestsView | null, agent: RequestAgent, open: stri
  * conversation's (another one is a new conversation); the model, the mode and
  * the reviewer are the box's, remembered for both. `open`: the reply's menu.
  */
-export function replyOptions(view: RequestsView | null, agent: RequestAgent, folder: string, open: Menu | null, setOpen: (menu: Menu | null, picked?: true) => void): HTMLElement[] {
+export function replyOptions(view: RequestsView | null, agent: RequestAgent, folder: string, open: Menu | null, setOpen: (menu: Menu | null, picked?: true) => void, guide?: Guide): { picks: HTMLElement[]; menus: HTMLElement[] } {
   // Opened from a notice, before the box was ever drawn: the last choices still come first.
   seed(view, []);
-  const line = el("div", "ask-line");
-  const where = el("span", "ask-pick ask-fixed", `${t("ask.folderWord")} `);
-  where.append(el("b", undefined, shortFolder(folder)));
-  where.title = `${folder} · ${t("convs.replyFolder")}`;
-  line.append(where, ...agentOptions(view, agent, open, (menu) => setOpen(open === menu ? null : menu)));
-  const out: HTMLElement[] = [line];
-  if (open === "model") out.push(modelMenu(view, agent, () => setOpen(null, true)));
-  if (open === "mode") out.push(modeMenu(view, agent, () => setOpen(null, true)));
-  return out;
+  const [, mode, ...rest] = agentOptions(view, agent, open, (menu) => setOpen(open === menu ? null : menu));
+  // Its value says it (25/12): "Ask first", "Edit alone".
+  mode?.firstChild?.remove();
+  mode?.setAttribute("aria-label", `${t("ask.mode.title")}: ${mode.textContent ?? ""}`);
+  const picks = [guide?.read_only ? ownChip(t("ag.readOnly")) : mode!, modelChip(view, agent, open, setOpen, guide), ...rest];
+  picks[0]!.title += ` · ${folder} · ${t("convs.replyFolder")}`;
+  const menus: HTMLElement[] = [];
+  if (open === "model") menus.push(modelMenu(view, agent, () => setOpen(null, true)));
+  if (open === "mode") menus.push(modeMenu(view, agent, () => setOpen(null, true)));
+  return { picks, menus };
+}
+
+/** In the reply's field (21/12): the model, with its effort, for the next message. */
+function modelChip(view: RequestsView | null, agent: RequestAgent, open: Menu | null, setOpen: (menu: Menu | null) => void, guide?: Guide): HTMLElement {
+  seed(view, []);
+  const own = ownModel(view, agent, guide);
+  if (own) return ownChip(own);
+  const chosen = chosenModel(view, agent);
+  const effort = effortFor(chosen, agent);
+  const node = button(`hist-model ask-opt${open === "model" ? " on" : ""}`, [modelName(chosen, false), ...(effort ? [effortName(effort)] : [])].join(" · "), () => setOpen(open === "model" ? null : "model"));
+  node.dataset.menu = "model";
+  node.title = t("ask.model.title");
+  node.setAttribute("aria-expanded", String(open === "model"));
+  return node;
+}
+
+/** The talk box's menu open (21/12): its own, apart from the box's. */
+export type TalkMenu = "who" | "folder" | "model" | "effort" | "mode";
+let talkMenu: TalkMenu | null = null;
+export const talkMenuOpen = (): TalkMenu | null => talkMenu;
+export function setTalkMenu(menu: TalkMenu | null): void {
+  talkMenu = menu;
+  rerender();
+}
+
+/** The model one of your agents has of its own, in words (23/12); `null`, it goes with the box's pick. */
+export function ownModel(view: RequestsView | null, agent: RequestAgent, guide: Guide | undefined): string | null {
+  // Its base changed since: the conversation stays with the one it began with.
+  if (!guide?.model || guide.base !== agent) return null;
+  return modelsOf(view, guide.base).find((m) => m.id === guide.model)?.name || guide.model;
+}
+
+/**
+ * Under the talk box (21/12): who answers (`who`, on the lists), the folder,
+ * the model and its effort, the box's own picks; the mode only when it is
+ * not the agent's first, so a freer one is never out of sight. `guide`: one
+ * of yours, whose own model and only reading are said, not picked (23/12;
+ * Rust sends with them).
+ */
+export function talkChips(view: RequestsView | null, sessionFolders: string[], agent: RequestAgent, who: { name: string; menu: () => HTMLElement } | null, guide?: Guide): HTMLElement {
+  const folders = foldersOf(view, sessionFolders);
+  seed(view, folders);
+  const line = el("div", "talk-chips");
+  const close = (): void => setTalkMenu(null);
+  const chip = (menu: TalkMenu, word: string, value: string, drop: () => HTMLElement): HTMLElement => {
+    const wrap = el("span", "talk-pick");
+    const press = button(`talk-chip${talkMenu === menu ? " on" : ""}`, word ? `${word}: ` : "", () => setTalkMenu(talkMenu === menu ? null : menu));
+    press.dataset.focus = `talk ${menu}`;
+    press.append(el("b", undefined, value), " ▾");
+    press.setAttribute("aria-expanded", String(talkMenu === menu));
+    wrap.append(press);
+    if (talkMenu === menu) {
+      const shown = drop();
+      shown.classList.add("talk-menu");
+      wrap.append(shown);
+    }
+    return wrap;
+  };
+  if (who) line.append(chip("who", "", who.name, who.menu));
+  const where = state.folder;
+  line.append(chip("folder", t("ask.folderWord"), where ? (where.split(/[\\/]/).filter(Boolean).at(-1) ?? where) : t("ask.folderPick"), () => folderMenu(folders, close)));
+  const chosen = chosenModel(view, agent);
+  const own = ownModel(view, agent, guide);
+  if (own) line.append(ownChip(own));
+  else line.append(chip("model", t("ask.model.title"), modelName(chosen, false), () => modelMenu(view, agent, close)));
+  if (!own && chosen.efforts.length > 0) {
+    const effort = effortFor(chosen, agent);
+    line.append(chip("effort", t("ask.effort"), effort ? effortName(effort) : t("ask.effort.default"), () => effortMenu(chosen, agent, close)));
+  }
+  const mode = state.modes[agent];
+  if (guide?.read_only) line.append(ownChip(t("ag.readOnly")));
+  else if (mode !== modesOf(view, agent)[0]) line.append(chip("mode", t("ask.mode.title"), t(`ask.mode.${mode}`), () => modeMenu(view, agent, close)));
+  return line;
+}
+
+/** What is one of your agents' own: changed on its form, not here. */
+function ownChip(text: string): HTMLElement {
+  const node = el("span", "talk-chip talk-chip--own", text);
+  node.title = t("ag.ownHint");
+  return node;
+}
+
+/** "Opus 5.5 · alto": the model and the effort a new conversation of `agent` goes with. */
+export function pickedSay(view: RequestsView | null, agent: RequestAgent): string {
+  seed(view, []);
+  const chosen = chosenModel(view, agent);
+  const effort = effortFor(chosen, agent);
+  return [chosen.id === "" ? t("ask.modelDefaultOf", agentName(agent)) : modelName(chosen, false), ...(chosen.efforts.length > 0 ? [effort ? effortName(effort) : t("ask.effort.default")] : [])].join(" · ");
+}
+
+/** The effort, by name: each level the model takes, and its own. */
+function effortMenu(model: ModelInfo, agent: RequestAgent, done: () => void): HTMLElement {
+  const menu = el("div", "ask-menu");
+  const effort = effortFor(model, agent);
+  for (const level of ["", ...model.efforts]) {
+    const item = button(`ask-item${level === effort ? " on" : ""}`, level ? effortName(level) : t("ask.effort.default"), () => {
+      state.efforts = { ...state.efforts, [agent]: level };
+      done();
+    });
+    item.setAttribute("aria-pressed", String(level === effort));
+    menu.append(item);
+  }
+  return menu;
 }
 
 /** What a message to `agent` goes with: the model, its effort, the mode and Ultracode picked. */
@@ -763,13 +710,6 @@ export function choicesFor(view: RequestsView | null, agent: RequestAgent): { mo
 export function useMode(view: RequestsView | null, agent: RequestAgent, mode: RequestMode): void {
   seed(view, []);
   if (modesOf(view, agent).includes(mode)) state.modes = { ...state.modes, [agent]: mode };
-}
-
-/** "+ New in this folder" under a conversation's history (#263): the box opens over the list, with its agent and folder. */
-export function newIn(agent: RequestAgent, folder: string): void {
-  openAsk(agent);
-  state.folder = folder;
-  opened();
 }
 
 export type Menu = "folder" | "model" | "mode";
@@ -802,9 +742,8 @@ function modesOf(view: RequestsView | null, agent: RequestAgent): RequestMode[] 
 }
 
 /** The mode menu: each of the agent's modes, what it does, the one picked. */
-function modeMenu(view: RequestsView | null, who: Who, done: () => void): HTMLElement {
+function modeMenu(view: RequestsView | null, agent: RequestAgent, done: () => void): HTMLElement {
   const menu = el("div", "ask-menu ask-menu--modes");
-  const agent = who === "terminal" ? "claude-code" : who;
   menu.append(el("div", "ask-menu-title", t("ask.mode.title")));
   for (const mode of modesOf(view, agent)) {
     const on = mode === state.modes[agent];
@@ -841,13 +780,12 @@ function modeGlyph(mode: RequestMode): SVGSVGElement {
   return svg;
 }
 
-function folderMenu(folders: string[]): HTMLElement {
+function folderMenu(folders: string[], done: () => void = closeMenu): HTMLElement {
   const menu = el("div", "ask-menu");
   for (const folder of folders.slice(0, 8)) {
     const item = button(`ask-item${folder === state.folder ? " on" : ""}`, shortFolder(folder), () => {
       state.folder = folder;
-      state.menu = null;
-      rerender();
+      done();
     });
     item.title = folder;
     menu.append(item);
@@ -858,10 +796,9 @@ function folderMenu(folders: string[]): HTMLElement {
       if (folder) state.folder = folder;
     }).catch(() => { /* Cancelled, or no picker: the folder stays. */ }).finally(() => {
       state.picking = false;
-      state.menu = null;
       // The picker took the keyboard: the box takes it back, still open.
       if (state.open) state.wantKeys = true;
-      rerender();
+      done();
     });
   }));
   return menu;
@@ -892,9 +829,8 @@ const ultracodeOn = (view: RequestsView | null, agent: RequestAgent): boolean =>
   agent === "claude-code" && state.ultracode && view?.agents.some((a) => a.id === agent && a.ultracode) === true;
 
 /** The model menu: each model with what it is for; under them the effort, and Ultracode for Claude Code. */
-function modelMenu(view: RequestsView | null, who: Who, done: () => void): HTMLElement {
+function modelMenu(view: RequestsView | null, agent: RequestAgent, done: () => void): HTMLElement {
   const menu = el("div", "ask-menu ask-menu--models");
-  const agent = who === "terminal" ? "claude-code" : who;
   menu.append(el("div", "ask-menu-title", t("ask.model.title")));
   const list = el("div", "ask-menu-list");
   const chosen = chosenModel(view, agent);
@@ -966,10 +902,10 @@ export function shortFolder(path: string): string {
 }
 
 /** What Rust answers when a request does not start, worded for you (the box's, or a reply's to `who`, #263); anything else is the CLI's own. */
-export function errorText(code: string, who: Who = state.who): string {
+export function errorText(code: string, who: RequestAgent = state.who): string {
   switch (code) {
     case "missing-agent":
-      return t("ask.err.missing", agentName(who === "terminal" ? "claude-code" : who));
+      return t("ask.err.missing", agentName(who));
     case "busy":
       return t("ask.err.busy");
     case "invalid":
@@ -984,51 +920,86 @@ export function errorText(code: string, who: Who = state.who): string {
       return t("ask.err.folderMoved");
     case "chat-busy":
       return t("ask.err.chatBusy");
+    case "queue-full":
+      return t("ag.queueFull");
     default:
-      return code;
+      return attachError(code) ?? code;
   }
+}
+
+/**
+ * Talk to the agent from the peek or under its guide (19/12): what you wrote goes alone, as the
+ * box sends it, to its agent, in its folder, with its model ("sent"). Not
+ * sent, the box holds it above what it had, open on why: no folder, a folder
+ * to trust, an error ("boxed"); too long for the box with it, the peek keeps it ("kept").
+ */
+export async function askNow(prompt: string, view: RequestsView | null, sessionFolders: string[], agent?: RequestAgent, files: Attached[] = [], typed = ""): Promise<"sent" | "boxed" | "kept"> {
+  lastView = view;
+  seed(view, foldersOf(view, sessionFolders));
+  const who = agent ?? state.who;
+  const asked = state.trust;
+  if (state.folder && (await send(pendingOf(prompt, typed, state.folder, who, files)))) return "sent";
+  // The box holds another agent's words, or would be too long with them: the line keeps it.
+  const kept = state.draft.trim() ? `${prompt}\n\n${state.draft}` : prompt;
+  if (kept.length > MAX_PROMPT || !attachFits(BOX, files) || (who !== state.who && (state.draft.trim() || attached(BOX).length > 0))) return "kept";
+  const why = state.folder ? state.error : "no-folder";
+  // Only this one's folder to trust: one asked before was for other words.
+  const trust = state.trust === asked ? null : state.trust;
+  // Under a guide in Agents: that guide answers it, in the box.
+  state.who = who;
+  if (agent) state.chosen = true;
+  openAsk();
+  state.draft = kept;
+  putIn(BOX, prompt, typed);
+  if (area) area.value = kept;
+  focus = { start: prompt.length, end: prompt.length };
+  state.error = why;
+  state.trust = trust;
+  attachPut(BOX, files);
+  return "boxed";
 }
 
 /** Your Enter: the request goes, or the box says why not. */
 async function submit(): Promise<void> {
-  if (state.sending || state.who === "terminal") return;
-  const prompt = state.draft.trim();
-  if (!prompt) return;
+  if (state.sending) return;
+  const prompt = withFiles(BOX, state.draft);
+  if (!prompt || !attachReady(BOX, () => void submit())) return;
   if (!state.folder) {
     state.error = "no-folder";
     rerender();
     return;
   }
-  const agent = state.who;
-  const model = chosenModel(lastView, agent);
-  await send({
-    agent,
-    model: model.id,
-    mode: state.modes[agent],
-    effort: effortFor(model, agent),
-    ultracode: ultracodeOn(lastView, agent),
-    folder: state.folder,
-    prompt,
-    resume: null,
-  });
+  await send(pendingOf(prompt, typedIn(BOX, state.draft), state.folder, state.who, attached(BOX)));
 }
 
-/** One request, exactly as it was sent. */
-async function send(pending: Pending): Promise<void> {
-  if (state.sending) return;
+/** A request with the box's choices: its agent, model, mode and effort. */
+function pendingOf(prompt: string, typed: string, folder: string, agent: RequestAgent, files: Attached[]): Pending {
+  const model = chosenModel(lastView, agent);
+  return { agent, model: model.id, mode: state.modes[agent], effort: effortFor(model, agent), ultracode: ultracodeOn(lastView, agent), folder, prompt, typed, resume: null, files };
+}
+
+/** One request, exactly as it was sent; true once it went. */
+async function send(pending: Pending): Promise<boolean> {
+  if (state.sending) return false;
   state.sending = true;
   state.error = null;
   rerender();
   try {
     const id = await api.requestsStart(pending);
-    // What you wrote since, if anything, stays.
-    if (state.draft.trim() === pending.prompt) {
-      state.draft = "";
-      if (area) area.value = "";
+    wroteIt(id, pending.typed);
+    attachSent(BOX, pending.files);
+    // What you wrote since, if anything, stays; so does what was there before a message from the peek put above it.
+    const kept = state.draft.trim() === pending.prompt ? "" : state.draft.startsWith(`${pending.prompt}\n\n`) ? state.draft.slice(pending.prompt.length + 2) : null;
+    if (kept !== null) {
+      state.draft = kept;
+      if (!kept) emptied(BOX);
+      if (area) area.value = kept;
     }
     state.sending = false;
     closeAsk();
     sent(id);
+    rerender();
+    return true;
   } catch (error) {
     state.sending = false;
     const code = typeof error === "string" ? error : String(error);
@@ -1036,4 +1007,5 @@ async function send(pending: Pending): Promise<void> {
     else state.error = code;
   }
   rerender();
+  return false;
 }
