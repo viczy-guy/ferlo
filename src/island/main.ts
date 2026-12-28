@@ -491,7 +491,7 @@ async function start(): Promise<void> {
       return;
     }
     // A field's Esc is its own (a question's free answer); the box's, in it, too.
-    if (!pinned || (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable]"))) return;
+    if (!pinned || (event.target instanceof Element && event.target.closest("input:not([type=radio]), textarea, select, [contenteditable]"))) return;
     event.preventDefault();
     // In a conversation's history, Esc closes its reply's menu, then goes back to the list (#262).
     if (isle.view === "agents" && historyOpen()) {
@@ -517,7 +517,7 @@ async function start(): Promise<void> {
       return;
     }
     // The review being written first, then the pull request's page (#324).
-    if (isle.view === "prs" && isle.prOpen !== null && root.querySelector(".gh-nav")) {
+    if (isle.view === "prs" && isle.prOpen !== null && root.querySelector(".gh-head")) {
       if (!root.querySelector(".gh-pop") || !closeReview()) isle.prOpen = null;
       render();
       return;

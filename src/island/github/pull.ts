@@ -149,7 +149,7 @@ export function pullPage(pull: PullRequest, parts: Parts): HTMLElement {
     const all = pieces(whole);
     const missing = left(all, seen);
     const reading: Reading = { left: missing, files: filesOf(all), seen: all.length > 0 && missing === 0 ? { head: whole.head, marks: all.map(({ mark }) => mark) } : null, again };
-    return filesView({ key: open.key, all, seen, folded: open.folded, review: reviewer ? [reviewMenu(pull, reviewer, reading)] : [], there: () => parts.open(`${pull.url}/files`), redraw });
+    return filesView({ key: open.key, all, seen, folded: open.folded, review: reviewer ? [reviewMenu(pull, reviewer, reading)] : [], there: () => api.openUrl(`${pull.url}/files`), redraw });
   };
   return ghPage({
     key: `gh ${open.key} ${tab}`,

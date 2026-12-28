@@ -145,9 +145,8 @@ writes come later (approving a pull request, #91; replying, #261; Atlantis,
 - A write may have reached GitHub when its answer is lost (a timeout): the
   page says it failed, and sending again makes a second issue (or review,
   or reply: its box keeps **Open on GitHub** beside **Send**, to look first).
-- A review approves the pull request as it stands when it reaches GitHub,
-  as GitHub's own button does: the question names the pull request, never a
-  commit. It goes as the first shown account the request asks; another
+- A review approves the commit that was seen, named in it, and no other. It
+  goes as the first shown account the request asks; another
   account asked reviews on GitHub.
 - A reply goes 5 seconds after its click unless undone, even if the island
   folded meanwhile or a newer comment came: where was fixed at the click. A

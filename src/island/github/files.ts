@@ -24,7 +24,7 @@ export interface FilesParts {
   /** "Review changes ▾", at the end of its bar. */
   review: HTMLElement[];
   /** Its files on GitHub. */
-  there: () => void;
+  there: () => Promise<void>;
   redraw: () => void;
 }
 
@@ -150,9 +150,11 @@ function made(piece: Piece, pane: HTMLElement, { seen, folded, there, redraw }: 
   if (!piece.here) {
     const note = el("div", "gh-note gh-there");
     note.append(el("p", "gh-grow", why(piece)), button("btn-neutral", `${t("gh.there")} ↗`, () => {
-      seen.set(path, piece.mark);
-      there();
-      redraw();
+      // Only once it opened there does it count as seen.
+      void there().then(() => {
+        seen.set(path, piece.mark);
+        redraw();
+      }, () => { /* Still to be seen. */ });
     }));
     body.append(note);
   }
