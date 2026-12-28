@@ -185,16 +185,20 @@ pub fn parse_failed_runs(json: &str) -> Vec<FailedRun> {
 /// stands now, passed as [`runs_fields`] (never pasted into the query).
 pub fn runs_query(count: usize) -> String {
     let vars: Vec<String> = (0..count)
-        .map(|i| format!("$o{i}: String!, $n{i}: String!, $b{i}: String!, $t{i}: String!"))
+        .map(|i| {
+            format!(
+                "$o{i}: String!, $n{i}: String!, $h{i}: String!, $b{i}: String!, $t{i}: String!"
+            )
+        })
         .collect();
     let fields: String = (0..count)
         .map(|i| {
             format!(
-                " r{i}: repository(owner: $o{i}, name: $n{i}) {{ branch: ref(qualifiedName: $b{i}) {{ target {{ ...suites }} }} tag: ref(qualifiedName: $t{i}) {{ target {{ ...suites ... on Tag {{ target {{ ...suites }} }} }} }} }}"
+                " r{i}: repository(owner: $o{i}, name: $n{i}) {{ branch: ref(qualifiedName: $b{i}) {{ target {{ ...suites }} }} tag: ref(qualifiedName: $t{i}) {{ target {{ ...suites ... on Tag {{ target {{ ...suites }} }} }} }} pulls: pullRequests(headRefName: $h{i}, states: OPEN, first: 1) {{ totalCount }} }}"
             )
         })
         .collect();
-    format!("query({}) {{{fields} }} fragment suites on Commit {{ checkSuites(last: 30) {{ nodes {{ status conclusion workflowRun {{ url workflow {{ name }} }} }} }} }}", vars.join(", "))
+    format!("query({}) {{{fields} }} fragment suites on Commit {{ checkSuites(last: 30) {{ nodes {{ status conclusion updatedAt workflowRun {{ url workflow {{ name }} }} }} }} }}", vars.join(", "))
 }
 
 /// The variables of [`runs_query`], as "name=value".
@@ -206,6 +210,7 @@ pub fn runs_fields(runs: &[FailedRun]) -> Vec<String> {
             [
                 format!("o{i}={owner}"),
                 format!("n{i}={name}"),
+                format!("h{i}={}", run.reference),
                 format!("b{i}=refs/heads/{}", run.reference),
                 format!("t{i}=refs/tags/{}", run.reference),
             ]
@@ -219,11 +224,22 @@ pub fn runs_fields(runs: &[FailedRun]) -> Vec<String> {
 pub fn parse_runs_now(json: &str, runs: &[FailedRun]) -> Option<Vec<RunNow>> {
     let v: Value = serde_json::from_str(json).ok()?;
     let data = v.get("data")?.as_object()?;
+    let errors = v["errors"].as_array().map_or(&[][..], Vec::as_slice);
     let now = |i: usize, run: &FailedRun| {
+        // Part of it refused: what is missing there may only be unread.
+        if errors.iter().any(|e| e["path"][0] == format!("r{i}")) {
+            return None;
+        }
         let repo = &data.get(&format!("r{i}"))?.as_object()?;
         let (branch, tag) = (repo.get("branch")?, repo.get("tag")?);
         if branch.is_null() && tag.is_null() {
-            return Some(RunNow::Over);
+            // A fork's branch is never in the repository its pull request is of.
+            let open = repo.get("pulls")?["totalCount"].as_u64()?;
+            return (open == 0).then_some(RunNow::Over);
+        }
+        // A branch and a tag of one name: which one failed is not known.
+        if !branch.is_null() && !tag.is_null() {
+            return None;
         }
         let target = &(if branch.is_null() { tag } else { branch })["target"];
         // An annotated tag stands before its commit.
@@ -232,17 +248,20 @@ pub fn parse_runs_now(json: &str, runs: &[FailedRun]) -> Option<Vec<RunNow>> {
         } else {
             target
         };
-        // The newest of its workflow on the latest commit: run again there, only that one counts.
+        // The newest of its workflow on the latest commit: run again there, only
+        // that one counts. One skipped or cancelled says nothing of the failure.
         let last = commit["checkSuites"]["nodes"]
             .as_array()?
             .iter()
-            .rfind(|suite| {
+            .filter(|suite| !matches!(suite["conclusion"].as_str(), Some("SKIPPED" | "CANCELLED")))
+            .filter(|suite| {
                 suite["workflowRun"]["workflow"]["name"]
                     .as_str()
                     .is_some_and(|name| run_words(name) == run.workflow)
-            })?;
+            })
+            .max_by_key(|suite| suite["updatedAt"].as_str())?;
         match last["conclusion"].as_str()? {
-            "SUCCESS" | "NEUTRAL" | "SKIPPED" => Some(RunNow::Over),
+            "SUCCESS" | "NEUTRAL" => Some(RunNow::Over),
             _ => last["workflowRun"]["url"]
                 .as_str()
                 .filter(|url| is_run_page(url, &run.repo))
@@ -268,12 +287,12 @@ fn is_run_page(url: &str, repo: &str) -> bool {
         })
 }
 
-/// A workflow's name as a notice says it.
+/// A workflow's name, whole enough to tell it from another.
 fn run_words(text: &str) -> String {
     text.trim()
         .chars()
         .filter(|c| !c.is_control())
-        .take(MAX_DETAIL_CHARS)
+        .take(255)
         .collect()
 }
 

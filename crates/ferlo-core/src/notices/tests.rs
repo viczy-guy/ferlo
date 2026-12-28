@@ -480,17 +480,45 @@ fn a_failed_action_is_over_once_it_passed_or_its_branch_is_gone() {
         updated_at: "2026-12-28T10:00:00Z".into(),
         page: None,
     };
-    let suite = |workflow: &str, conclusion: Value, page: &str| json!({"status": "COMPLETED", "conclusion": conclusion, "workflowRun": {"url": page, "workflow": {"name": workflow}}});
+    let at = std::cell::Cell::new(0);
+    // Each one after the one before it.
+    let suite = |workflow: &str, conclusion: Value, page: &str| {
+        at.set(at.get() + 1);
+        json!({"conclusion": conclusion, "updatedAt": format!("2026-12-28T10:00:{:02}Z", at.get()), "workflowRun": {"url": page, "workflow": {"name": workflow}}})
+    };
     let commit = |suites: Value| json!({"target": {"checkSuites": {"nodes": suites}}});
     let page = "https://github.com/acme/shop/actions/runs/52308193024";
     let elsewhere = "https://evil.example/acme/shop/actions/runs/1";
     let cases = [
         // Its branch is gone.
-        (json!({"branch": null, "tag": null}), RunNow::Over),
+        (
+            json!({"branch": null, "tag": null, "pulls": {"totalCount": 0}}),
+            RunNow::Over,
+        ),
+        // Not there because it is a fork's: its pull request is open.
+        (
+            json!({"branch": null, "tag": null, "pulls": {"totalCount": 1}}),
+            RunNow::Unknown,
+        ),
+        // Skipped or cancelled after the failure: the failure stands.
+        (
+            json!({"branch": commit(json!([suite("CI", json!("FAILURE"), page), suite("CI", json!("SKIPPED"), elsewhere), suite("CI", json!("CANCELLED"), elsewhere)])), "tag": null}),
+            RunNow::Failed(page.into()),
+        ),
         // Run again on the same commit, and passed.
         (
             json!({"branch": commit(json!([suite("CI", json!("FAILURE"), page), suite("CI", json!("SUCCESS"), page)])), "tag": null}),
             RunNow::Over,
+        ),
+        // GitHub promises no order: the latest one counts, wherever it is listed.
+        (
+            json!({"branch": commit(json!([{"conclusion": "FAILURE", "updatedAt": "2026-12-28T11:00:00Z", "workflowRun": {"url": page, "workflow": {"name": "CI"}}}, suite("CI", json!("SUCCESS"), page)])), "tag": null}),
+            RunNow::Failed(page.into()),
+        ),
+        // A tag of the same name: not told which one failed.
+        (
+            json!({"branch": commit(json!([suite("CI", json!("SUCCESS"), page)])), "tag": commit(json!([]))}),
+            RunNow::Unknown,
         ),
         // Another workflow passed: this one still failed, and its page is known.
         (
@@ -529,6 +557,12 @@ fn a_failed_action_is_over_once_it_passed_or_its_branch_is_gone() {
         &runs,
     );
     assert_eq!(read, Some(cases.into_iter().map(|(_, now)| now).collect()));
+    // Its branch could not be read: that is not gone.
+    let refused = json!({"data": {"r0": {"branch": null, "tag": null, "pulls": {"totalCount": 0}}}, "errors": [{"path": ["r0", "branch"]}]});
+    assert_eq!(
+        parse_runs_now(&refused.to_string(), &runs[..1]),
+        Some(vec![RunNow::Unknown])
+    );
     assert_eq!(
         parse_runs_now("{\"message\":\"Bad credentials\"}", &runs),
         None

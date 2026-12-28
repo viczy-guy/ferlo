@@ -147,7 +147,9 @@ fn add_notices(gh: &Path, token: &str, summary: &mut GithubSummary, first: bool)
                 let known = memory.runs_now.entry(login.clone()).or_default();
                 known.retain(|key, _| runs.iter().any(|run| run.key() == *key));
                 for (run, now) in runs.iter().zip(now) {
-                    if now != RunNow::Unknown {
+                    // Over is for good: failing again there is another run, with its own notice.
+                    let over = known.get(&run.key()) == Some(&RunNow::Over);
+                    if now != RunNow::Unknown && !over {
                         known.insert(run.key(), now);
                     }
                 }
