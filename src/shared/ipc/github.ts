@@ -1,0 +1,401 @@
+import type { ConversationListed, HistoryHunk } from "./sessions";
+import type { NoticeSwitch } from "./island";
+
+export type Checks = "passing" | "failing" | "pending" | "none";
+export type Review = "approved" | "changes_requested" | "required" | "none";
+/** What a plan does to a resource, the most dangerous first (#161). */
+export type PlanOp = "destroy" | "replace" | "change" | "add";
+export interface PlanGroup {
+  /** The project, when the plan has several with changes: "production · data/rds". */
+  project: string | null;
+  op: PlanOp;
+  /** The resource type: "aws_instance". */
+  kind: string;
+  count: number;
+  /** The first resource's address, shown when it is alone. */
+  address: string;
+}
+/** A project of the run shown (#173): the plan's, or the apply's once it applies. */
+export interface AtlantisRun {
+  name: string;
+  /** The folders after the region: "data/rds", else the name. */
+  label: string;
+  env: string | null;
+  state: "running" | "failed" | "queued" | "done" | "skipped";
+  /** Its plan's counts, once planned. */
+  add: number;
+  change: number;
+  destroy: number;
+  /** Its log on the Atlantis server, live while it runs. */
+  url: string | null;
+}
+/** What runs now in a plan or an apply (#173). */
+export interface AtlantisLive {
+  /** Atlantis prepares (its pre-workflow hooks), before the first project. */
+  preparing: boolean;
+  project: string | null;
+  /** Since when, as GitHub writes it (ISO 8601). */
+  since: string;
+  url: string | null;
+}
+/** A changed file of a conversation's folder (`ferlo_core::project`). */
+export interface FolderFile {
+  path: string;
+  state: "new" | "edited" | "gone";
+  /** `git add`: not yet, before its last change, or done. */
+  staged: "no" | "part" | "yes";
+  added: number | null;
+  removed: number | null;
+  /** What adds it, to be typed in your terminal. */
+  add: string | null;
+}
+export interface FolderLook {
+  branch: string | null;
+  files: FolderFile[];
+  more: number;
+}
+export interface FolderShown {
+  hunks: HistoryHunk[];
+  more: number;
+  /** The lines are its change since the last commit, not the file as it is. */
+  changed: boolean;
+  binary: boolean;
+  editable: boolean;
+}
+/** A pull request on its way went on (25/12): a `PullView`. */
+export const PULL_EVENT = "ferlo://pull";
+export interface PullMade {
+  number: number;
+  url: string;
+  title: string;
+  draft: boolean;
+}
+export interface PullView {
+  agent: "claude" | "codex";
+  id: string;
+  /** Asked by a message in the conversation. */
+  chat: boolean;
+  at_ms: number;
+  repo: string;
+  base: string;
+  to: string;
+  title: string;
+  draft: boolean;
+  /** It was there before: more was sent to it. */
+  update: boolean;
+  files: string[];
+  added: number;
+  removed: number;
+  /** Changed in the folder, and not in it. */
+  left: string[];
+  steps: { what: "words" | "check" | "branch" | "add" | "commit" | "push" | "pull" | "ask"; mark: "wait" | "now" | "done" | "failed" }[];
+  failed: { code: string; said: string } | null;
+  /** The line that looks like a password: where, never what it says. */
+  leak: { file: string; line: number; /** Not in the conversation's folder. */ outside: boolean } | null;
+  pull: PullMade | null;
+  login: string;
+  reviewers: string[];
+  /** Named in your message and not found. */
+  lost: string[];
+  going: boolean;
+  done: boolean;
+}
+export interface PullDraft {
+  repo: string;
+  login: string;
+  base: string;
+  branch: string;
+  /** On the main one: a new one is needed. */
+  main: boolean;
+  open: PullMade | null;
+  /** Commits GitHub does not have yet. */
+  ahead: number;
+  files: { path: string; state: FolderFile["state"]; added: number | null; removed: number | null; own: boolean; yours: boolean }[];
+  more: number;
+}
+export interface PullWords {
+  commit: string;
+  title: string;
+  body: string;
+  branch: string;
+}
+export interface PullPeople {
+  /** Who approved yours last, the most often first. */
+  before: { login: string; name?: string }[];
+  people: { login: string; name?: string }[];
+}
+export interface PullOrder {
+  files: string[];
+  branch: string | null;
+  commit: string;
+  title: string;
+  body: string;
+  draft: boolean;
+  reviewers: string[];
+}
+export type FolderSaved = { kind: "done" } | { kind: "changed"; now: string; hunks: HistoryHunk[]; more: number };
+/** A conversation the terminal goes on with (#262), or whose folder it opens in: Rust finds its folder. */
+export interface TerminalResume {
+  agent: ConversationListed["agent"];
+  id: string;
+}
+
+/** What the terminal sends: what the shell printed (bytes; a large piece may come as a list of numbers), or that it ended. */
+export type TerminalOutput = ArrayBuffer | number[] | { exit: number };
+/** Claude Code's three answers about a plan (#162), from `ferlo_core::explain`. */
+export interface Explanation {
+  changes: string;
+  risks: string;
+  undo: string;
+}
+/** A pull request's latest Atlantis run (#161), from `ferlo_core::atlantis`. */
+export interface Plan {
+  stage: "planning" | "planned" | "plan_failed" | "locked" | "applying" | "applied" | "apply_failed";
+  add: number;
+  change: number;
+  replace: number;
+  destroy: number;
+  /** Projects planned so far, and those of them without changes. */
+  projects: number;
+  unchanged: number;
+  env: string | null;
+  production: boolean;
+  /** Resource types whose data a destroy or a replace loses. */
+  data: string[];
+  /** What deserves care, the most serious first. */
+  alerts: ("data" | "production" | "drift" | "partial" | "no_detail")[];
+  groups: PlanGroup[];
+  /** The list shows part of the plan, or none of it. */
+  partial: boolean;
+  error: string | null;
+  locked_by: number | null;
+  comment_url: string | null;
+  /** When its plan ran, as GitHub writes it: an explanation is kept by it. */
+  planned_at: string;
+  /** Every account its projects are in (the folder before the region), production first (#173). */
+  envs: { name: string; production: boolean }[];
+  /** While a plan or an apply runs: what runs now. */
+  live: AtlantisLive | null;
+  /** The projects of the run shown: running, failed, queued, done, skipped. */
+  runs: AtlantisRun[];
+  /** Projects left out of `runs` for size. */
+  runs_hidden: number;
+  /** Of the run shown, the projects done and those it runs, counted before `runs` is cut. */
+  runs_done: number;
+  runs_total: number;
+  /** Once applied: what its applies did, by Terraform's own lines; null until every project's was read (#248). */
+  applied: { add: number; change: number; destroy: number } | null;
+  /** With several projects changing, each one, to apply alone (#163). */
+  targets: PlanTarget[];
+  /** An apply Atlantis refused to run: its plan stands, to apply once that is met (#163). */
+  refused: "approval" | "mergeable" | "diverged" | "policies" | "locked" | "other" | null;
+  /** What Atlantis may be asked now, as Rust allows it (#163): Apply… only on a plan its own account wrote. */
+  can_plan: boolean;
+  can_apply: boolean;
+  /** When this run's stage began, as GitHub writes it: a new run, another time. */
+  at: string;
+}
+/** One project of a plan that changes several (#163): the Resumo's heading for it, Atlantis's id, the comment that applies it alone. */
+export interface PlanTarget {
+  label: string;
+  id: string;
+  command: string;
+  add: number;
+  change: number;
+  destroy: number;
+  env: string | null;
+  production: boolean;
+  /** Applied since the plan, alone. */
+  applied: boolean;
+}
+export interface PullRequest {
+  repo: string;
+  number: number;
+  title: string;
+  url: string;
+  draft: boolean;
+  author: string | null;
+  checks: Checks;
+  review: Review;
+  plan: Plan | null;
+  /** On a review request: when the user's review was asked for (ISO 8601), when GitHub tells (#179). */
+  requested_at?: string;
+  /** And who asked for it. */
+  requested_by?: string;
+  /** On a review request or one of yours: GitHub's own id for it, which a review from the island names (#91). */
+  node_id?: string;
+  /** Its size (#255): lines added and removed, and files changed. */
+  additions: number;
+  deletions: number;
+  files: number;
+  /** Its checks by name, each once, the failing first; left out without any. */
+  check_runs?: { name: string; state: Checks }[];
+  /** Who approved it, and when the last of them did (ISO 8601). */
+  approved_by?: string[];
+  approved_at?: string;
+  /** One merged: when (ISO 8601). */
+  merged_at?: string;
+  /** One you approved, merged (#260): the branch it went into. */
+  base?: string;
+  /** Who opened it (#308): their name, and whether GitHub says it is a robot. */
+  author_name?: string;
+  author_bot?: boolean;
+  /** When it last changed on GitHub (ISO 8601). */
+  updated_at: string;
+  /** Whether it tells you, by what you chose of its author (#308). */
+  tell: Tell;
+  /** The robots at work on it, and the ones that wrote (#308). */
+  robots?: Robot[];
+}
+/** Whether someone's pull requests tell you, only stand in PRs, or hide (#308). */
+export type Tell = "notify" | "list" | "hide";
+export interface Person {
+  login: string;
+  name?: string;
+  bot: boolean;
+  tell: Tell;
+}
+/** Who may tell you (#308): whoever is not chosen yet follows the choice for new ones. */
+export interface People {
+  new_people: Tell;
+  new_bots: Tell;
+  chosen: Person[];
+}
+/** A robot on a pull request (#308): an app whose checks run on it, or that only wrote. */
+export interface Robot {
+  /** Its login. */
+  id: string;
+  name: string;
+  state: "running" | "failed" | "open" | "done" | "said";
+  /** Its checks that ended, of how many. */
+  done: number;
+  total: number;
+  /** When the first one still running started (ISO 8601). */
+  since?: string;
+  /** By name, the failing first, the first ones only. */
+  runs?: { name: string; state: Checks }[];
+  /** Its comments on the code: open, and resolved; when it last wrote (ISO 8601). */
+  open: number;
+  resolved: number;
+  said_at?: string;
+}
+/** A robot's comment, as plain text (#308). */
+export interface RobotComment {
+  title?: string;
+  severity?: "high" | "medium" | "low";
+  text: string;
+  file?: string;
+  line?: number;
+  /** The code up to the line it is about, which is the last. */
+  code?: string[];
+  url: string;
+  at?: string;
+  resolved: boolean;
+}
+/** Something on GitHub worth a notice (#131), most urgent first. */
+export interface GithubNotice {
+  /** The same while the notice stands; a new failure or plan gets a new one. */
+  key: string;
+  kind:
+    | "review"
+    | "approved"
+    | "failed"
+    | "plan_ready"
+    | "plan_destroys"
+    | "plan_failed"
+    | "applied"
+    | "apply_failed"
+    | "action"
+    | "mention"
+    | "comment"
+    | "assigned"
+    | "changes_requested"
+    | "merged"
+    | "merged_unapplied"
+    | "opened";
+  /** Where it happened: "ferlo #128 · checks". */
+  detail: string;
+  url: string;
+  /** The pull request's number and short title (0 and "" for a failed action); "approved" names them in its phrase. */
+  number: number;
+  title: string;
+  /** The Atlantis run it tells about; on a review request, its plan when that destroys nothing. */
+  plan?: Plan;
+  /** Who did it, when GitHub tells (#260): who mentioned or commented, asks for changes, merged. */
+  by?: string;
+  /** Their words, on one line, cut. */
+  quote?: string;
+  /** When it happened (ISO 8601). */
+  at?: string;
+  /** A comment on a line of code: the file and the line. */
+  file?: string;
+  line?: number;
+  /** A comment's or a mention's words: where a reply from its box goes (#261); where exactly, only Rust knows. */
+  reply?: { on: "line" | "pull" | "issue" };
+}
+/** A pull request in the island's Atlantis tab (#173). */
+export interface Watched {
+  pull: PullRequest;
+  /** The user's own; else it asks for their review. */
+  own: boolean;
+  merged: boolean;
+  /** 0 while its run goes, 1 locked, 2 moved in the last hour; `at`, when it moved (ISO 8601). */
+  order: number;
+  at: string;
+}
+export interface GithubSummary {
+  login: string;
+  mine: PullRequest[];
+  mine_total: number;
+  review_requests: PullRequest[];
+  review_requests_total: number;
+  fetched_at_ms: number;
+  /** Others' pull requests the user approved, lately merged (#260). */
+  approved_merged: PullRequest[];
+  /** The ones that ask for your review, of whoever you hid (#308). */
+  hidden?: PullRequest[];
+  notices: GithubNotice[];
+  /** The notices your choices keep quiet (#308): told again, they are no news. */
+  hushed?: string[];
+  /** Runs going first, then locked plans, then what moved in the last hour (#173). */
+  atlantis: Watched[];
+  /** The notices turned off when it was read (#260). */
+  off?: NoticeSwitch[];
+}
+export interface AccountStatus {
+  login: string;
+  active: boolean;
+  shown: boolean;
+  state: "ok" | "error" | "signed_out" | "hidden";
+  message: string | null;
+  summary: GithubSummary | null;
+  /** On the first answer after launch only: the notices that came while Ferlo was closed (#157). */
+  new_since_last_run?: string[];
+}
+export type GithubTask =
+  | { kind: "idle" }
+  | { kind: "installing" }
+  | { kind: "signing_in"; code: string | null }
+  | { kind: "failed"; message: string };
+export interface GithubStatus {
+  enabled: boolean;
+  state: "off" | "checking" | "ok" | "no_gh" | "signed_out" | "error";
+  message: string | null;
+  accounts: AccountStatus[];
+  installer: "brew" | "winget" | null;
+  task: GithubTask;
+  /** The notices turned off in Settings (#260). */
+  notices_off: NoticeSwitch[];
+  /** Who may tell you (#308). */
+  people: People;
+}
+export const GITHUB_DEVICE_URL = "https://github.com/login/device";
+export const GITHUB_CLI_URL = "https://cli.github.com/";
+/** Must match `release_notes_url` in ferlo-core: `open_url` accepts only that page. */
+export const releaseNotesUrl = (version: string): string => `https://github.com/viczy-guy/ferlo/releases/tag/v${version}`;
+export const GITHUB_EVENT = "ferlo://github";
+/** Every photo, whenever one arrives (#90). */
+export const GITHUB_PHOTOS_EVENT = "ferlo://github-photos";
+/** A status as drawn: `fetched_at_ms` changes on every check (5 s) but is never shown. */
+export const githubShown = (status: GithubStatus | null): string =>
+  JSON.stringify(status, (key, value: unknown) => (key === "fetched_at_ms" ? undefined : value));
