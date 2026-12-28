@@ -15,6 +15,76 @@ const ISLAND: &str = "#000000";
 /// Below this contrast (WCAG's ratio) the eyes vanish into the body.
 const MIN_CONTRAST: f64 = 2.2;
 
+/// The cube's hats (23/12); without one it wears its antenna.
+pub const HATS: [&str; 9] = [
+    "cap", "top", "crown", "helmet", "party", "phones", "santa", "tree", "snow",
+];
+/// The cube's own screen and eyes: the same values as `src/theme/tokens.css`.
+const SCREEN: &str = "#161c33";
+const EYES: &str = "#f5f6fa";
+
+/// What the cube wears (23/12): its hat and its colors; `None` is its own.
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize)]
+pub struct Dress {
+    pub hat: Option<String>,
+    pub hat_color: Option<String>,
+    pub body: Option<String>,
+    pub screen: Option<String>,
+    pub eyes: Option<String>,
+}
+
+impl Dress {
+    /// One piece changed, `None` for the cube's own; `false`, and nothing
+    /// changed, for a piece or a value it does not know.
+    #[must_use]
+    pub fn wear(&mut self, piece: &str, value: Option<&str>) -> bool {
+        let known = |v: &str| {
+            if piece == "hat" {
+                HATS.contains(&v)
+            } else {
+                is_color(v)
+            }
+        };
+        if value.is_some_and(|v| !known(v)) {
+            return false;
+        }
+        let slot = match piece {
+            "hat" => &mut self.hat,
+            "hat_color" => &mut self.hat_color,
+            "body" => &mut self.body,
+            "screen" => &mut self.screen,
+            "eyes" => &mut self.eyes,
+            _ => return false,
+        };
+        *slot = value.map(str::to_ascii_lowercase);
+        true
+    }
+
+    /// From the preferences file: each piece it can read, the others its own.
+    pub fn read(value: &serde_json::Value) -> Self {
+        let mut dress = Self::default();
+        for piece in ["hat", "hat_color", "body", "screen", "eyes"] {
+            // A broken piece is left as the cube's own.
+            let _ = dress.wear(piece, value[piece].as_str());
+        }
+        dress
+    }
+
+    /// "black" or "white" for the eyes when, as picked, they would vanish
+    /// into the screen.
+    pub fn eyes_fallback(&self) -> Option<&'static str> {
+        let eyes = self.eyes.as_deref().unwrap_or(EYES);
+        let screen = self.screen.as_deref().unwrap_or(SCREEN);
+        if contrast(eyes, screen) >= MIN_CONTRAST {
+            None
+        } else if contrast(WHITE, screen) >= contrast(BLACK, screen) {
+            Some("white")
+        } else {
+            Some("black")
+        }
+    }
+}
+
 /// What the windows draw with: each color as picked, or the app's own.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Colors {
@@ -118,6 +188,41 @@ mod tests {
         ] {
             assert!(!is_color(bad), "{bad}");
         }
+    }
+
+    #[test]
+    fn the_cube_wears_only_what_it_knows() {
+        let mut dress = Dress::default();
+        for hat in HATS {
+            assert!(dress.wear("hat", Some(hat)), "{hat}");
+        }
+        assert!(dress.wear("body", Some("#FBCFE8")));
+        assert_eq!(dress.body.as_deref(), Some("#fbcfe8"));
+        let before = dress.clone();
+        assert!(!dress.wear("hat", Some("#fbcfe8")));
+        assert!(!dress.wear("eyes", Some("cap")));
+        assert!(!dress.wear("shoes", None));
+        assert_eq!(dress, before);
+        assert!(dress.wear("hat", None));
+        assert_eq!(dress.hat, None);
+        let read = Dress::read(
+            &serde_json::json!({"hat": "sombrero", "eyes": 7, "screen": "#0b0d12", "shoes": "x"}),
+        );
+        assert_eq!(read.screen.as_deref(), Some("#0b0d12"));
+        assert_eq!((read.hat, read.eyes), (None, None));
+        assert_eq!(Dress::read(&serde_json::json!([])), Dress::default());
+    }
+
+    #[test]
+    fn eyes_the_screen_would_hide_turn_black_or_white() {
+        let dress = |screen: Option<&str>, eyes: Option<&str>| Dress {
+            screen: screen.map(str::to_owned),
+            eyes: eyes.map(str::to_owned),
+            ..Dress::default()
+        };
+        assert_eq!(dress(None, None).eyes_fallback(), None);
+        assert_eq!(dress(None, Some("#1e293b")).eyes_fallback(), Some("white"));
+        assert_eq!(dress(Some("#ffffff"), None).eyes_fallback(), Some("black"));
     }
 
     #[test]

@@ -34,6 +34,16 @@ export function islandPart(page: HTMLElement): void {
   const lively = switchRow(t("island.lively"), t("island.livelyNote"), (on) => void apply(() => api.islandSetLively(on), livelyError, draw));
   content.append(group(lively.root, livelyError));
 
+  // It talks by itself (21/12): on unless turned off.
+  const talksError = errorLine();
+  const talks = switchRow(t("island.talks"), t("island.talksNote"), (on) => void apply(() => api.islandSetTalks(on), talksError, draw));
+  content.append(group(talks.root, talksError));
+
+  // The small island: only beside the camera, where its wings are.
+  const smallError = errorLine();
+  const small = switchRow(t("island.small"), t("island.smallNote"), (on) => void apply(() => api.islandSetSmall(on), smallError, draw));
+  content.append(group(small.root, smallError));
+
   // The size: the closed island round the camera, under the menu bar, with the mascot in it.
   const sizeError = errorLine();
   const strip = el("div", "isl-strip");
@@ -94,6 +104,8 @@ export function islandPart(page: HTMLElement): void {
     content.hidden = !prefs;
     if (!prefs) return;
     lively.control.set(prefs.lively);
+    talks.control.set(prefs.talks);
+    small.control.set(prefs.small);
     sizes.set(prefs.mascot_size);
     showSize(prefs.mascot_size);
     positions.set(prefs.position);

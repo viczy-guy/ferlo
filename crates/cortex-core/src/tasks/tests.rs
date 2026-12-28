@@ -87,6 +87,19 @@ fn put_off_it_comes_back_then_and_tomorrow_moves_its_day() {
 }
 
 #[test]
+fn putting_off_one_still_ahead_moves_it_after_its_hour_never_sooner() {
+    let mut kit = Kit::new();
+    let id = kit.add("ligar para o banco às 16h", "2026-12-16T14:00");
+    let later = Change::Later {
+        id: id.clone(),
+        minutes: 60,
+    };
+    kit.go(later, "2026-12-16T14:00").unwrap();
+    assert!(kit.due("2026-12-16T16:59").is_empty());
+    assert_eq!(kit.due("2026-12-16T17:00"), id);
+}
+
+#[test]
 fn the_most_urgent_comes_first_and_a_normal_one_is_told_on_its_day_only() {
     let mut kit = Kit::new();
     let normal = kit.add("regar às 16h", NOW);
@@ -106,6 +119,7 @@ fn one_that_repeats_goes_to_its_next_day_once_done_or_missed() {
     task.steps = vec![Step {
         text: "Abrir o site".into(),
         done: true,
+        note: String::new(),
     }];
     kit.go(Change::Edit { task }, "2026-12-18T15:00").unwrap();
     // Done on Friday: Monday, with its steps to do again.
@@ -201,6 +215,7 @@ fn a_day_or_an_hour_written_in_the_open_task_changes_only_that() {
             Change::When {
                 id: id.clone(),
                 text,
+                at: None,
             },
             NOW,
         )?;
@@ -219,6 +234,75 @@ fn a_day_or_an_hour_written_in_the_open_task_changes_only_that() {
     assert_eq!(set("toda segunda às 9h"), Ok("2026-12-21T09:00".into()));
     assert!(set("banana").is_err());
     assert_eq!(kit.task(&id).repeat, Some(Repeat::Weekly));
+}
+
+#[test]
+fn a_day_said_before_midnight_is_still_that_day_when_it_is_clicked_after() {
+    let mut kit = Kit::new();
+    let id = kit.add("revisar o contrato sexta às 10h", NOW);
+    let change = Change::When {
+        id: id.clone(),
+        text: "amanhã 15h".into(),
+        at: Some(at(NOW)),
+    };
+    kit.go(change, "2026-12-17T00:05").unwrap();
+    assert_eq!(kit.task(&id).starts(), Some(at("2026-12-17T15:00")));
+}
+
+#[test]
+fn a_new_name_with_signs_at_its_end_never_changes_its_day_when_read_again() {
+    let mut kit = Kit::new();
+    let id = kit.add("revisar o contrato", NOW);
+    let mut named = |title: &str| {
+        let task = Task {
+            title: title.to_owned(),
+            ..kit.task(&id)
+        };
+        kit.go(Change::Edit { task }, NOW).unwrap();
+        let task = kit.task(&id);
+        (task.title, task.day, task.priority)
+    };
+    let plain = |title: &str| (title.to_owned(), None, Priority::Normal);
+    assert_eq!(named("Relatório 📅 2030-01-01"), plain("Relatório"));
+    assert_eq!(named("Relatório 🔺"), plain("Relatório"));
+    assert_eq!(named("📅 do time"), plain("📅 do time"));
+    assert_eq!(named("🔺"), plain("🔺"));
+    let id = kit.add("ligar para o banco sexta", NOW);
+    let task = Task {
+        title: "Banco ⏰ 15:00".into(),
+        ..kit.task(&id)
+    };
+    kit.go(Change::Edit { task }, NOW).unwrap();
+    let task = kit.task(&id);
+    assert_eq!((task.title.as_str(), task.time), ("Banco", None));
+}
+
+#[test]
+fn a_priority_written_alone_keeps_its_day_and_no_date_takes_it_off() {
+    let mut kit = Kit::new();
+    let id = kit.add("revisar o contrato sexta às 10h, importante", NOW);
+    let mut set = |text: &str| {
+        let (id, text) = (id.clone(), text.to_owned());
+        kit.go(
+            Change::When {
+                id: id.clone(),
+                text,
+                at: None,
+            },
+            NOW,
+        )
+        .unwrap();
+        let task = kit.task(&id);
+        (task.starts().map(|at| at.to_string()), task.priority)
+    };
+    let friday = || Some("2026-12-18T10:00".to_owned());
+    assert_eq!(set("urgente"), (friday(), Priority::Urgent));
+    assert_eq!(set("normal"), (friday(), Priority::Normal));
+    assert_eq!(
+        set("quinta 9h, urgente"),
+        (Some("2026-12-17T09:00".into()), Priority::Urgent)
+    );
+    assert_eq!(set("Sem data, normal."), (None, Priority::Normal));
 }
 
 #[test]
@@ -355,16 +439,45 @@ fn the_file_reads_as_obsidian_writes_it_and_keeps_what_is_not_a_task() {
 }
 
 #[test]
+fn a_steps_description_is_the_quote_under_it_and_reads_back() {
+    let text = "- [ ] Renovar o certificado 📅 2026-12-15\n  > Vence no dia 20.\n  - [x] Pedir\n    > ao time de segurança\n    >\n    > pelo portal\n  - [ ] Trocar\n\t> em homologação\n";
+    let tasks = Tasks::from_text(text);
+    let task = &tasks.tasks[0];
+    assert_eq!(task.note, "Vence no dia 20.");
+    assert_eq!(
+        task.steps
+            .iter()
+            .map(|s| s.note.as_str())
+            .collect::<Vec<_>>(),
+        ["ao time de segurança\n\npelo portal", "em homologação"]
+    );
+    let written = tasks.to_text();
+    assert!(
+        written.contains("  - [x] Pedir\n    > ao time de segurança\n    >\n    > pelo portal\n"),
+        "{written}"
+    );
+    assert_eq!(Tasks::from_text(&written).tasks, tasks.tasks);
+}
+
+#[test]
 fn what_is_written_never_reads_as_something_else() {
     let mut kit = Kit::new();
     let id = kit.add("uma tarefa", NOW);
     let mut task = kit.task(&id);
     task.note =
         "- [ ] não é um passo\n\n%% ferlo {\"id\":\"outra\"} %%\n- [x] nem isto\n> citação".into();
-    task.steps = vec![Step {
-        text: "- [ ] passo\ncom quebra".into(),
-        done: false,
-    }];
+    task.steps = vec![
+        Step {
+            text: "- [ ] passo\ncom quebra".into(),
+            done: false,
+            note: String::new(),
+        },
+        Step {
+            text: "trocar".into(),
+            done: false,
+            note: "> já é citação\n- [ ] não é um passo\n\n%% ferlo {} %%\n  recuado".into(),
+        },
+    ];
     task.links = vec![Link {
         kind: LinkKind::Pr,
         to: "https://github.com/acme/api/pull/7".into(),
@@ -375,7 +488,28 @@ fn what_is_written_never_reads_as_something_else() {
     assert_eq!(read.note, task.note);
     assert_eq!(read.links, task.links);
     assert_eq!(read.steps[0].text, "- [ ] passo com quebra");
+    assert_eq!(read.steps[1].note, task.steps[1].note);
+    assert_eq!(read.steps.len(), 2);
     assert_eq!(kit.0.tasks.len(), 1);
+}
+
+#[test]
+fn a_task_tied_to_a_note_keeps_it_through_the_file() {
+    let mut kit = Kit::new();
+    let id = kit.add("revisar o runbook", NOW);
+    let mut task = kit.task(&id);
+    task.links = vec![Link {
+        kind: LinkKind::Note,
+        to: "Infra/Runbook  EKS.md".into(),
+        label: "Runbook EKS".into(),
+    }];
+    kit.go(Change::Edit { task: task.clone() }, NOW).unwrap();
+    assert_eq!(kit.task(&id).links, task.links);
+    assert!(
+        kit.0.to_text().contains(r#""kind":"note""#),
+        "{}",
+        kit.0.to_text()
+    );
 }
 
 #[test]

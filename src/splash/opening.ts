@@ -191,8 +191,8 @@ function assembly(root: HTMLElement, mascot: Mascot | null, text: string, acts: 
     spark.style.setProperty("--c", `var(${TOOLS[i % TOOLS.length]?.[0] ?? "--brand"})`);
     return spark;
   });
-  // The island's mascot, any of them; "No mascot" springs out as the Sticker, as it always did here.
-  const host = momentMascot("opening", mascot && mascot !== "none" ? mascot : "sticker");
+  // The island's mascot, any of them; "No mascot" springs out as the cube, Ferlo's own (22/12).
+  const host = momentMascot("opening", mascot && mascot !== "none" ? mascot : "cube");
   const hero = el("div", "hero");
   hero.append(host);
   const word = el("div", "word", t("opening.name"));

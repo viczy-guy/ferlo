@@ -20,7 +20,7 @@ pub const CLI_URL: &str = "https://cli.github.com/";
 
 /// The release page of a Cortex version (Settings → About → "What's new").
 pub fn release_notes_url(version: &str) -> String {
-    format!("https://github.com/viczy-guy/cortex/releases/tag/v{version}")
+    format!("https://github.com/viczy-guy/ferlo/releases/tag/v{version}")
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -170,7 +170,7 @@ pub const QUERY: &str = r#"query {
   viewer { login }
   mine: search(query: "is:open is:pr author:@me archived:false sort:updated-desc", type: ISSUE, first: 20) {
     issueCount
-    nodes { ... on PullRequest { id number title url isDraft reviewDecision updatedAt headRefName repository { nameWithOwner } author { login } additions deletions changedFiles
+    nodes { ... on PullRequest { id number title url isDraft reviewDecision updatedAt createdAt headRefName repository { nameWithOwner } author { login } additions deletions changedFiles
       latestOpinionatedReviews(last: 10) { nodes { state submittedAt fullDatabaseId author { __typename login } } }
       commits(last: 1) { nodes { commit { statusCheckRollup { state contexts(first: 100) { nodes { __typename ... on CheckRun { name status conclusion startedAt checkSuite { app { slug name logoUrl } } } ... on StatusContext { context state } } } } status { contexts { context state description createdAt targetUrl creator { login } } } } } } } }
   }
@@ -231,6 +231,9 @@ pub struct PullRequest {
     pub review: Review,
     /// Changes with every push and comment: when unchanged, its plan is too.
     pub updated_at: String,
+    /// The user's own: when it was opened, as GitHub writes it (decision 64).
+    #[serde(skip)]
+    pub created_at: Option<String>,
     /// Its latest Atlantis run, from the statuses; the shell adds the
     /// detail of the plan comment (#161).
     pub plan: Option<crate::atlantis::Plan>,
@@ -608,6 +611,10 @@ fn pulls(v: &Value, viewer: &str) -> Vec<PullRequest> {
                 checks,
                 review,
                 updated_at: updated_at.into(),
+                created_at: n["createdAt"]
+                    .as_str()
+                    .filter(|t| t.len() <= 25)
+                    .map(str::to_owned),
                 plan: n
                     .pointer("/commits/nodes/0/commit/status/contexts")
                     .and_then(crate::atlantis::from_statuses)
@@ -733,7 +740,7 @@ mod tests {
     fn release_notes_url_points_at_the_version_tag() {
         assert_eq!(
             release_notes_url("0.1.0"),
-            "https://github.com/viczy-guy/cortex/releases/tag/v0.1.0"
+            "https://github.com/viczy-guy/ferlo/releases/tag/v0.1.0"
         );
     }
     #[test]

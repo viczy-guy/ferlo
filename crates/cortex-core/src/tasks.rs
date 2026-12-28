@@ -46,6 +46,9 @@ pub enum Repeat {
 pub struct Step {
     pub text: String,
     pub done: bool,
+    /// What it is, how to do it (20/12): quoted under the step in the file.
+    #[serde(default)]
+    pub note: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -54,6 +57,8 @@ pub enum LinkKind {
     Pr,
     Plan,
     Session,
+    /// A note of the vault, by its path in it (21/12): opened only through the notes' own reading.
+    Note,
 }
 
 /// What it is tied to; the island opens it at a click, while it is in sight.
@@ -150,10 +155,13 @@ pub enum Change {
     Edit {
         task: Task,
     },
-    /// Its day, its hour or how it repeats, as written: "20/12 às 15h".
+    /// Its day, its hour, how it repeats or its priority, as written: "20/12 às 15h, urgente".
     When {
         id: String,
         text: String,
+        /// When it was said: "amanhã", offered before midnight, is still that day after it.
+        #[serde(default)]
+        at: Option<At>,
     },
     /// Undo: exactly as it was.
     Restore {
@@ -289,25 +297,30 @@ impl Task {
 
     /// As the file can keep it; `None` without a name.
     fn checked(mut self) -> Option<Task> {
-        self.title = line(&self.title);
+        self.title = file::name(&line(&self.title), self.day.is_some());
         self.id = self
             .id
             .chars()
             .filter(char::is_ascii_alphanumeric)
             .take(32)
             .collect();
-        let note: String = self
-            .note
-            .chars()
-            .filter(|&c| c == '\n' || c == '\t' || !c.is_control())
-            .collect();
-        self.note = note.trim_end().to_owned();
+        self.note = text_of(&self.note);
         for step in &mut self.steps {
             step.text = line(&step.text);
+            step.note = text_of(&step.note);
         }
         self.steps.retain(|step| !step.text.is_empty());
         for link in &mut self.links {
-            link.to = first(&line(&link.to), MAX_LINK);
+            // A note's path stays as it is, its spaces too: only what no line may hold goes.
+            link.to = if link.kind == LinkKind::Note {
+                link.to
+                    .chars()
+                    .filter(|c| !c.is_control())
+                    .take(MAX_LINK)
+                    .collect()
+            } else {
+                first(&line(&link.to), MAX_LINK)
+            };
             link.label = first(&line(&link.label), 80);
         }
         self.links.retain(|link| !link.to.is_empty());
@@ -318,6 +331,15 @@ impl Task {
         }
         (!self.title.is_empty()).then_some(self)
     }
+}
+
+/// A note as the file keeps it: its lines, no other control characters, no blank end.
+fn text_of(note: &str) -> String {
+    let kept: String = note
+        .chars()
+        .filter(|&c| c == '\n' || c == '\t' || !c.is_control())
+        .collect();
+    kept.trim_end().to_owned()
 }
 
 impl Tasks {
@@ -391,19 +413,23 @@ impl Tasks {
                 }
                 *old = task;
             }
-            Change::When { id, text } => {
-                let draft = words::read(&first(&text, MAX_TEXT), now);
-                if draft.day.is_none() {
-                    return Err("That is not a day or an hour.");
-                }
+            Change::When { id, text, at } => {
+                let edits = words::edits(&first(&text, MAX_TEXT), at.unwrap_or(now))
+                    .ok_or("That is not a day or an hour.")?;
                 let task = self.at(&id)?;
-                // An hour alone keeps the day to come it has.
-                if !(draft.guessed && task.day.is_some_and(|day| day > now.day)) {
-                    task.day = draft.day;
+                task.priority = edits.priority.unwrap_or(task.priority);
+                if edits.undated {
+                    (task.day, task.time, task.repeat) = (None, None, None);
+                    task.arm(now);
+                } else if edits.day.is_some() {
+                    // An hour alone keeps the day to come it has.
+                    if !(edits.guessed && task.day.is_some_and(|day| day > now.day)) {
+                        task.day = edits.day;
+                    }
+                    task.time = edits.time.or(task.time);
+                    task.repeat = edits.repeat.or(task.repeat);
+                    task.arm(now);
                 }
-                task.time = draft.time.or(task.time);
-                task.repeat = draft.repeat.or(task.repeat);
-                task.arm(now);
             }
             Change::Restore { task } => {
                 let task = task.checked().ok_or(GONE)?;
@@ -435,7 +461,13 @@ impl Tasks {
             Change::Later { id, minutes } => {
                 let task = self.at(&id)?;
                 if task.starts().is_some() && task.done.is_none() {
-                    task.later = Some(now.plus(i64::from(minutes.clamp(1, MAX_LEAD))));
+                    let minutes = i64::from(minutes.clamp(1, MAX_LEAD));
+                    let soon = now.plus(minutes);
+                    // Putting off never brings it sooner: one still further ahead goes after its own hour.
+                    task.later = Some(match task.later.or(task.starts()) {
+                        Some(comes) if comes > soon => comes.plus(minutes),
+                        _ => soon,
+                    });
                 }
             }
             Change::Tomorrow { id } => {

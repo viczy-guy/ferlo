@@ -22,7 +22,7 @@
 .m-float, .m-react, .m-stack { position: absolute; inset: 0; }
 .m-react { transform-origin: 50% 100%; }
 .m-stack { transform: perspective(calc(var(--w) * 3)) rotateY(calc(var(--gx) * var(--a) * 16deg)) rotateX(calc(var(--gy) * var(--a) * -12deg)); }
-.m3d.m-island .m-stack { transform: none; }
+.m3d:is(.m-island, .m-still) .m-stack { transform: none; }
 .m3d .layer {
   position: absolute;
   inset: 0;
@@ -54,7 +54,8 @@
   .m3d :is(.layer, .m-stack, .shine-dot) { transition: transform var(--island) var(--ease); }
   /* Inside an SVG an ease is a repaint per frame: on the island the eyes switch at once (#145). */
   .m3d:not(.m-island) :is(.m-look, .m-follow) { transition: transform var(--island) var(--ease); }
-  .m3d .layer:not(.l-fx) { will-change: transform; }
+  /* Only where the layers slide: on the island they never do, and a layer kept for nothing costs memory. */
+  .m3d:not(.m-island, .m-still) .layer:not(.l-fx) { will-change: transform; }
   .m3d:is([data-float="always"], [data-float="near"].near) .m-float { animation: m-float var(--dur, 3.4s) ease-in-out infinite; }
   .m3d:is([data-float="always"], [data-float="near"].near) .m-shadow { animation: m-shade var(--dur, 3.4s) ease-in-out infinite; }
 }
@@ -193,3 +194,300 @@
 span.m-host { cursor: default; }
 .m-host:focus-visible { outline: 2px solid var(--accent); outline-offset: 6px; }
 .m-none { display: inline-block; width: 9px; height: 9px; margin: 7px; border-radius: 50%; background: var(--brand); }
+
+/* ---- The island's mascot (21/12): upright and flat, its faces and moves ------
+   Only the eyes and the eyebrows move; the drawing breathes, and each notice
+   it tells has its move (src/island/out/float.ts). */
+.m3d.m-island .layer { transform: none; }
+.m3d .m-z2 { font-size: 5px; }
+.m3d:not(.m-island) .m-z2 { display: none; }
+/* An eyebrow for each face, popping in as it comes. */
+.m3d .m-mb { display: none; transform-box: fill-box; transform-origin: 50% 100%; }
+.m3d.happy .m-mb-happy, .m3d.wide .m-mb-wide, .m3d.sad .m-mb-sad, .m3d.curious .m-mb-curious { display: inline; }
+/* Its own arcs for the happy and the closed eyes. */
+.m3d.mb-happy.happy .m-lid, .m3d.mb-closed.asleep .m-lid { opacity: 0; }
+.m3d.mb-happy.happy .m-happy, .m3d.mb-closed.asleep .m-closed { display: inline; }
+.m3d.mb-closed.asleep .m-closed { opacity: 0.8; }
+/* Sad: lower and shorter; curious: one eye bigger than the other. */
+.m3d.sad .m-lid { transform: translateY(24%) scaleY(0.68); }
+.m3d.curious .m-lid { transform: translateY(6%) scaleY(0.8); }
+.m3d.curious .m-lid-r { transform: translateY(-6%) scale(1.15, 1.2); }
+@media (prefers-reduced-motion: no-preference) {
+  .m3d.m-island :is(.m-look, .m-follow) { transition: transform 0.18s ease-out; }
+  .m3d .m-mb { animation: m-brow 0.45s cubic-bezier(0.3, 1.6, 0.5, 1); }
+  .m3d.happy .m-mb-happy { animation: m-brow 0.45s cubic-bezier(0.3, 1.6, 0.5, 1), m-brow-up 0.32s 0.45s ease-in-out 2; }
+  .m3d.breathe .m-float { transform-origin: 50% 100%; animation: m-breathe 3s ease-in-out infinite; }
+  .m3d.m-island.asleep :is(.m-z, .m-z2) { animation: m-zz-up 3s ease-in infinite; }
+  .m3d.m-island.asleep .m-z2 { animation-delay: 1.5s; }
+  .m-react.jump { animation: m-jump 0.55s cubic-bezier(0.3, 1.2, 0.5, 1); }
+  .m-react.joy { animation: m-joy 0.9s ease; }
+  .m-react.flip { animation: m-flip 1s cubic-bezier(0.3, 1.2, 0.5, 1); }
+  .m-react.tilt { animation: m-tilt 1.5s ease; }
+  .m-react.sulk { animation: m-sulk 0.42s ease 3; }
+  .m-react.call { animation: m-call 1.9s ease infinite; }
+  .m-react.wave { animation: m-wave 0.45s ease; }
+  .m-react.pip { animation: m-pip 0.5s ease; }
+}
+@keyframes m-brow { from { transform: translateY(2px) scaleY(0.3); opacity: 0; } }
+@keyframes m-brow-up { 50% { transform: translateY(-1.4px); } }
+@keyframes m-breathe { 50% { transform: scale(1.04, 0.96); } }
+@keyframes m-zz-up { from { opacity: 0; transform: translate(4px, 6px) scale(0.6); } 30% { opacity: 1; } to { opacity: 0; transform: translate(12px, -8px) scale(1.1); } }
+@keyframes m-jump { 15% { transform: scale(1.22, 0.76); } 45% { transform: translateY(-8px) scale(0.85, 1.17); } 75% { transform: scale(1.13, 0.87); } }
+@keyframes m-joy { 20%, 60% { transform: translateY(-5px) rotate(-7deg); } 40%, 80% { transform: rotate(7deg); } }
+@keyframes m-flip { 15% { transform: scale(1.2, 0.8); } 45% { transform: translateY(-10px) rotate(-200deg) scale(0.9); } 70% { transform: translateY(-2px) rotate(-360deg); } 85% { transform: scale(1.14, 0.86) rotate(-360deg); } 100% { transform: rotate(-360deg); } }
+@keyframes m-tilt { 20%, 70% { transform: rotate(-17deg) translateX(-1px); } }
+@keyframes m-sulk { 25% { transform: translateX(-2px) rotate(-5deg); } 75% { transform: translateX(2px) rotate(5deg); } }
+@keyframes m-call { 0%, 42%, 100% { transform: none; } 9% { transform: translateY(-6px) scale(0.94, 1.08); } 18% { transform: scale(1.1, 0.9); } 27% { transform: translateY(-3px); } 34% { transform: scale(1.04, 0.96); } }
+@keyframes m-wave { 30% { transform: rotate(11deg); } 65% { transform: rotate(-11deg) scale(0.92); } }
+@keyframes m-pip { 40% { transform: translateY(-4px) scale(0.94, 1.06); } 70% { transform: scale(1.06, 0.94); } }
+
+/* ---- The cube (22/12), Ferlo's own: src/shared/mascot-cube.ts -----------------
+   A deep box of CSS 3D faces, seen from the front and a little from above,
+   leaning a little toward the mouse. Its light (the antenna's tip, the bar's
+   dot) is its state's color. Each state has its look and its moves: it writes
+   code at work, hops under a "!" when something waits for you, comes broken
+   when something failed (a cracked screen with static, an X eye, a bent
+   antenna with sparks, a chipped corner, smoke), and sleeps with a "z". Its
+   moves squash and stretch, and what is on top (the antenna, the hat) and its
+   eyes follow a beat after the body; at rest, now and then, it turns round,
+   peeks aside or boings (`fidget`). Only transforms and opacity move; with
+   Reduce motion it stands still and only its face and light change. */
+.m3d.m-cube {
+  /* Beside others it takes only its middle (CUBE_SEAT): the rest is room for its leaning. */
+  margin-inline: calc(var(--w) * -0.22);
+  --cq-light: currentColor;
+}
+.m3d.m-cube.q-work { --cq-light: var(--cube-work); }
+.m3d.m-cube.q-wait { --cq-light: var(--cube-wait); }
+.m3d.m-cube.q-fail { --cq-light: var(--cube-fail); }
+.m3d.m-cube.asleep { --cq-light: var(--cube-nap); }
+/* The body's shades are worked out where it is set (tokens.css): set again with it. */
+.m3d.m-cube.gray {
+  --cube-body: var(--cube-gray);
+  --cube-top: color-mix(in oklab, var(--cube-gray), var(--white) 30%);
+  --cube-stick: color-mix(in oklab, var(--cube-gray), var(--black) 30%);
+  --cq-light: currentColor;
+}
+/* Too small for the smoke, the sparks, the rings and the "!": the screen tells (src/island/mascot/mascot.css shows them where it is drawn bigger). */
+:where(.m3d.m-cube.cq-tiny) { --cq-extra: none; }
+.m3d.m-cube .m-stack { transform: none; }
+.cq { position: absolute; inset: 0; perspective: calc(var(--s) * 7); }
+.cq-rot { position: absolute; left: 50%; top: 53%; transform: rotateX(-22deg); }
+.cq-rot, .cq-spin, .cq-turn, .cq-top, .cq-box { transform-style: preserve-3d; }
+.cq-spin, .cq-turn, .cq-top, .cq-box { position: absolute; }
+/* What is on top turns from the top's middle. */
+.cq-top { transform-origin: 0 calc(var(--s) * -0.5); }
+.cq-box > i { position: absolute; left: 0; top: 0; display: block; backface-visibility: hidden; background: var(--c); }
+.cq-box > .cq-t { background: color-mix(in oklab, var(--c), var(--white) 22%); }
+.cq-box > .cq-l { background: color-mix(in oklab, var(--c), var(--black) 16%); }
+.cq-box > .cq-r { background: color-mix(in oklab, var(--c), var(--black) 26%); }
+.cq-box > .cq-bk { background: color-mix(in oklab, var(--c), var(--black) 30%); }
+.cq-box > .cq-tip { border-radius: 25%; background: var(--cq-light); box-shadow: 0 0 calc(var(--s) * 0.14) var(--cq-light); }
+.cq-box > .cq-burnt { border-radius: 20%; background: var(--cube-burnt); }
+/* The front: the window's bar, the screen and the eyes on it. */
+.cq-face { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.cq-bar { display: flex; align-items: center; gap: 6%; height: 20%; padding: 0 9%; }
+.cq-dot { width: 8%; aspect-ratio: 1; border-radius: 20%; background: var(--cube-dot); }
+.cq-led { width: 9%; aspect-ratio: 1; margin-left: auto; border-radius: 20%; background: var(--cq-light); box-shadow: 0 0 calc(var(--s) * 0.08) var(--cq-light); }
+.cq-screen {
+  position: relative;
+  flex: 1;
+  margin: 0 9% 10%;
+  overflow: hidden;
+  border-radius: 8%;
+  background: var(--cube-screen);
+  box-shadow: inset 0 0 0 max(1px, calc(var(--s) * 0.025)) var(--cube-bezel), inset 0 0 calc(var(--s) * 0.14) color-mix(in srgb, var(--cq-light) 30%, transparent);
+}
+.cq-screen .m-look, .cq-eyes { position: absolute; inset: 0; }
+.cq-eye { position: absolute; top: 26%; width: 14%; height: 42%; border-radius: 12%; background: var(--cube-eye); }
+.cq-eye.cq-l { left: 29%; }
+.cq-eye.cq-r { right: 29%; }
+/* Its faces, on the eyes alone: glad, arched; angry, narrowed. */
+.m3d.m-cube.happy .cq-eye { top: 34%; height: 18%; border-radius: 50% 50% 10% 10%; transform: none; }
+.m3d.m-cube.angry .cq-eye { transform: translateY(14%) scaleY(0.62); }
+/* At work: the eyes up, reading the code it writes. */
+.cq-code { position: absolute; right: 12%; bottom: 10%; left: 12%; display: none; flex-direction: column; gap: 6%; height: 30%; }
+.cq-code > i { display: block; height: 22%; border-radius: 1px; background: var(--cq-light); opacity: 0.8; transform: scaleX(0.8); transform-origin: 0 50%; }
+.m3d.m-cube.q-work:not(.asleep) .cq-code { display: flex; }
+.m3d.m-cube.q-work:not(.asleep) .cq-eye { top: 14%; height: 30%; }
+/* Waiting for you: the eyes wide open. */
+.m3d.m-cube.q-wait:not(.asleep) .cq-eye { top: 22%; height: 48%; }
+/* Failed: beaten up. */
+.m-cube :is(.cq-static, .cq-glitch, .cq-x, .cq-crack, .cq-dent, .cq-bent, .cq-burnt) { display: none; }
+.m3d.m-cube.q-fail :is(.cq-static, .cq-glitch, .cq-x, .cq-crack, .cq-dent, .cq-bent, .cq-burnt) { display: block; }
+.m3d.m-cube.q-fail :is(.cq-ant, .cq-tip, .cq-eye.cq-l) { display: none; }
+.m3d.m-cube.q-fail .cq-screen { background: var(--cube-screen-broken); }
+.m3d.m-cube.q-fail .cq-eye.cq-r { top: 36%; height: 30%; box-shadow: -1px 0 var(--cube-fail), 1px 0 var(--cube-split); }
+/* Its own property: a twirl (a transform) turns it about its leaning axis. */
+.m3d.m-cube.q-fail .cq-spin { rotate: -6deg; }
+/* Asleep: the eyes closed, low on the screen, the broken one too. */
+.m3d.m-cube.asleep .cq-screen .cq-eye { top: 54%; height: 6%; transform: none; }
+.cq-static { position: absolute; inset: -3px 0 0; z-index: 1; background: repeating-linear-gradient(0deg, var(--cube-static) 0 1px, transparent 1px 3px); }
+.cq-glitch { position: absolute; top: 0; right: 0; left: 0; height: 14%; background: color-mix(in srgb, var(--cq-light) 55%, transparent); transform: translateY(860%); }
+.cq-x { position: absolute; top: 30%; left: 25%; width: 22%; height: 34%; }
+.cq-x::before, .cq-x::after { position: absolute; top: -10%; left: 42%; width: max(1px, 18%); height: 120%; border-radius: 1px; background: var(--cube-eye); content: ""; transform: rotate(45deg); }
+.cq-x::after { transform: rotate(-45deg); }
+.cq-crack, .cq-dent { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; pointer-events: none; }
+.cq-crack path { fill: none; stroke: var(--cube-crack); stroke-width: 1.1; }
+.cq-chip { fill: var(--cube-chip); opacity: 0.75; }
+.cq-scratch { fill: none; stroke: var(--cube-scratch); stroke-width: 2; }
+/* Over it, flat. */
+.cq-fx { position: absolute; top: 53%; left: 50%; width: 0; height: 0; pointer-events: none; }
+.cq-fx > * { position: absolute; display: none; }
+.m3d.m-cube.q-wait:not(.asleep) :is(.cq-rings, .cq-bang), .m3d.m-cube.q-fail:not(.asleep) :is(.cq-smoke, .cq-sparks) { display: var(--cq-extra, block); }
+.m3d.m-cube.asleep .cq-z { display: block; }
+.cq-rings > i { position: absolute; top: calc(var(--s) * -0.65); left: calc(var(--s) * -0.65); width: calc(var(--s) * 1.3); height: calc(var(--s) * 1.3); border: 2px solid var(--cq-light); border-radius: 28%; opacity: 0; }
+.cq-smoke > i { position: absolute; top: 0; left: 0; width: calc(var(--s) * 0.2); height: calc(var(--s) * 0.2); border-radius: 25%; background: var(--cube-smoke-1); opacity: 0; }
+.cq-smoke > i:nth-child(2) { background: var(--cube-smoke-2); }
+.cq-smoke > i:nth-child(4) { background: var(--cube-smoke-3); }
+.cq-sparks > b { position: absolute; top: calc(var(--s) * -0.72); left: calc(var(--s) * 0.28); width: calc(var(--s) * 0.06); height: calc(var(--s) * 0.06); background: var(--cube-spark); box-shadow: 0 0 4px var(--cube-spark); opacity: 0; }
+.cq-bang {
+  top: calc(var(--s) * -1.25);
+  left: calc(var(--s) * -0.14);
+  width: calc(var(--s) * 0.28);
+  height: calc(var(--s) * 0.36);
+  border-radius: 22%;
+  background: var(--cq-light);
+  box-shadow: 0 calc(var(--s) * 0.04) 0 var(--cube-bang-edge);
+  color: var(--cube-bang-ink);
+  font: 900 calc(var(--s) * 0.28) / calc(var(--s) * 0.36) var(--font);
+  text-align: center;
+}
+.cq-z { top: calc(var(--s) * -0.95); left: calc(var(--s) * 0.45); color: var(--cube-nap); font: 800 max(7px, calc(var(--s) * 0.26)) / 1 var(--font); }
+/* A preview's picture (`cubePicture`): already worked out flat, so no 3D and no layer; nothing of it moves. */
+.m-still :is(.cq-rot, .cq-top, .cq-box) { transform-style: flat; }
+.m3d.m-still.m-cube .cq-rot { transform: none; transition: none; }
+.m-still .cq-box > i { backface-visibility: visible; }
+.m-still .cq { perspective: none; }
+.cq-pic { position: absolute; top: 0; left: 0; overflow: visible; }
+.cq-front { position: absolute; }
+/* Its states, each as in the middle of its moves. */
+.m3d.m-still.q-fail .cq-rot { rotate: -6deg; }
+.m-still .cq-rings > i:first-child { opacity: 0.5; }
+.m-still .cq-code > i:nth-child(2) { transform: scaleX(0.45); }
+/* Nobody sees it: nothing of it moves. */
+:is(.m3d.paused, .hidden-page .m3d).m-cube * { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: no-preference) {
+  .m3d.m-still * { animation: none !important; }
+  /* It leans toward the mouse a little past and settles; its eyes dart and settle; a blink shuts fast. */
+  .m3d.m-cube .cq-rot { transform: rotateX(calc(-22deg - var(--gy) * var(--a) * 6deg)) rotateY(calc(var(--gx) * var(--a) * 9deg)); transition: transform 0.5s cubic-bezier(0.3, 1.35, 0.5, 1); }
+  .m3d.m-cube .cq-screen .m-look { transition: transform 0.24s cubic-bezier(0.3, 1.5, 0.5, 1); }
+  .m3d.m-cube .cq-eye { transition: transform 70ms ease-out; }
+  /* Fine: it breathes (a bob with a breath in it). What moves without end takes 3 s or a whole part of it (island/beat.ts). */
+  .m3d.m-cube.breathe .m-float { animation: cq-bob 3s ease-in-out infinite; }
+  /* Now and then at rest (`fidget`, as long as CUBE_ACTS says): a full turn with a wind-up, its top a beat after;
+     a peek aside, the eyes first; its antenna or hat springing. */
+  .m3d.m-cube.cq-act-turn .cq-turn { animation: cqa-turn 1.6s both; }
+  .m3d.m-cube.cq-act-turn .cq-top { animation: cq-boing 0.9s 0.7s ease-out both; }
+  .m3d.m-cube.cq-act-peek .cq-turn { animation: cqa-peek 2.2s ease-in-out both; }
+  .m3d.m-cube.cq-act-peek .cq-eyes { animation: cqa-peek-eyes 2.2s ease-in-out both; }
+  .m3d.m-cube.cq-act-boing .cq-top { animation: cq-boing 0.9s ease-out both; }
+  .m3d.m-cube.breathe.q-work:not(.asleep) .m-float { animation: cq-busy 0.6s ease-in-out infinite; }
+  .m3d.m-cube.q-work:not(.asleep) .cq-eyes { animation: cq-read 3s ease-in-out infinite; }
+  .m3d.m-cube.q-work:not(.asleep) .cq-code > i { animation: cq-type 3s linear infinite; }
+  .m3d.m-cube.q-work:not(.asleep) .cq-code > i:nth-child(2) { animation-delay: 0.5s; }
+  .m3d.m-cube.q-work:not(.asleep) .cq-code > i:nth-child(3) { animation-delay: 1s; }
+  .m3d.m-cube.q-work:not(.asleep) .cq-led { animation: cq-blink 0.5s linear infinite; }
+  .m3d.m-cube.breathe.q-wait:not(.asleep) .m-float { animation: cq-hop 1.5s cubic-bezier(0.3, 0.7, 0.4, 1) infinite; }
+  .m3d.m-cube.q-wait .cq-rings > i { animation: cq-ring 1.5s ease-out infinite; }
+  .m3d.m-cube.q-wait .cq-rings > i + i { animation-delay: 0.75s; }
+  .m3d.m-cube.q-wait .cq-bang { animation: cq-bang 1s ease-in-out infinite; }
+  .m3d.m-cube.breathe.q-fail:not(.asleep) .m-float { animation: cq-shake 3s infinite; }
+  .m3d.m-cube.q-fail:not(.asleep) .cq-led { animation: cq-blink 0.375s linear infinite; }
+  .m3d.m-cube.q-fail:not(.asleep) .cq-static { animation: cq-static 0.1875s linear infinite, cq-flick 3s linear infinite; }
+  .m3d.m-cube.q-fail:not(.asleep) .cq-glitch { animation: cq-glitch 3s linear infinite; }
+  .m3d.m-cube.q-fail:not(.asleep) .cq-eye.cq-r { animation: cq-droop 3s linear infinite; }
+  .m3d.m-cube.q-fail .cq-smoke > i { animation: cq-puff 3s ease-out infinite; }
+  .m3d.m-cube.q-fail .cq-smoke > i:nth-child(2) { animation-delay: 0.75s; }
+  .m3d.m-cube.q-fail .cq-smoke > i:nth-child(3) { animation-delay: 1.5s; }
+  .m3d.m-cube.q-fail .cq-smoke > i:nth-child(4) { animation-delay: 2.25s; }
+  .m3d.m-cube.q-fail .cq-sparks > b { animation: cq-spark 1.5s ease-out infinite; }
+  .m3d.m-cube.asleep .m-float { animation: cq-breathe 4.5s ease-in-out infinite; }
+  .m3d.m-cube.asleep .cq-z { animation: cq-z 3s ease-in-out infinite; }
+  /* Onto the screen: the others jump; the cube drops in, squashes and turns. Toward you, to talk. */
+  .m-react.arrive { animation: m-jump 0.55s cubic-bezier(0.3, 1.2, 0.5, 1); }
+  .m3d.m-cube .m-react.arrive { animation: cq-arrive 1.1s ease-out both; }
+  .m3d.m-cube .m-react.arrive .cq-spin { animation: cq-twirl 0.55s 0.55s cubic-bezier(0.4, 0, 0.3, 1) both; }
+  .m3d.m-cube .m-react.arrive .cq-top { animation: cq-boing 0.7s 0.42s ease-out both; }
+  .m3d.m-cube .m-react.arrive .cq-screen .m-look { animation: cq-look-land 0.4s 0.42s ease-out both; }
+  .m3d.m-cube .m-react.come { animation: cq-come 3.2s ease-in-out both; }
+  .m3d.m-cube .m-react.come .cq-top { animation: cq-boing-come 3.2s linear both; }
+  .m3d.m-cube .m-react.come .cq-screen .m-look { animation: cq-look-come 3.2s ease-out both; }
+  /* Its own hop: it crouches, leaps stretched and lands squashed; on top and the eyes follow a beat after any jump. */
+  .m3d.m-cube .m-react:is(.hop, .hop2) { animation-name: cq-leap; }
+  .m3d.m-cube .m-react:is(.hop, .hop2, .jump, .pip, .boop, .joy) .cq-top { animation: cq-boing 0.7s 0.28s ease-out both; }
+  .m3d.m-cube .m-react:is(.hop, .hop2, .jump, .pip) .cq-screen .m-look { animation: cq-look-land 0.36s 0.26s ease-out both; }
+}
+@keyframes cq-bob { 50% { transform: translateY(calc(var(--s) * -0.045)) scale(0.99, 1.012); } }
+@keyframes cq-breathe { 50% { transform: scale(1.03, 0.96); } }
+@keyframes cq-busy { 50% { transform: translateY(calc(var(--s) * -0.02)) rotate(0.6deg); } }
+@keyframes cq-twirl { 0% { transform: rotateY(0); } 78% { transform: rotateY(375deg); } 100% { transform: rotateY(360deg); } }
+@keyframes cq-leap {
+  0%, 100% { transform: none; }
+  16% { transform: translateY(2%) scale(1.1, 0.88); animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  48% { transform: translateY(-20%) scale(0.94, 1.08); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5); }
+  76% { transform: scale(1.08, 0.92); }
+}
+/* What is on top springs, and the eyes drop and come back, a beat after the body lands. */
+@keyframes cq-boing { 0%, 100% { rotate: 0deg; } 16% { rotate: -14deg; } 36% { rotate: 9deg; } 56% { rotate: -5deg; } 76% { rotate: 2deg; } }
+@keyframes cq-look-land { 0%, 100% { translate: 0 0; } 40% { translate: 0 10%; } 75% { translate: 0 -4%; } }
+/* `--side` (1 or -1, set by `fidget`): which way it turns or peeks. */
+@keyframes cqa-turn {
+  0% { transform: none; translate: 0 0; animation-timing-function: ease-out; }
+  16% { transform: rotateY(calc(var(--side) * 18deg)); animation-timing-function: cubic-bezier(0.5, 0, 0.25, 1); }
+  45% { translate: 0 calc(var(--s) * -0.1); }
+  80% { transform: rotateY(calc(var(--side) * -374deg)); translate: 0 0; animation-timing-function: ease-in-out; }
+  100% { transform: rotateY(calc(var(--side) * -360deg)); translate: 0 0; }
+}
+@keyframes cqa-peek {
+  0%, 100% { transform: none; }
+  20% { transform: rotateY(calc(var(--side) * 34deg)); }
+  28%, 64% { transform: rotateY(calc(var(--side) * 30deg)); }
+  82% { transform: rotateY(calc(var(--side) * -5deg)); }
+}
+@keyframes cqa-peek-eyes { 0%, 100% { translate: 0 0; } 14%, 66% { translate: calc(var(--side) * -20%) 0; } 80% { translate: calc(var(--side) * 5%) 0; } }
+@keyframes cq-hop { 0%, 70%, 100% { transform: none; } 12% { transform: scale(1.08, 0.9); } 35% { transform: translateY(calc(var(--s) * -0.2)) scale(0.95, 1.06); } 58% { transform: scale(1.06, 0.94); } }
+@keyframes cq-shake { 0%, 70%, 84%, 100% { transform: none; } 72% { transform: translateX(-3%) rotate(-3deg); } 75% { transform: translateX(3%) rotate(3deg); } 78% { transform: translateX(-2%) rotate(-2deg); } 81% { transform: translateX(1%) rotate(1deg); } }
+@keyframes cq-read { 0%, 100% { transform: translateX(-4%); } 50% { transform: translateX(4%); } }
+/* By steps, each held and then a jump: `steps()` looks the same, but WebKit draws it on the processor (23/12). */
+@keyframes cq-type {
+  0%, 11.6% { transform: scaleX(0.001); } 11.7%, 23.3% { transform: scaleX(0.133); } 23.4%, 34.9% { transform: scaleX(0.267); }
+  35%, 46.6% { transform: scaleX(0.4); } 46.7%, 58.2% { transform: scaleX(0.533); } 58.3%, 69.9% { transform: scaleX(0.667); } 70%, 100% { transform: scaleX(0.8); }
+}
+@keyframes cq-blink { 0%, 49.9% { opacity: 1; } 50%, 100% { opacity: 0.2; } }
+@keyframes cq-static { 0%, 49.9% { transform: translateY(0); } 50%, 100% { transform: translateY(1.5px); } }
+@keyframes cq-flick { 0%, 39.9%, 42%, 70.9%, 73%, 100% { opacity: 1; } 40%, 41.9% { opacity: 0.35; } 71%, 72.9% { opacity: 0.2; } }
+@keyframes cq-glitch { 0%, 70.9%, 77%, 100% { transform: translateY(860%); } 71%, 73.9% { transform: translateY(143%); } 74%, 76.9% { transform: translateY(443%); } }
+@keyframes cq-droop { 0%, 70.9%, 74%, 100% { transform: translate(0, 0); } 71%, 73.9% { transform: translate(-12%, 8%); } }
+@keyframes cq-puff {
+  0% { transform: translate(calc(var(--s) * 0.2), calc(var(--s) * -0.55)) scale(0.3); opacity: 0; }
+  12% { opacity: 0.85; }
+  100% { transform: translate(calc(var(--s) * 0.45), calc(var(--s) * -1.35)) scale(1.7) rotate(40deg); opacity: 0; }
+}
+@keyframes cq-spark { 0%, 55% { opacity: 0; transform: none; } 58% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translate(calc(var(--dx) * var(--s) * 0.35), calc(var(--dy) * var(--s) * 0.35)) scale(0.4); } }
+@keyframes cq-ring { from { transform: scale(0.8); opacity: 0.8; } to { transform: scale(1.5); opacity: 0; } }
+@keyframes cq-bang { 0%, 100% { transform: rotate(-6deg); } 50% { transform: translateY(calc(var(--s) * -0.1)) rotate(6deg); } }
+@keyframes cq-z { 0% { opacity: 0; transform: none; } 40% { opacity: 1; } 100% { opacity: 0; transform: translate(40%, -70%); } }
+/* It falls faster and faster, hits squashed, bounces up stretched (twirling), lands and settles. */
+@keyframes cq-arrive {
+  0% { transform: translateY(-260%) scale(0.9, 1.15); opacity: 0; animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
+  10% { opacity: 1; }
+  40% { transform: translateY(0) scale(1.24, 0.74); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+  56% { transform: translateY(-18%) scale(0.92, 1.1); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5); }
+  70% { transform: translateY(0) scale(1.1, 0.9); }
+  84% { transform: scale(0.98, 1.03); }
+  100% { transform: none; opacity: 1; }
+}
+/* To talk: it crouches, leaps toward you (bigger), lands squashed, nods once as it talks, then hops back. */
+@keyframes cq-come {
+  0%, 100% { transform: none; }
+  7% { transform: translateY(5%) scale(1.08, 0.88); animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  15% { transform: translateY(-12%) scale(1.2, 1.32); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5); }
+  21% { transform: translateY(7%) scale(1.32, 1.06); animation-timing-function: cubic-bezier(0.3, 1.4, 0.5, 1); }
+  28%, 42%, 52%, 80% { transform: translateY(6%) scale(1.18); }
+  47% { transform: translateY(7%) scale(1.2, 1.14); }
+  87% { transform: translateY(-6%) scale(1.04, 1.12); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5); }
+  93% { transform: translateY(1%) scale(1.07, 0.93); }
+}
+@keyframes cq-boing-come { 0%, 21%, 40%, 93%, 100% { rotate: 0deg; } 25% { rotate: -14deg; } 30% { rotate: 9deg; } 35% { rotate: -4deg; } 96% { rotate: -8deg; } 98.5% { rotate: 4deg; } }
+@keyframes cq-look-come { 0%, 21%, 34%, 100% { translate: 0 0; } 25% { translate: 0 12%; } 29% { translate: 0 -5%; } }

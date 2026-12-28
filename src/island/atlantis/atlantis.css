@@ -1,7 +1,4 @@
-/* ---- Atlantis plans (#161): the counts and the summary ----------------- */
 
-.plan-chips { display: flex; flex-wrap: wrap; gap: 4px; }
-.plan-chips--mini { flex: none; flex-wrap: nowrap; gap: 4px; margin-left: 8px; }
 .plan-chip {
   padding: 1px 8px;
   border-radius: 6px;
@@ -303,7 +300,6 @@
   color: var(--text-dim);
   font: var(--text-xs) var(--font);
 }
-.atl-right .plan-chips--mini { margin-left: 0; }
 .atl-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .atl-acts .btn { padding: 4px 12px; font-size: var(--text-xs); }
 

@@ -420,7 +420,7 @@ dependencies = [
 
 [[package]]
 name = "cortex-app"
-version = "0.12.1"
+version = "0.13.0"
 dependencies = [
  "block2",
  "cortex-core",
@@ -437,7 +437,7 @@ dependencies = [
 
 [[package]]
 name = "cortex-core"
-version = "0.12.1"
+version = "0.13.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -445,8 +445,9 @@ dependencies = [
 
 [[package]]
 name = "cortex-hook"
-version = "0.12.1"
+version = "0.13.0"
 dependencies = [
+ "cortex-core",
  "serde_json",
 ]
 

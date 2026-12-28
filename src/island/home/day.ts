@@ -47,8 +47,14 @@ export function keepDone(keys: ReadonlySet<string>): void {
 /** A notice came: it happened. An agent that waits for you is not here: it is over once answered. */
 export function happened(notice: ViewNotice): void {
   const entry = entryOf(notice);
-  if (!entry || day.entries.some((e) => e.key === entry.key && e.at_ms === entry.at_ms)) return;
-  day = { ...day, entries: withEntry(day.entries.filter((e) => e.at_ms > Date.now() - KEPT_MS), entry, MAX_ENTRIES) };
+  if (entry) addToDay(entry);
+}
+
+/** Something that is no notice happened: a block of the protection's (#14). Once each, and only of the last two days. */
+export function addToDay(entry: DayEntry): void {
+  const since = Date.now() - KEPT_MS;
+  if (entry.at_ms <= since || day.entries.some((e) => e.key === entry.key && e.at_ms === entry.at_ms)) return;
+  day = { ...day, entries: withEntry(day.entries.filter((e) => e.at_ms > since), entry, MAX_ENTRIES) };
   save();
 }
 

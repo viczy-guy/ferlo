@@ -8,7 +8,7 @@ import { fromRust, t } from "../../shared/i18n";
 import { api } from "../../shared/ipc";
 import { errorLine, setText } from "../../shared/ui/kit";
 import { momentMascot } from "../../shared/mascot-moments";
-import { asking, S } from "../state";
+import { asking, S, tourHere } from "../state";
 
 let draw: () => void = () => undefined;
 
@@ -22,6 +22,9 @@ export function aboutPart(page: HTMLElement): void {
     api.newsOpen().catch((reason: unknown) => setText(error, fromRust(String(reason))));
   });
   actions.append(news);
+  // The island's tour of what is new, again (22/12).
+  const tour = tourHere();
+  if (tour) actions.append(button("", t("about.tour"), tour));
   head.append(momentMascot("about"), el("h1", undefined, "Ferlo"), tagline, actions, el("p", "about-note", t("about.note")));
   const quit = el("div", "about-quit");
   quit.append(button("btn-ghost btn-danger", t("about.quit"), () => void asking(() => api.quit()).catch((reason: unknown) => setText(error, fromRust(String(reason))))));

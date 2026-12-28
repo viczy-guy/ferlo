@@ -2,6 +2,7 @@
 // Run by `npm run check`; Node strips the types of the file it imports.
 import assert from "node:assert/strict";
 
+import { named } from "../src/island/talk/find.ts";
 import { columns, daysTo, hourAt, minutesTo, moment, toRing } from "../src/island/tasks/when.ts";
 
 const NOW = "2026-12-16T15:00";
@@ -45,5 +46,32 @@ assert.deepEqual(columns(["09:00", "14:00", "14:30", "15:10", "18:00"], 1), [
   { at: 0, of: 2 },
   { at: 0, of: 1 },
 ]);
+
+// A task Ferlo's line names in words (23/12): its whole name wins; else each word that tells; several are asked about, never guessed.
+const titles = ["Pagar o boleto", "Pagar o aluguel", "Deploy sexta-feira", "Ligar pra Ana", "PR 812", "Deploy de produção", "ticket 123"].map((title, id) => ({ id, title }));
+const ids = (said) => named(titles, said, (one) => one.title).found.map((one) => one.id);
+const sure = (said) => named(titles, said, (one) => one.title).sure;
+assert.deepEqual(ids("pagar o boleto"), [0]);
+assert.deepEqual(ids("o boleto"), [0]);
+assert.deepEqual(ids("pagar"), [0, 1]);
+assert.deepEqual(ids("deploy de sexta"), [2]);
+assert.deepEqual(ids("LIGAR pra ána"), [3]);
+assert.deepEqual(ids("812"), [4]);
+assert.deepEqual(ids("o de"), []);
+assert.deepEqual(ids("  "), []);
+assert.deepEqual(ids("reunião"), []);
+// "QA" as written tells; a number is only itself.
+assert.deepEqual(ids("deploy QA"), []);
+assert.deepEqual(ids("ticket 12"), []);
+assert.deepEqual(ids("ticket 123"), [6]);
+assert.deepEqual(ids("81"), []);
+// Only the start of a word: found, but not sure (asked about); a whole word wins over it.
+assert.deepEqual(ids("deploy prod"), [5]);
+assert.equal(sure("deploy prod"), false);
+assert.equal(sure("deploy de produção"), true);
+assert.equal(sure("o boleto"), true);
+assert.deepEqual(ids("deploy"), [2, 5]);
+// Exact beats a longer one that has the same words.
+assert.deepEqual(named([{ t: "Deploy" }, { t: "Deploy da api" }], "deploy", (one) => one.t).found, [{ t: "Deploy" }]);
 
 console.log("tasks: ok");

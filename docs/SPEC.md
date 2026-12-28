@@ -48,16 +48,21 @@ are doing.
 - **Closed, peek, card, open** (#305). *Closed*, a pill that says what waits
   for you, one thing at a time (at most five, a new one every 2.6 s, with
   dots), and how many there are; "all good" with none. It stays closed while
-  sessions run. Three green bars while Spotify plays (#314). *Peek*, the pointer over it: the first two things, how many
-  more, how much is new, and **See all**; it closes 0.35 s after the pointer
-  leaves. *Card*, an agent stopped on a permission or a question: the pill
+  sessions run. Three green bars while Spotify plays (#314). The pointer over it only makes
+  it breathe: 7% bigger round the camera and back (not with reduced motion),
+  and on the small island's cover the mini player comes out. *Peek*, a click
+  on it: the first two things, how many more, how much is new, the line to
+  talk to Ferlo, with the keys in it, and **See all**; it stays until Esc, ×
+  or a click outside, and a card on the small island at the top comes out
+  under it. *Card*, an agent stopped on a permission or a question: the pill
   grows into that card, and goes back once the last one is answered; or, with
   no card, a reminder (#307, see [Tasks](#tasks-307)) or, for a moment, what
   a bot just answered (#313, see [JiraBot](#jirabot-309)).
-  *Open*, a click on the pill: the island is 660 × 600 points, with a sidebar,
-  until a click outside or Esc. It opens on Home, or on the section picked in
-  the last ten minutes. **0% CPU** while nothing changes: the turns stop with
-  one thing, a phrase, the island open or nobody looking.
+  *Open*, the next click on it: the island is 660 × 600 points, with a sidebar,
+  until a click outside, Esc or **Minimize**. It opens on Home, or where it
+  folded in the last half hour (see [Chats](#chats-kept-and-minimized)). **0% CPU**
+  while nothing changes: the turns stop with one thing, a phrase, the island
+  open or nobody looking.
 - **What waits for you** (`src/island/needs/needs.ts`): the agents stopped on
   a card; the reminders not answered (#307); then the notices you have to do
   something about: an agent waiting
@@ -76,7 +81,10 @@ are doing.
 - **The sidebar** (#305): Home; Work: Tasks and Agents always, PRs while GitHub is on
   with an account shown, and Atlantis from the first time the island has a
   plan's card to show since Ferlo started; Tools: the Terminal and Cleanup; at its
-  foot, what Spotify plays (#314, see [Music](#music-314)) and Settings. Always in that order. Each counts what it holds; Home's number
+  foot, always in view while the rest scrolls, what Spotify plays (#314, see
+  [Music](#music-314)) and Settings. Always in that order. On the
+  [test build](#the-test-build), what is new comes over all of it. Beside
+  Ferlo's name, a light bulb opens [Suggestions](#suggestions). Each counts what it holds; Home's number
   is what waits for you, in the color of the most urgent. The line beside it
   drags it from 46 to 280 points (178 as it comes; a double click or Home and
   End, ← and → by the keyboard): under 110 it shrinks to its icons, and
@@ -160,26 +168,28 @@ are doing.
   Reduce motion removes the jumps, shakes and wobbles; the eyes still
   follow. Where
   the cursor cannot be read (Wayland), the eyes look ahead.
-- **Agents at work on the closed island** (#226), a choice in Settings →
-  Personalization → Agents at work: **Icon in a ring** (the default: the icon
-  of each agent working, or thinking, comes out from behind the mascot in a
-  ring of its color that turns; when it finishes, a green ring, a ✓ and a
-  jump for 5 seconds; waiting for you, amber with "!", and failed, red with
-  "×", while the island keeps that color; the reviewer reading turns in its
-  own color with a magnifier, and what it found shows its number of points
-  until the notice is seen; three icons at most, then "+N"; beside the camera
-  they go right of it with the counts, at the side under the mascot),
-  **Mascot at work** (the mascot reads, eyes down unless the mouse comes near,
-  and bobs, with three dots in the colors of who works), **Light round the
-  edge** (a short glow in those colors runs round the island) and **Only the
-  notices** (as before). Every agent counts, from a terminal or the box. No
+- **Agents at work on the closed island** (#226): the mascot works while one
+  does, and the small island shows the icon of each chat or bot that runs,
+  tiny beside the mascot (three at most, then "+N"); with every sign on, three
+  dots in the colors of who works. Always so: the choice in Settings went.
+  Every agent counts, from a terminal or the box. No
   phrase when one starts. Reduce motion stills them; nobody looking, they
   stop.
 - Each notice has a line (#131, #258): who (the agent's icon, a pull
   request's, Atlantis's), what happened, where, and what a click does.
-  "Claude Code finished · api-exemplo · See ›", "Codex failed ·
-  infra-exemplo · See the error ›", "Claude Code is waiting for you · cortex ·
-  See ›" (an agent and its folder); "ana asks for your review · api #1258 ·
+  A conversation says it itself, its own name first (several may work in one
+  folder), then how it went in the color of its meaning and what to know: "Pix
+  at the checkout · Done in 4 min · shop · 3 files · See ›", "I need
+  you · may I delete the old table? · Answer ›", "I couldn't finish · Stopped
+  at: npm test · See the error ›"; several that finished, the first three each by its name. Of a command it stopped at, only its program, and its verb for the known ones ("npm run build"), never its arguments. Its critter says who it is,
+  the border what happened. A question stays out until it is answered, set
+  aside with × or the island is opened; with others in line, it takes turns
+  with them (a second question waits for the first), and a credential found, a
+  bot's answer or a memory or disk warning goes over it. Its button, or a click anywhere on the balloon but a permission's, opens
+  that conversation (another agent's, its row). A pull request
+  comes by its title, then who did what: "Fixes the login · ana approved your
+  PR #128 · site"; an approval makes the mascot glad. In the lists of the open
+  island: "Claude Code finished · api-exemplo · See ›" (an agent and its folder); "ana asks for your review · api #1258 ·
   Review ›", "Your PR #128 (Short title) was approved! · cortex · Open ›"
   (#135's words), "Your PR #270 failed", "An action failed!" (the repository
   and number, or the workflow and branch); "The plan destroys 3 resources"
@@ -208,8 +218,8 @@ are doing.
   requests, own pull requests approved, agents that finished, plans ready or
   applied, each kind on its own. One that comes while a group of its kind is
   open goes into it with a quiet "tic" instead of its sound (#259), and the group's phrase grows: "3 pull
-  requests wait for your review · #1258, #1257 and #1248", "2 agents
-  finished · cortex and api"; on screen, it stays 2.5 seconds more for the
+  requests wait for your review · #1258, #1257 and #1248", "2 conversations
+  finished" and their names; on screen, it stays 2.5 seconds more for the
   new count, else it speaks again in its turn. A group closes when the
   island opens or is clicked, and by itself 10 minutes after its first
   notice: the next one rings again, as does one already in it that comes once
@@ -217,6 +227,10 @@ are doing.
   different kinds; a notice that comes again as something else (an agent
   that finished, then failed) leaves its group. A conversation asked from
   the island never joins: its answer names it.
+- By itself, now and then, the mascot says a line: first the conversation that
+  waits for you, by its name, then one that finished and you have not seen;
+  only with neither, small talk, each at its time (water from 9 to 19 h, "no
+  deploy on Friday" on Fridays).
 - An Atlantis notice (#161) carries its plan and leads to its pull request's
   card in Atlantis (#173), with the plan's summary inside. The summary: one sentence of what the plan does (the most dangerous
   first, the commonest AWS types by name, "and N more", where or across how
@@ -276,14 +290,15 @@ are doing.
   none of its kinds, those are not new. On Linux only a sleep and a closed
   Ferlo count.
 - Cards come one at a time; the ones after it wait in view below.
-- A click anywhere outside the island folds it, even over a waiting card: the
+- A click anywhere outside the island folds it (but not a chat in use, see
+  [Chats](#chats-kept-and-minimized)), even over a waiting card: the
   notch stays amber until every folded card is answered or expires, and
-  hovering brings the cards back. A new card opens the island again. (macOS: a
+  a click on it brings the cards back. A new card opens the island again. (macOS: a
   global mouse-down monitor, which needs no permission and only wakes the UI
   while a card waits; Windows / Linux: the window's blur, so only after the
   island had focus.)
-- The window is always exactly as large as what it draws, so no invisible area
-  eats clicks. Only while the island opens or folds (about a third of a
+- The window is always exactly as large as what it draws (a tenth more while
+  the closed island breathes), so no invisible area eats clicks. Only while the island opens or folds (about a third of a
   second, eased, from the edge it hangs on) is the window as large as both
   sizes; with reduced motion the change is instant. Held by its grip in a
   bottom corner, the window takes at once all the grip can reach and fits
@@ -392,8 +407,8 @@ done ("1 of 4"):
 - **GitHub**, optional: **Sign in ›** opens Settings → GitHub, in the
   island, which turns it on and signs in.
 
-A step done gets its check. **Later** closes the box; what is left stays on
-Settings → Overview, with the same steps. All done, the box says "All set
+A step done gets its check. **Later** closes the box; what is left stays
+in the status over Settings' cards. All done, the box says "All set
 ✓", the island's mascot is glad (when it is lively), and the box goes two
 seconds later, unless a step came undone meanwhile. Opened by itself, the
 island is held open as one opened by a click: on macOS a click elsewhere
@@ -450,6 +465,7 @@ The same window shows the updates (#127):
   Agents, always there), and the list goes. The island opens on
   that section as a click on it would, but without taking the keyboard: on
   Windows and Linux it stays until a click in it, as with the first steps.
+  A Settings page takes it, to be used at once.
   The list stays until **Let's get to work** or the X: no
   timer, no click elsewhere, and it never takes the keyboard. The island
   appears as it grows, so cards keep coming. Settings → About → **What's
@@ -597,22 +613,96 @@ Ferlo reads them on Claude Code's events only (no `cortex_agent`, or
   most: a long run of tools with no word between them keeps its last
   ones): "Show the 100 earlier ones" brings more, up to 10,000, then says
   how many are not shown. It opens at its end.
-- What it shows: what you wrote (a picture as "(a picture)") and its
-  answers, 4,000 characters each at most; each tool on a line, what it did
-  (ran, read, edited, created, deleted, searched, fetched, or used, named),
-  on what (a command's first line, a file from the conversation's folder:
-  200 characters), whether it went well (nothing yet for a command gone
-  on in the background), the lines added and removed;
-  before it, what you allowed or refused on Ferlo's card, after it, its
-  failure's first 300 characters. A helper is one line: its name, what it
-  was asked, its steps. The pull request it opened, once; the agent's own
-  errors (an API error) in red. The Codex's: its commands, the files it
+- What it shows (25/12, "Focus"): what you wrote (a picture as "(a
+  picture)", 4,000 characters at most) and its last answer (16,000). What came
+  between them is one line, "Worked 31 s · 3 steps ▸"; a click opens the
+  steps, one under the other: what it did (ran, read, edited, created,
+  deleted, searched, fetched, or used, named), on what (a file from the
+  conversation's folder), whether it went well (nothing yet for a command
+  gone on in the background), the lines added and removed, and under it the
+  change itself in colors or what the command said; what you allowed or
+  refused on Ferlo's card, a failure in red. A helper is one line: its name,
+  what it was asked, its steps. The pull request it opened, once; the agent's
+  own errors (an API error) in red. The Codex's: its commands, the files it
   changed, its tools, searches and pictures (an older Codex file holds its
   messages only). Not shown: its thinking, and what you allowed in the
-  agent's own window.
-- One at work now (in Now) is read again at most every 15 s while shown,
-  with what it does at its end; it goes on in Now ("Running now: see it in
-  Now"), so it has nothing under it, but for one the island started.
+  agent's own window. A credential in a change or in an output is covered.
+- After a turn that changed files, a card: "Changed 3 files", each with its
+  lines added and removed, and **See the changes**.
+- One at work now is one small window at the end of the conversation: what it
+  does now, in one line, with the code as it is written or what the command
+  says, its plan as short bars, and how many steps are done. Its file is read
+  again once a second while it is shown and writing, and only what is new is
+  drawn; the list stays at its end unless you scrolled up.
+- **The code beside it** (25/12): a file's name in the card, "See the
+  changes", or "Open beside ›" under a change opens the file at the right of
+  the conversation; never by itself, and only a file of the conversation's
+  folder. On top, its name, **Edit**, ↗ (your editor), ⤢ (only the code) and
+  ×; then the branch, whether it is in the next commit ("git add pending", "in
+  part", "✓"; a click types the command in the Terminal, without running it)
+  and how much changed since the last commit; then "File 2 of 4", which opens
+  the list: this conversation's files, then the folder's other changes (300
+  at most). It shows the change since the last commit, green and red, 3,000
+  lines at most, or the file as it is when nothing changed. While the agent
+  writes a file, it goes where the agent goes, until you scroll or pick
+  another: then "● it is in cart.ts · Go". Git is asked when it opens and
+  when a step ends. With no Git, no repository, or a repository that names a
+  program of its own for its files, it says so and shows the files as they
+  are.
+- **The project's folders** (25/12), to the left of the code: every file of
+  the conversation's folder but those Git ignores (20,000 at most, 1,200
+  lines drawn), read once as it opens and again on another branch; nothing
+  watches the folder. The open file's folders are open; a folder that holds
+  only another is one line ("infra / aws / net"). A changed file is amber, a
+  new one green, each with its `git add` dot; a folder shut shows the dot
+  only while something in it is not in the next commit. Any file opens, with
+  the same Edit. On top, a search by name. ‹ hides the folders (remembered)
+  or, on the conversation's head, the conversation; "Folders" and
+  "Conversation" over the code bring them back; ⤢ leaves only the code. A
+  card waiting for your answer brings the conversation back by itself.
+- **Edit** (25/12): the whole file as it is now, with a green mark by the
+  lines new since the last commit and nothing in red. Tab puts an indent,
+  ⌘S or **Save** writes it, **Cancel** or Esc leaves; with something not
+  saved it asks: save, discard, or keep editing. If the file changed
+  meanwhile (the agent, another editor), nothing is written and it asks: see
+  the difference, save yours over it, or keep the file as it is. Off while
+  the agent is changing that file, and for a file that is not text or is over
+  256 KB. An edit left with its conversation is there when you open it again,
+  until Ferlo quits.
+- **Create PR** (25/12), on the card of the files it changed last and over the
+  code once the agent stopped: a screen where the code is. What goes comes
+  ticked (the conversation's files, and those you changed with Edit), the
+  folder's other changes unticked; the commit message, the title, the
+  description and the branch's name come written by Claude Code, for you to
+  change (without it, you write them); **Who approves**, optional, shows who
+  approved yours before and a search, with nobody marked; and a draft. The
+  button says what it does. On a branch everyone shares (the main one,
+  develop, staging, a release) a new one is created, and the pull request goes
+  back to it; in a branch with an open pull request it is **Send to PR #128**:
+  commit and push.
+- **Asked in the conversation** ("sobe um PR e pede para a Ana aprovar"): no
+  click. The agent does the rest of the message; then Ferlo does the same
+  steps, with the conversation's files, and a card there shows them. Only
+  words you typed ask for it, never an answer, a file, several lines pasted or
+  a reviewer's points; not a question, nor one that waits ("after I approve").
+  Claude Code, writing the texts, reads the message too: when it does not ask
+  for it now, with all that changed, or there is no Claude Code, nothing is
+  made and the card opens the screen. A notice says how it ended when the island is closed.
+  An approver is somebody your message names; one not found is said, and the
+  card asks once it is there.
+- **Its steps:** look for passwords, the branch, `git add`, the commit (your
+  hooks run), the push, the pull request, the approval. One that fails says
+  why in the program's words and **Try again** goes on from it; **■ Stop** ends
+  it, what was done staying. A line that looks like a password stops it before
+  the commit, and before the push for commits of before: which file and line,
+  never what it says; leave the file out, or say it is none (the system
+  asks). A commit's message, the title and the description are looked at too.
+  Never to a shared branch, never forced, and never a commit that came after
+  the one looked at. While it goes, a message for that conversation waits, and
+  so does another pull request of the same folder.
+- **Terminal · folder web**, at its foot: your shell, in the conversation's
+  folder, started by that click. The same one as under Tools: with one in use
+  elsewhere it asks before ending it.
 - **One the island started** (#263), while the island's log keeps it (its
   last 10 conversations), goes on right under its history: a field
   ("Continue the conversation…"; Enter sends, Shift+Enter breaks the line,
@@ -701,7 +791,7 @@ Ferlo reads them on Claude Code's events only (no `cortex_agent`, or
   counts, pressed and let go past its buttons with the primary button, ↵
   allows it and esc denies it, until a click goes elsewhere (one on its
   buttons, or of another button, too); a key held down, a focused
-  button's, or one while the box or the fan is open is not the card's, and
+  button's, or one while the box is open is not the card's, and
   Always has no key. "Rule saved" shows a moment after an Always, once the
   rule is kept and written down, and a screen reader says it.
 - An `Edit` card shows the exact change and a `Write` card the whole new
@@ -732,6 +822,8 @@ Ferlo reads them on Claude Code's events only (no `cortex_agent`, or
     detail (an MCP tool, say) offers no Always.
   - Rules persist in `rules.json` in the app data directory, are re-validated
     on load, and can be reviewed and removed in Settings.
+  - What a security note says to ask about (#14) is asked every time: its
+    card offers no Always, and no rule allows it.
 
 ## Questions
 
@@ -767,13 +859,6 @@ invalid question among them. Anything else is left to the terminal.
   in the island closes it too, before the island). The box takes the
   keyboard only after a click inside it; a click outside gives it back, and
   closes it, keeping what you wrote.
-- **Three ways to show who answers**, a choice in Settings → Personalization
-  → Calling the agents: **Row** (the default: by name over the field), **One
-  field** (only the field; a click on its icon, or Tab, shows the row) and
-  **Fan** (round icons come out of the closed island in an arc, a column at
-  the sides; a click on one opens the box with it, a click elsewhere puts
-  them away). With a card or the first steps waiting, the fan opens the box
-  directly.
 - **Mode** (#219, ADR 0006), a menu with what each one does, as in the
   agents' own menus. Claude Code: **Manual** (the default: every action a
   card), **Edit automatically** (it edits the folder's files without asking;
@@ -848,8 +933,8 @@ invalid question among them. Anything else is left to the terminal.
   replace the button, marked "written by Claude Code · may be wrong"; asked
   again for the same plan run, the same answer. A new plan run asks anew.
 - **The terminal** has a section of its own in the sidebar, under **Tools**
-  (#305). **Open terminal** there, or a click on its icon beside who answers
-  (or in the fan), starts your login shell in your home folder (PowerShell on
+  (#305). **Open terminal** there, or a click on its icon beside who answers,
+  starts your login shell in your home folder (PowerShell on
   Windows); opening the section alone starts nothing. It is as tall as the
   section, so the grip makes it bigger. It keeps running while the island is
   closed or on another section, a green dot beside its name; **End** closes
@@ -858,7 +943,8 @@ invalid question among them. Anything else is left to the terminal.
   outside closes the island. A card that comes meanwhile is a line on top,
   **Answer ›**. A conversation's **Continue** (#262) starts its agent there
   instead of the shell, in the conversation's folder ("Claude Code · going on
-  with the conversation"), with a link back to its history.
+  with the conversation"), with a link back to its history. Opened beside a
+  conversation's code, it is your shell in that conversation's folder.
 - **Kept:** the last 50 requests, in a private file in the data folder.
 - **No `claude`:** the box says how to install it; Settings → Agents shows
   which one Ferlo found.
@@ -890,6 +976,13 @@ invalid question among them. Anything else is left to the terminal.
   to tomorrow have an **Undo** for 4.5 s, from the reminder too. What you
   write in it is kept as you write; if the file cannot take it, it stays
   open, with what you wrote and why.
+- **Changed by talking to Ferlo** (`cortex_core::talk`): with his AI on, the
+  open tasks and the last done ones (title, day, hour, repeat, priority; 80 at
+  most, credentials masked, never their descriptions) go to the model you
+  chose with what you type. It answers with steps that name a task and what
+  changes in it, read by the same words as above; each waits on its card for
+  your click, or all of them with one, and one **Undo** puts them back. A
+  delete is never one of several.
 - **The agenda:** seven days from today, then the hours of one, 7 to 21; a
   click on an empty hour puts there what you write next. The ones with no
   hour are under it.
@@ -924,8 +1017,8 @@ Confluence pages (`src/island/jira/`, `src-tauri/src/jira.rs`, rules in
 - **Asking:** ↵ sends, ⇧↵ breaks the line, ■ stops it while it reads. One
   question at a time; a new one takes the last 6 along, and any that changed
   Jira. The model is Sonnet until you pick another, for as long as Ferlo is
-  open. The conversation (the last 20 questions) is in memory only; "+"
-  starts another.
+  open. "+" starts another conversation: the one before stays in
+  *Conversations* ([Chats](#chats-kept-and-minimized)).
 - **Copying and rewriting:** any text of the conversation can be selected,
   and stays so when the island is drawn again. Under a message, with the
   pointer on it: copy it whole (an answer takes its links' addresses along)
@@ -949,9 +1042,13 @@ Confluence pages (`src/island/jira/`, `src-tauri/src/jira.rs`, rules in
   notices ring" as the rest; Settings has it to listen to. With nobody
   looking there is no sound, only the line; the balloon comes once somebody is
   back.
-- **A change** (comment, move, edit, create a card) is never made when it
-  asks. At the end of its answer one card shows them all, at most 5: which
-  card, the comment whole, each field as it was and as it would be. No,
+- **A change** (anything: comment, move, edit, create a card or a page,
+  assign, link, log work…) is never made when it asks. At the end of its
+  answer one card shows them all, at most 5: which card, the comment whole,
+  each field as it was and as it would be; for any other operation, its
+  name, its site and each input it sends, whole. One that may lose
+  something for good (delete, remove, archive, revoke, close…) is red, says
+  it cannot be undone, and Allow reads "Allow for good". No,
   Edit (the comments) and Allow; a click in the first 400 ms, or the second
   half of a double click, does not count (as on an agent's permission). On
   the closed island the pill grows into it, after the agents' cards; one too
@@ -964,8 +1061,87 @@ Confluence pages (`src/island/jira/`, `src-tauri/src/jira.rs`, rules in
 - **An update** is not offered, nor installed, while a card of it waits or
   its changes are being made.
 - **Two Jira sites** in the account: each change says which one it goes to.
-- **Never:** delete, edit a comment, write one that only some see, or change
-  Confluence. What its card could not show is refused before it gets there.
+- **Never:** delete what you did not ask for in your own message, use the
+  search that spends the company's Rovo credits, or rewrite a description or
+  a page outside the proposal beside it. What its card could not show is
+  refused before it gets there.
+
+## Chats, kept and minimized
+
+Ferlo's, the JiraBot's and the ObsidianBot's conversations (23/12).
+
+- **Kept on this computer** (`cortex_core::kept`, `src-tauri/src/chats.rs`):
+  a file for each, readable by your user alone, every text masked for
+  credentials before it is written. Under *Conversations* (in Jira, in Notes,
+  on Ferlo's page) each has a ☆ and a 🗑 with Undo.
+- **They go by themselves** 30 days after their last message, or 7, 90 or
+  never (Settings → Intelligence → Kept conversations, with "Delete them
+  all"); past 30 conversations or 4 MB the oldest goes first. A starred one
+  does not go by age.
+- **Not kept:** what waits for your Allow. After a restart that question
+  says it was closed before you answered; ask it again. A vault or a folder
+  hidden in Settings deletes the ObsidianBot's at once: they may quote it.
+- **Attached** (`cortex_core::attach`, `src-tauri/src/attach.rs`): pictures,
+  PDFs and text, pasted, dropped on the chat or picked with **+**, in these
+  chats and in Claude Code's and Codex's. 5 in a message, 10 MB each, 20 MB
+  together; what each is comes from its bytes. Ferlo keeps a copy in its own
+  folder, a text with its credentials masked. It cannot see one in a picture
+  or a PDF, and says so before the first goes. To Ferlo and the bots the
+  content goes inside the message (no tool opens it), with the conversation's
+  last ones again on the next questions; Codex takes no PDF there. An agent
+  gets the copies' paths; a file it opens itself, picked with **+**, goes as
+  its own path. A copy no conversation has goes a day later; an agent's,
+  after the days chosen above.
+- **A chat in use stays open:** with a bot, Ferlo or an agent answering in
+  it, or a message of yours not sent, a click outside does not fold the
+  island; **Minimize** does. At rest, a click outside folds it
+  as anywhere else.
+- **Minimize** (27/12; `src/island/minimize.ts`): one button, in the same
+  corner of every screen of the open island, over what scrolls; beside a
+  task, a note, a Jira card or the code, in that panel's own head. The
+  island folds to its pill, with the cards in sight; nothing stops, and what
+  runs keeps its face on the closed island.
+- **Back where you were:** within half an hour the island opens on the
+  screen you minimized, or on the chat a click outside folded, at the same
+  place, with what you had written: a page of Settings and what happened
+  today, on Home, too. After that, or with something waiting for you, on
+  Home.
+
+## The test build
+
+Settings → General → **Build in use**: **Main** (the default) or **Test**
+(`updates.testing`, kept as `test_builds`). It is the same installed app, with
+the same talks, tasks and settings: picking one installs and restarts nothing.
+On Test:
+
+- a line on top of the open island, on every page: "Test build", and **Back to
+  main**, which undoes the choice at once;
+- **New to test**, first on the sidebar and under the choice in General, each
+  with a yellow flask: the [Catalog](#catalog), **Your agents**, **Flows** and
+  **Where it runs**. The last three are not built: each says what it will do,
+  with a sketch, and nothing in it can be turned on;
+- the test versions arrive too (see [Updates](#updates)).
+
+On Main none of it shows. Asked by talk for the Catalog on Main, Ferlo opens
+General, where the build is picked.
+
+## Catalog
+
+Only on the test build: everything Ferlo can use, in groups (agents, code,
+work and notes, platform, where it runs, others), a card each: its name, what
+it does, what it is good for and one of six words. **Connected**; **needs a
+look**, connected with something for you to fix; **not connected**; **to
+check**, while Ferlo was not told yet, or when only using it tells (the
+Atlassian connector of your Claude account, until the JiraBot's first answer); **experimental**, to try, may fail; **coming**, for what is not built
+yet. The search finds by name, use or group, accents or not; **All**,
+**Connected**, **Experimental** and **Coming** filter.
+
+A click opens one beside the list: why it is not simply connected, who uses it,
+where its key lives, and one button: **Open** (where it is used), **Connect** or
+**Fix it** (its page in Settings), with "‹ Catalog" to go back; for what is
+new, **Give a suggestion**, which opens Suggestions with its name written. Esc closes it.
+The catalog changes nothing itself and asks nobody anything: it tells what the
+rest of Ferlo already knows (`src/island/catalog/list.ts`).
 
 ## Cleanup (#310)
 
@@ -1048,12 +1224,14 @@ The Spotify app already on the Mac, shown and controlled (macOS;
 own in it, and needs no account but for the whole playlist.
 
 - **Where:** at the sidebar's foot, the cover, the song, pause and next, and
-  a click opens Music; on the closed island, three bars while it plays, still
-  with nobody looking; in the peek, a line with the same controls, until ten
-  minutes after a pause. Settings hides all of it, or only the bars.
+  a click opens Music; on the closed island, its cover (the small one) or
+  three bars, still while paused or with nobody looking; in the peek, a line
+  with the same controls. Paused, it stays there to play again, until Spotify
+  closes (22/12). Settings hides all of it, or only the bars.
 - **Music:** the cover, the song, the artist and the album; where the song is
   and the volume, both dragged; previous, play and pause, next; what comes
-  next; repeat and shuffle; how much memory Spotify takes and **Close now**.
+  next; repeat and shuffle; how much memory Spotify takes (measured when
+  Music opens, after the rest is read, at most every 30 s) and **Close now**.
   Before you signed in (see *Coming next*), the last ten songs since Ferlo
   opened instead (a click plays one again, out of the list playing now).
 - **Repeat:** off, the list (the playlist or album, Spotify's own), or this
@@ -1070,7 +1248,11 @@ own in it, and needs no account but for the whole playlist.
   only after a click of yours; before it, only what Spotify tells by itself
   shows, and Music says it needs your yes, never that nothing plays. Ferlo keeps the version it was allowed in (`music_allowed`), for
   another one may be asked about again (so may this one, if the Mac's
-  permissions are reset). Refused, Music says where to change it.
+  permissions are reset). With Spotify open and no version kept, Ferlo asks
+  the Mac alone whether it still lets, which never shows a question nor opens
+  Spotify: if it does, Ferlo reads at once (22/12). Spotify just opening, with
+  the Mac say, answers nothing yet: it is asked once more a second later.
+  Refused, Music says where to change it.
 - **Closed:** play opens it, with no window unless you choose so, and it goes
   on with what it had. After ten minutes paused it can be closed by itself
   (off), as its own menu does, never by force, once it says it is still paused.
@@ -1129,18 +1311,81 @@ atomic write. If the file changed between review and install, the install is
 refused. Invalid JSON is reported, never "repaired". Hooks point at a stable
 copy of the relay in the app's data directory, refreshed on every launch.
 
+## Protection (#14)
+
+Security notes, in Agents › Security: each says, per kind of action, Livre
+(free), Perguntar (ask) or Bloquear (block), which files the agent never
+reads, which commands of yours it holds back, instructions kept with it, and
+who it applies to. The Base note is always on, for everyone; when two notes
+apply to the same agent, the strictest wins (Block > Ask > Free).
+
+- **Where.** `ferlo-protection.json` in the app's data directory, written by
+  the app only (temp file + rename, private). Never in the agent's settings.
+- **Comes all free.** An update changes nothing; Agents › Security offers,
+  once, "Use the recommended": passwords and keys and history rewrites
+  blocked; production, deleting for good, installing programs and writing
+  outside the project asked; GitHub free.
+- **The relay decides, alone.** On Claude Code's `PreToolUse`, `cortex-hook`
+  reads the notes and the call (Bash command, Read/Edit/Write path, Grep and
+  Glob path and pattern, with the session's folder) and prints, before it
+  sends anything, `permissionDecision: "deny"` with a short reason in the
+  notes' language, or `"ask"` (the agent's own permission prompt). Free
+  prints nothing. With Ferlo closed it decides the same, without waiting on
+  the socket. Any failure (no file, unreadable, over 256 KB, invalid, not
+  this version) is no decision.
+- **Recognizing a kind** is conservative: a shell line is split on `;`,
+  `&&`, `||`, `|`, newlines and substitutions, each `$(…)` and backticks
+  read on its own; `sudo`, `env` (`-S` split as env splits it), `VAR=value`,
+  `xargs`, `bash -c "…"` (its options before or after `-c`, grouped too),
+  `find`'s options before its paths and the shell's own words (`if`, `then`,
+  `do`, `!`…) are looked through; `$'…'` is decoded as bash does (bytes, a
+  NUL ends it); `~` and `$HOME` are expanded; here-documents are data. A
+  variable that cannot be resolved counts as "outside the project". Writes to
+  the system's temporary folders are not "outside". One call's reading has a
+  work budget (nested `find -exec`, long folders), paid before anything is
+  built: past it the rest is not read, and what was found stands. Looking
+  for where a `$(…)` ends takes a few passes over its line at most.
+- **Ferlo guards itself.** Once any note holds something back, the notes file,
+  the log, the one-time exceptions, the relay's copy and the socket are
+  always blocked for agents, and so is deleting or moving a folder that holds
+  them (`rm`, `mv`, `find -delete`); reading or listing that folder is not.
+  It is not an option. Notes that would not read back (over 256 KB) are
+  never written.
+- **What it blocked** is appended by the relay to
+  `ferlo-protection-blocked.log` (private, never through a link, put aside at
+  256 KB) and shown under each note and in Home's day ("Ferlo blocked a
+  command"). The event sent to the app carries `cortex_protection`, the
+  relay's own mark (one in the payload is dropped).
+- **Allow once** a blocked call: the system asks first, showing the tool,
+  the folder and the whole command or path (a search's pattern and path);
+  then only that exact call (its whole input but Bash's description, in the
+  same folder: a digest the relay wrote in the log), in
+  that conversation, for 10 minutes, once (a file the relay removes as it
+  lets the call through; one that would last longer is ignored). Never for
+  Ferlo's own files, checked by the relay too, nor a call cut for its size,
+  longer than the question shows (1,000 characters) or logged without its
+  digest. The app clears only the spent exceptions in their folder, never
+  through a link.
+- **Less protection is asked by the system:** turning a level down, removing
+  a file or command, deleting a note or taking it away from an agent, or
+  anything that turns Ferlo's guard of itself off, opens the system's
+  question; a no changes nothing. Stricter needs no question.
+- **Only Claude Code, today.** Codex conversations, the JiraBot and the
+  Reviewer run without Ferlo's hook (`codex exec` has none; the bots run with
+  hooks off), and the page says so. Instructions are kept, not sent yet.
+
 ## Settings
 
-Settings are inside the island (#311), its sidebar's last section, and the
-same pages open in a window of their own with **Open in a window ↗**, from
-the menu bar or by opening Ferlo again. Each subject is a card:
+Settings are inside the island (#311), its sidebar's last section, and only
+there (25/12): the menu bar, What's new and opening Ferlo again open the
+island on them. Each subject is a card:
 Personalization (Notices & sounds, Island, Appearance), General (the app,
 Skills and plugins, About), Tasks and agenda, Agents, Reviewer, GitHub,
 Cleanup, Music and Suggestions. A card of several parts has a way to each on top.
 Every change is saved at once and says **Saved**; a change that fails says
 why under its row.
 
-- **In the island** the list starts with how things are (Claude Code,
+- **The list** starts with how things are (Claude Code,
   GitHub, the version), what is missing in amber, each leading to its page.
   The search finds the very setting (accents ignored, "som" finds "sons";
   up to 12) and opens its page on it, lit for a moment. A list of yours
@@ -1148,45 +1393,49 @@ why under its row.
   back to the cards, then closes the island. Left alone for ten minutes, it
   opens on the cards again. What is typed or picked there is never cut short
   by an agent's event: the pages are kept, not drawn again.
-- **In its window** a sidebar has the cards, with the Overview first, your
-  mascot, the version and a search over the cards; Enter opens the first,
-  the arrow keys move through them, a card with a step left shows a count.
-  It follows the system's light or dark look (the island stays dark). On
-  macOS it has no title bar: its three buttons sit over the sidebar, and its
-  top edge drags it.
 - **What leaves you less protected is asked by the system**, in a window no
   page can draw or answer (`src-tauri/src/question.rs`): removing Claude
   Code's hooks, quitting Ferlo from Settings (the menu bar's Quit, native,
-  quits at once) and taking a folder out of Cleanup's "never enters". Closed,
+  quits at once), taking a folder out of Cleanup's "never enters" and letting
+  a blocked call run once. Loosening a security note is not asked: it is
+  written on the page's click, with Desfazer after it (22/12). Closed,
   or not shown, is a no. Meanwhile the island folds, not to cover it, and
   opens on the same page after. The same for a folder being picked.
 
-The mascot shows up at a few moments (the window's sidebar, the Overview,
-About, an empty list, GitHub signed in); a click makes it react as on the
+The mascot shows up at a few moments (About, an empty list, GitHub signed
+in); a click makes it react as on the
 island, and it stands still with Reduce motion.
 
-- **Overview** (only in the window) has the steps to a complete Ferlo (Claude Code connected,
-  the mascot picked, the updates question answered with **No** or **Yes**
-  where the app updates itself, GitHub signed in) with the mascot and a
-  progress bar,
-  then a tile per subject (Claude Code, Always rules, GitHub, Island,
-  Sounds, Updates) with its state; a click opens its page.
 - **Agents**: **Claude Code** shows hook status and offers reviewed
   installation or removal, with the exact diff and a dated backup before
   writing. **Always rules** lists local rules and allows removing one or all;
-  removing all requires a second click within four seconds. Under **Your
-  agents**, **Create an agent** is a disabled card that says it comes in a
-  new version.
+  removing all requires a second click within four seconds.
 - **Island** turns the lively mascot on or off, sets the mascot's size on
   the island (small, 18 points tall as before, medium 24 or large 30; the
   folded island grows with it: 30, 36 or 44 px) and the island's screen and
   position.
 - **Appearance** (#194) is what changes the app's face:
-  - **Mascot**: a gallery of twenty-one, or none, the Sticker and the Bolt
-    in front. A mascot with a body of its own keeps its colors, and the
-    island's color goes to its eyes or its light (#193). A new install
-    starts with the Sticker, saved at its first launch; preferences without
-    a pick keep the Eyes.
+  - **Mascot**: a screen of its own (23/12). The mascot big in the middle,
+    live, its eyes on the mouse, and over it the same one as on the closed
+    island; arrows change it. Under it, one tab at a time: **Hats** (the
+    antenna, or one of nine in 3D blocks; it wears none until one is
+    picked), **Colors** (its body, screen, eyes and hat, ready-made or any
+    other; the winter hats keep theirs), **Moods** (a look at each, nothing
+    is saved) and **Mascot**, a gallery of twenty-two, or none, Ferlo's
+    cube, the Sticker and the Bolt in front. Hats and these colors are the
+    cube's alone. Small, a hat leaves its details out. Eyes the screen would
+    hide are drawn black or white, and the page says so
+    (`cortex_core::look::Dress`). **Surprise** picks a hat and colors;
+    **Back to default** undoes them. A mascot with a body of its own keeps its colors,
+    and the island's color goes to its eyes or its light (#193). The cube
+    (22/12) is Ferlo's own: a deep box of CSS 3D faces seen from the front,
+    its light in its state's color, writing code while an agent works,
+    hopping under a "!" when something waits for you, beaten up when
+    something failed (a cracked screen, an X eye, a bent antenna with
+    sparks, smoke), asleep with a "z". A
+    new install starts with it, saved at its first launch; preferences that
+    never had another pick (none, or the Sticker a new install saved by
+    itself) move to it once, and any other pick stays.
   - **Colors**: the main color, the Sticker's body and, for who wears it,
     the bandana; each a row of ready-made colors, the app's own first, and
     the system's color picker for any other. The main color paints the
@@ -1232,12 +1481,12 @@ suggestion…** and **Quit Ferlo** (**Ajustes…**, **Enviar sugestão…** and
 **Encerrar o Ferlo** in Portuguese). Send a suggestion… opens Suggestions with
 the cursor in the box. It is a native menu, so it still quits when the island's web view
 does not respond; a background app is not listed in Force Quit.
-Opening Cortex while it runs (the Finder, Launchpad, Spotlight) opens
-Settings.
+Opening Cortex while it runs (the Finder, Launchpad, Spotlight) opens the
+island on its Settings, the opening screen up or not.
 
 WebKit can give up on the process that draws the island and leave the window
 empty while the page runs on. So on macOS, 30 seconds after launch and each
-time Cortex is opened while it runs, the app asks WebKit for a picture of the
+time Cortex is opened while it runs, or Settings from the menu bar, the app asks WebKit for a picture of the
 visible island (up to three tries, 15 seconds apart). Two refusals restart
 Cortex; the new copy gets `--recovered-at=<time>`, and for ten minutes it shows
 no opening screen and does not restart again. A slow picture never counts.
@@ -1249,9 +1498,9 @@ Every text Cortex shows is in English and in Portuguese (#154). **System**,
 the default, follows the first of the system's preferred languages:
 Portuguese when it is Portuguese, English otherwise (on Linux, `LC_ALL`,
 `LC_MESSAGES` or `LANG`). Settings → General → Language picks **English** or
-**Português** for good, or goes back to **System**. Every window changes at
-once: the island draws again in place, Settings opens again on the page it
-was on, and the menu-bar item and the Settings title follow. The opening
+**Português** for good, or goes back to **System**. Everything changes at
+once: the island draws again in place, its Settings on the page they were
+on, and the menu-bar item follows. The opening
 screen reads the language before it draws. The Windows setup (`.exe`) is in
 English or Portuguese, following the system; the `.msi` is in English. What
 GitHub, Atlantis and the agents write (titles, plans, commands, folders)
@@ -1652,8 +1901,8 @@ refused the apply". Merging and unlocking stay on GitHub.
 
 Opt-in (ADR 0004). On a new install the island's First steps ask once,
 "Check by itself?"; until the answer is Yes, Cortex makes no update request.
-Unanswered, it stays a step on Settings → Overview (and a count on General,
-whose switch changes the answer).
+Unanswered, it stays in the status over Settings' cards, which leads to
+General, whose switch changes the answer.
 
 While on, Cortex fetches the release manifest (`latest.json` of the latest
 published GitHub release) at launch and every minute while Cortex is being
@@ -1663,6 +1912,20 @@ request. A newer version is downloaded in the background and verified against
 the minisign public key compiled into the app; the signature must also name the
 announced version, so a tampered manifest cannot downgrade to an older signed
 build. A package that fails verification is discarded and reported in Settings.
+
+General asks which **build is in use**: **Main** (the
+default) or **Test** (ADR 0004; what else it changes is in
+[The test build](#the-test-build)). With the check on, it says which versions
+arrive. Test versions are numbered `0.14.0-1`,
+`0.14.0-2`…, come before `0.14.0` and are signed and verified the same way.
+With Test, Ferlo reads a second manifest (the `test-channel` release's) and
+takes the newest of the two, so the main versions arrive too; with none
+published, it is up to date; a test manifest or package that fails never
+hides a main version. With Main it refuses any test version. Changing
+the choice drops what was downloaded and checks again; while an update
+installs it is refused. Back on Main, a test
+version stays until a newer main one is out, and General says so: nothing is
+downgraded. General marks a running test version "(test)".
 
 A verified update waits for a click, which opens the update screen (see
 "Opening screen"): **Update and restart** in Settings → General, or on the
@@ -1705,11 +1968,16 @@ unavailable and update through the package manager.
   every 2 seconds to read the clock, the lock and the idle time, to know
   whether anybody is looking (#157). The island compares the clock with the
   next task's moment every 10 seconds (#307).
-- Working set under ~120 MB on all three platforms (about 45 MB measured on
-  macOS). A downloaded update waits for the click in a private file in the data
+- Memory, counting the app, the island's web view and its GPU process
+  together: about 300 MB in daily use, 400 MB at most; above that it is a bug
+  to find (usually something kept forever). Measured at every build, freshly
+  opened and again after hours of use (the maintainer's decision of 21/12; the
+  old "under ~120 MB" counted only the app: on macOS, after 2 h, 43 + 223 +
+  16 ≈ 280 MB). A downloaded update waits for the click in a private file in the data
   folder (`update-package`, at most 256 MB), not in memory: its size is added
   only while it downloads and while it installs (#72).
-- `cortex-hook`: exits < 50 ms when the app is not running.
+- `cortex-hook`: exits < 50 ms when the app is not running, the protection's
+  notes read included (#14).
 
 ## Limits
 
@@ -1722,3 +1990,5 @@ on as if Cortex were not running: nothing blocks and nothing piles up.
 | One event | 1 MB | it is dropped; a line far beyond it closes the connection |
 | Sessions on the board | 64 | a new session gets no pill (its cards still show); known ones still update |
 | Cards waiting | 32 | the agent asks in its own terminal |
+| Security notes file | 256 KB, 20 notes, 32 files or commands each | no note holds anything back |
+| What the relay blocked | 256 KB log, then put aside; the last 100 shown | the oldest go |

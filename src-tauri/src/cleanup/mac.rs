@@ -2,9 +2,11 @@
 //! what is done with them: asked to end or to quit, never forced.
 
 use super::output;
+use cortex_core::cleanup::heavy::idle_secs;
 use cortex_core::cleanup::memory::{by_program, memory, Memory};
 use cortex_core::cleanup::programs::{app_of, read, App, Program};
 use std::collections::HashMap;
+use std::io::Read;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -59,7 +61,12 @@ pub fn programs() -> Vec<Program> {
 }
 
 pub fn memory_now() -> Option<Memory> {
-    let sizes = ["-n", "hw.memsize", "kern.memorystatus_vm_pressure_level"];
+    let sizes = [
+        "-n",
+        "hw.memsize",
+        "kern.memorystatus_vm_pressure_level",
+        "vm.swapusage",
+    ];
     memory(
         &say("/usr/sbin/sysctl", &sizes)?,
         &say("/usr/bin/vm_stat", &[])?,
@@ -68,6 +75,30 @@ pub fn memory_now() -> Option<Memory> {
 
 pub fn memory_by_program() -> HashMap<u32, u64> {
     by_program(&say("/usr/bin/top", &["-l", "1", "-stats", "pid,mem"]).unwrap_or_default())
+}
+
+/// How long each conversation of Claude Code was not used, by its process.
+pub fn idle() -> HashMap<u32, u64> {
+    const MAX: u64 = 64 << 10;
+    const MAX_FILES: usize = 2_000;
+    let sessions = crate::transcripts::claude_home().map(|home| home.join("sessions"));
+    let Some(files) = sessions.and_then(|dir| std::fs::read_dir(dir).ok()) else {
+        return HashMap::new();
+    };
+    let now = crate::state::now_ms();
+    let of = |path: &Path| {
+        let pid = path.file_name()?.to_str()?.strip_suffix(".json")?;
+        let pid: u32 = pid.parse().ok()?;
+        let mut text = String::new();
+        let file = std::fs::File::open(path).ok()?;
+        file.take(MAX).read_to_string(&mut text).ok()?;
+        Some((pid, idle_secs(&text, pid, now)?))
+    };
+    files
+        .flatten()
+        .take(MAX_FILES)
+        .filter_map(|file| of(&file.path()))
+        .collect()
 }
 
 pub fn folders(pids: &[u32]) -> HashMap<u32, String> {

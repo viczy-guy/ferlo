@@ -1,7 +1,7 @@
 {
   "name": "cortex",
   "private": true,
-  "version": "0.12.1",
+  "version": "0.13.0",
   "type": "module",
   "engines": {
     "node": ">=22.18"
@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "check": "tsc --noEmit && npm run lint && node scripts/check-news.mjs && node scripts/check-cards.mjs && node scripts/check-notices.mjs && node scripts/check-reviews.mjs && node scripts/check-sounds.mjs && node scripts/check-opening.mjs && node scripts/check-steps.mjs && node scripts/check-commands.mjs && node scripts/check-colors.mjs && node scripts/check-mascots.mjs && node scripts/check-fit.mjs && node scripts/check-needs.mjs && node scripts/check-side.mjs && node scripts/check-press.mjs && node scripts/check-home.mjs && node scripts/check-tasks.mjs && node scripts/check-jira.mjs && node scripts/check-cleanup.mjs && node scripts/check-settings.mjs",
+    "check": "tsc --noEmit && npm run lint && node scripts/check-news.mjs && node scripts/check-cards.mjs && node scripts/check-notices.mjs && node scripts/check-reviews.mjs && node scripts/check-sounds.mjs && node scripts/check-opening.mjs && node scripts/check-steps.mjs && node scripts/check-commands.mjs && node scripts/check-colors.mjs && node scripts/check-mascots.mjs && node scripts/check-fit.mjs && node scripts/check-needs.mjs && node scripts/check-side.mjs && node scripts/check-code.mjs && node scripts/check-typed.mjs && node scripts/check-press.mjs && node scripts/check-parked.mjs && node scripts/check-home.mjs && node scripts/check-tasks.mjs && node scripts/check-jira.mjs && node scripts/check-cleanup.mjs && node scripts/check-catalog.mjs && node scripts/check-settings.mjs && node scripts/check-out.mjs && node scripts/check-tour.mjs",
     "lint": "eslint --max-warnings 0 .",
     "preview": "vite preview",
     "tauri": "tauri",

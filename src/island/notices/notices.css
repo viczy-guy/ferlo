@@ -5,7 +5,7 @@
   padding: 0 14px 0 10px;
 }
 /* A phrase widens the island (#258): a group's numbers are read, not cut. */
-.island:has(.notch--say, .say-row) { max-width: 540px; }
+.island:has(.notch--say, .out-balloon) { max-width: 540px; }
 
 .say-text {
   display: flex;
@@ -49,6 +49,12 @@
   font-size: var(--text-xs);
 }
 
+/* A conversation, a pull request (28/12): its name, then how it went in its color and what to know. */
+.say-text--two { flex-direction: column; align-items: stretch; gap: 1px; }
+.say-text--two > small { display: -webkit-box; flex: none; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+.out-bubble:has(> .say-text--two) { flex-wrap: nowrap; }
+.say-text--two > small > b { color: var(--said); font-size: inherit; font-weight: 600; }
+
 /* The line (#258): who · what happened · where · what a click does. */
 .say-sign {
   display: flex;
@@ -90,16 +96,6 @@
 @media (prefers-reduced-motion: reduce) {
   .say-enter :is(.say-sign, .say-text, .say-act, .away-counts),
   .say-pulse { animation: none; }
-}
-
-/* Beside the camera the phrase gets a row of its own under it. */
-.say-row {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  max-width: 520px;
-  padding: 0 12px 9px;
 }
 
 /* "4 new notices": one count per color. */

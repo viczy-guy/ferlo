@@ -2,7 +2,7 @@
 
 What is planned beyond the current version. The order of the phases is the
 plan; the order inside a phase is not a commitment. Each phase is a
-[milestone](https://github.com/viczy-guy/cortex/milestones), and the full
+[milestone](https://github.com/viczy-guy/ferlo/milestones), and the full
 picture, with drawings, is in [docs/visao](visao/README.md) (in Portuguese).
 
 ## App track
@@ -67,7 +67,7 @@ picture, with drawings, is in [docs/visao](visao/README.md) (in Portuguese).
       reactions; sounds to pick; a new Settings with a light look; a 3D
       opening, first steps, and updating as a drive at night (the v0.12.0
       milestone).
-- [ ] **A4c · v0.13.0 — The new island.** One island in place of today's:
+- [x] **A4c · v0.13.0 — The new island.** One island in place of today's:
       closed, only what waits for you, with a peek; open, a sidebar with Home,
       Agents, PRs (and the analysis of a pull request, off until you turn it
       on), Atlantis and the Terminal; notices that stay until they are over

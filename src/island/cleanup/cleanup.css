@@ -68,6 +68,12 @@
 .clean-words > small { color: var(--text-dim); font-size: var(--text-xs); }
 .clean-size { flex: none; font: 600 12px var(--font-mono); white-space: nowrap; }
 /* Every app: its memory beside the biggest one's, the sizes and the buttons in columns. */
+/* Who weighs the most (23/12): on the page, and in the warning's balloon. */
+.clean-heavy { display: flex; align-items: center; gap: 12px; padding: 7px 12px; border-radius: var(--radius-sm); }
+.clean-heavy .clean-track { height: 5px; margin: 5px 0 0; }
+.clean-heavy > .clean-words > small { white-space: normal; }
+.out-heavy .clean-heavy { padding-inline: 0; }
+.clean-heavy > .btn { flex: none; min-width: 76px; }
 .clean-app { min-height: 40px; }
 .clean-app > .clean-track { flex: none; width: 110px; height: 5px; margin: 0; }
 .clean-app > .clean-size { min-width: 58px; text-align: right; }
@@ -80,10 +86,7 @@
 .clean-space, .clean-sign { flex: none; width: 16px; text-align: center; }
 .clean-sign { color: var(--brand); }
 .btn.clean-act { flex: none; }
-.btn.clean-fold { flex: none; padding: 4px 0; color: var(--text-dim); font-size: var(--text-xs); }
 .btn.clean-show { flex: none; padding: 4px 2px; color: var(--text-dim); }
-.clean-list { display: flex; flex-direction: column; gap: 5px; margin-left: 18px; }
-.clean-list > .clean-row { min-height: 40px; }
 .clean-none, .clean-hint { margin: 0; padding: 2px; color: var(--text-dim); font-size: var(--text-sm); }
 .clean-hint { color: var(--text-faint); font-size: var(--text-xs); line-height: 1.45; }
 

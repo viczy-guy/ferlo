@@ -13,7 +13,7 @@ permissions and answer questions. Read `docs/SPEC.md` before changing behavior.
   OS integration, commands.
 - `src/` — the island UI (strict TypeScript, no framework). `src/shared/ipc.ts`
   is the only place the UI calls Rust. Settings' pages (`src/settings/parts.ts`)
-  are the same in its window and in the island: their CSS holds under `.kit` only.
+  are drawn inside the island: their CSS holds under `.kit` only.
 - `docs/` — `SPEC.md` (how it behaves), `PROTOCOL.md` (for other agents to
   talk to Ferlo), `adr/` (decisions); `docs/visao/` is the product vision and
   phases, in Portuguese; `ROADMAP.md`, what is planned.
@@ -24,27 +24,59 @@ permissions and answer questions. Read `docs/SPEC.md` before changing behavior.
   glue. If it can be a pure function, it is one, with tests.
 - **No new dependencies** (Rust or npm) without being asked. Prefer 50 lines of
   code over a crate. Never add git dependencies.
-- **The hook never blocks the agent**: any failure in `cortex-hook` means exit 0
-  with no output.
+- **The hook blocks only what the user chose** (#14): `cortex-hook` denies a
+  tool call, or has the agent ask, only when a security note the user set to
+  Bloquear or Perguntar holds it. Any failure (no notes file, one unreadable,
+  too big or invalid, an unknown agent, Cortex absent or slow) means exit 0
+  with no output. Loosening a security note is written on the page's click,
+  with Desfazer after it (the maintainer's decision of 22/12); letting a
+  blocked call run once is still asked by the system
+  (`src-tauri/src/question.rs`).
 - **Every text the user sees is in English and Portuguese** (#154): add its
   key to both tables (`src/shared/i18n/en.ts`, `pt.ts`) and draw it with `t()`;
   `npm run check` fails when a table misses a key. Atlantis resource names
   are in `KINDS` (`src/island/atlantis/plans.ts`), both languages too. Rust draws only
-  the menu-bar item, the Settings title, a suggestion's kind in its issue
+  the menu-bar item, a suggestion's kind in its issue
   title, a review's last line and the questions the system asks
-  (`src-tauri/src/language.rs`); a
+  (`src-tauri/src/language.rs`), and the reason the relay gives an agent it
+  blocks (`cortex_core::protection::reason`); a
   fixed message it sends to the UI gets its Portuguese in `FROM_RUST` or
   `FROM_RUST_PATTERNS` (`src/shared/i18n/index.ts`), shown through `fromRust()`.
 - **Hook payloads are untrusted**: validate in Rust; the UI sets dynamic data
   with `textContent` only (use `el()` from `src/shared/dom.ts`), never innerHTML
   (ESLint rejects it).
 - **Never write to the user's files** (e.g. `~/.claude/settings.json`) outside
-  the reviewed installer flow in `src-tauri/src/hooks.rs`. The two other
+  the reviewed installer flow in `src-tauri/src/hooks.rs`. The three other
   changes move to the system's Trash, once the user confirmed: a stopped
-  conversation (`src-tauri/src/transcripts/tidy.rs`, #262), and what can be
-  made again, in Cleanup (`src-tauri/src/cleanup.rs`, #310).
+  conversation (`src-tauri/src/transcripts/tidy.rs`, #262), what can be
+  made again, in Cleanup (`src-tauri/src/cleanup.rs`, #310), and an empty
+  note marked in Notas › Saúde (`src-tauri/src/notes/health.rs`, 21/12),
+  only one still empty on disk then, inside the vault picked in Settings,
+  never a hidden one nor through a link out of it. One reviewed
+  exception writes (the user's decision of 20/12): `src-tauri/src/notes.rs`
+  writes `.md` notes inside the Obsidian vault the user picked in Settings,
+  never a hidden one nor through a link out of it, by temp file + rename,
+  and only over what the island read; the ObsidianBot's Permitir (21/12)
+  writes the tags it showed the same way and moves the notes it showed
+  inside that vault (`src-tauri/src/notes/organize.rs`), never over a file;
+  and, the user's decision of 23/12, does the changes it showed
+  (`src-tauri/src/notes/ops.rs`): creates, rewrites, adds to, renames,
+  moves, merges, splits and links notes and makes folders the same way,
+  never over a file nor a note's text that changed since it was read,
+  never the text of a note with a credential, and moves a note to delete
+  to the system's Trash.
+  In a conversation's folder (the user's decisions of 25/12; ADR 0006, 15
+  and 16), two more, only on the user's order and never an agent's: **Edit**
+  (`src-tauri/src/project.rs`) saves the text file on screen by temp file +
+  rename, inside that folder, never through a link nor in `.git`, only while
+  it still says what was opened; and **Create PR** (`src-tauri/src/pull.rs`)
+  runs Git and `gh` to make the branch, the commit, the push and the pull
+  request, never forced, never to a branch everyone shares, and only what was
+  looked at for credentials.
 - **What leaves the user less protected is asked by the system**
-  (`src-tauri/src/question.rs`, #311), never only by a page.
+  (`src-tauri/src/question.rs`, #311), never only by a page; the one
+  exception is loosening a security note, written on the page's click with
+  Desfazer (the maintainer's decision of 22/12).
 - Platform code is `cfg`-gated and must compile on macOS, Linux and Windows.
 - Don't restyle or restructure what you were not asked to touch. Keep diffs small.
 - Comments state constraints the code can't show — not what the next line does.
@@ -100,9 +132,10 @@ pull request of its own, code moved only.
 - **The Tauri app:** `src-tauri/src/lib.rs` builds and runs the app (plugins,
   commands, windows), `main.rs` only calls it, as in Tauri 2's template. Each
   subject's commands live in its module, thin over `cortex-core`.
-- **UI:** a folder per window (`src/island`, `src/settings`, `src/splash`);
-  inside, a folder per feature with its code and its CSS side by side;
-  what windows share in `src/shared`. Three levels deep at most.
+- **UI:** a folder per window (`src/island`, `src/splash`), and `src/settings`
+  for the pages of the island's Settings; inside, a folder per feature with
+  its code and its CSS side by side; what windows share in `src/shared`.
+  Three levels deep at most.
 - **Tests** sit with the code: in Rust, a `#[cfg(test)] mod tests` at the
   end of the file, or a `tests.rs` beside it once the file is a folder.
 

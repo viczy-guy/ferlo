@@ -3,7 +3,20 @@ use serde_json::{json, Value};
 
 const FOLDER: &str = "/home/ana/loja";
 
-fn claude(wanted: u32, lines: &[Value]) -> History {
+/// A history's entries alone, without what each did.
+struct Lined {
+    entries: Vec<Entry>,
+    earlier: u32,
+}
+
+fn lined(history: History) -> Lined {
+    Lined {
+        entries: history.entries.into_iter().map(|s| s.entry).collect(),
+        earlier: history.earlier,
+    }
+}
+
+fn claude_steps(wanted: u32, lines: &[Value]) -> History {
     let mut scan = HistoryScan::new(wanted);
     for line in lines {
         scan.feed_claude(line.to_string().as_bytes());
@@ -11,12 +24,20 @@ fn claude(wanted: u32, lines: &[Value]) -> History {
     scan.history()
 }
 
-fn codex(lines: &[Value]) -> History {
+fn codex_steps(lines: &[Value]) -> History {
     let mut scan = HistoryScan::new(30);
     for line in lines {
         scan.feed_codex(line.to_string().as_bytes());
     }
     scan.history()
+}
+
+fn claude(wanted: u32, lines: &[Value]) -> Lined {
+    lined(claude_steps(wanted, lines))
+}
+
+fn codex(lines: &[Value]) -> Lined {
+    lined(codex_steps(lines))
 }
 
 fn you(content: Value) -> Value {
@@ -366,7 +387,7 @@ fn the_pull_request_shows_once_and_odd_lines_are_skipped() {
         scan.feed_claude(&line);
     }
     assert_eq!(
-        scan.history().entries,
+        lined(scan.history()).entries,
         vec![
             agent("Opened."),
             Entry::Pull(Pull {
@@ -488,4 +509,275 @@ fn the_resume_command_quotes_the_folder_for_the_shell_and_never_passes_an_option
         );
     }
     assert_eq!(resume_args(Agent::Codex, "019a"), Some(["resume", "019a"]));
+}
+
+fn diff(old: usize, new: usize, lines: &[&str], more: usize) -> Option<Body> {
+    Some(Body::Diff {
+        hunks: vec![Hunk {
+            old,
+            new,
+            lines: lines.iter().map(|&l| l.into()).collect(),
+        }],
+        more,
+    })
+}
+
+fn out(command: Option<&str>, lines: &[&str], more: usize) -> Option<Body> {
+    Some(Body::Out {
+        command: command.map(Into::into),
+        lines: lines.iter().map(|&l| l.into()).collect(),
+        more,
+    })
+}
+
+#[test]
+fn each_step_says_when_it_ran_what_it_is_for_and_what_it_did() {
+    let at = |mut line: Value, time: &str| {
+        line["timestamp"] = json!(time);
+        line
+    };
+    let history = claude_steps(
+        30,
+        &[
+            at(you(json!("Fix it")), "2026-12-25T10:00:00.000Z"),
+            at(
+                call(
+                    "t1",
+                    "Bash",
+                    json!({"command": "npm test -- cart", "description": "Run the cart tests"}),
+                ),
+                "2026-12-25T10:00:02.000Z",
+            ),
+            at(
+                answer(
+                    "t1",
+                    false,
+                    "ok 1\nok 2\n\n",
+                    json!({"stdout": "ok 1\nok 2"}),
+                ),
+                "2026-12-25T10:00:09.000Z",
+            ),
+            call(
+                "t2",
+                "Edit",
+                json!({"file_path": format!("{FOLDER}/a.ts"), "old_string": "let a", "new_string": "let b"}),
+            ),
+            answer(
+                "t2",
+                false,
+                "ok",
+                json!({"structuredPatch": [{"oldStart": 7, "newStart": 9, "lines": [" x", "-let a", "+let b", "\\ No newline at end of file"]}]}),
+            ),
+            call(
+                "t3",
+                "Edit",
+                json!({"file_path": "b.ts", "old_string": "1", "new_string": "2\n3"}),
+            ),
+            call("t4", "Read", json!({"file_path": "c.ts"})),
+            answer("t4", false, "1\tone\n2\ttwo", json!({})),
+            it(json!([{"type": "text", "text": "Done: **b**."}])),
+        ],
+    );
+    let [_, ran, edited, asked, read, said] = history.entries.as_slice() else {
+        panic!("{:?}", history.entries);
+    };
+    assert_eq!(ran.say.as_deref(), Some("Run the cart tests"));
+    assert_eq!(ran.id.as_deref(), Some("t1"));
+    assert_eq!(ran.at.as_deref(), Some("2026-12-25T10:00:02.000Z"));
+    assert_eq!(ran.end.as_deref(), Some("2026-12-25T10:00:09.000Z"));
+    assert_eq!(
+        ran.body,
+        out(Some("npm test -- cart"), &["ok 1", "ok 2"], 0)
+    );
+    assert_eq!(edited.body, diff(7, 9, &[" x", "-let a", "+let b"], 0));
+    // Not through yet: what it asked, its place unknown.
+    assert_eq!(asked.body, diff(0, 0, &["-1", "+2", "+3"], 0));
+    assert_eq!(read.body, out(None, &["1\tone", "2\ttwo"], 0));
+    assert_eq!(said.said.as_ref().map(|doc| doc.blocks.len()), Some(1));
+}
+
+#[test]
+fn a_credential_is_covered_in_what_a_step_did() {
+    let token = format!("ghp_{}", "a1B2".repeat(9));
+    let history = claude_steps(
+        30,
+        &[
+            you(json!("Set it")),
+            call(
+                "t1",
+                "Bash",
+                json!({"command": format!("export TOKEN={token}")}),
+            ),
+            answer("t1", false, &format!("saved {token}"), json!({})),
+            call(
+                "t2",
+                "Write",
+                json!({"file_path": ".env", "content": format!("API_KEY={token}")}),
+            ),
+        ],
+    );
+    let said = serde_json::to_string(&history).unwrap();
+    assert!(!said.contains(&token), "{said}");
+    assert!(said.contains("••••••••"));
+}
+
+#[test]
+fn a_long_change_or_output_says_how_much_was_left_out_and_old_ones_keep_only_their_line() {
+    let long: Vec<String> = (1..=400).map(|n| format!("line {n}")).collect();
+    let mut lines = vec![you(json!("Write it"))];
+    for n in 0..140 {
+        let id = format!("w{n}");
+        lines.push(call(
+            &id,
+            "Write",
+            json!({"file_path": "big.txt", "content": long.join("\n")}),
+        ));
+        lines.push(it(json!([{"type": "text", "text": "Next."}])));
+    }
+    lines.push(call("r", "Bash", json!({"command": "cat big.txt"})));
+    lines.push(answer("r", false, &long.join("\n"), json!({})));
+    let history = claude_steps(300, &lines);
+    let last = history.entries.last().unwrap();
+    let Some(Body::Out { lines, more, .. }) = &last.body else {
+        panic!("{last:?}");
+    };
+    assert_eq!((lines.len(), *more), (60, 340));
+    assert_eq!(lines.last().map(String::as_str), Some("line 400"));
+    let written = |step: &Step| match &step.body {
+        Some(Body::Diff { hunks, more }) => Some((hunks[0].lines.len(), *more)),
+        _ => None,
+    };
+    let kept: Vec<_> = history.entries.iter().filter_map(written).collect();
+    assert_eq!(kept.last(), Some(&(160, 240)));
+    assert!(kept.len() < 140, "{}", kept.len());
+    let size: usize = history
+        .entries
+        .iter()
+        .filter_map(|s| s.body.as_ref())
+        .map(Body::size)
+        .sum();
+    assert!(size <= MAX_BODIES);
+}
+
+#[test]
+fn its_plan_is_the_list_it_last_left_and_no_step() {
+    let states = |history: &History| -> Vec<(String, TodoState)> {
+        history
+            .plan
+            .iter()
+            .flat_map(|p| &p.todos)
+            .map(|t| (t.text.clone(), t.state))
+            .collect()
+    };
+    let whole = claude_steps(
+        30,
+        &[
+            you(json!("Do both")),
+            call(
+                "p1",
+                "TodoWrite",
+                json!({"todos": [{"content": "One", "status": "completed"}, {"content": "Two", "status": "in_progress"}, 7]}),
+            ),
+        ],
+    );
+    assert_eq!(whole.entries.len(), 1);
+    assert_eq!(
+        states(&whole),
+        [
+            ("One".into(), TodoState::Done),
+            ("Two".into(), TodoState::Now)
+        ]
+    );
+    let mut lines = vec![
+        call("c1", "TaskCreate", json!({"subject": "Find it"})),
+        // Its number comes in the answer: a list begun in another file goes on from there.
+        answer(
+            "c1",
+            false,
+            "Task #7 created successfully: Find it",
+            json!({}),
+        ),
+        call("c2", "TaskCreate", json!({"subject": "Fix it"})),
+        answer(
+            "c2",
+            false,
+            "Task #8 created successfully: Fix it",
+            json!({}),
+        ),
+        call(
+            "u1",
+            "TaskUpdate",
+            json!({"taskId": "7", "status": "completed"}),
+        ),
+        call(
+            "u2",
+            "TaskUpdate",
+            json!({"taskId": "8", "status": "in_progress"}),
+        ),
+    ];
+    assert_eq!(
+        states(&claude_steps(30, &lines)),
+        [
+            ("Find it".into(), TodoState::Done),
+            ("Fix it".into(), TodoState::Now)
+        ]
+    );
+    // All done, the next task begins another list.
+    lines.push(call(
+        "u3",
+        "TaskUpdate",
+        json!({"taskId": "8", "status": "completed"}),
+    ));
+    lines.push(call("c3", "TaskCreate", json!({"subject": "Ship it"})));
+    assert_eq!(
+        states(&claude_steps(30, &lines)),
+        [("Ship it".into(), TodoState::Waiting)]
+    );
+}
+
+#[test]
+fn the_codex_steps_show_their_lines_too() {
+    let item = |item: Value| json!({"type": "event_msg", "timestamp": "2026-12-25T10:00:00Z", "payload": {"type": "item_completed", "item": item}});
+    let history = codex_steps(&[
+        item(
+            json!({"type": "CommandExecution", "command": ["/bin/zsh", "-lc", "npm test"], "status": "completed", "exit_code": 0, "aggregated_output": "ok"}),
+        ),
+        item(
+            json!({"type": "FileChange", "status": "completed", "changes": {
+                "a.ts": {"type": "update", "unified_diff": "@@ -3,2 +4,2 @@ fn a\n x\n-1\n+2\n"}
+            }}),
+        ),
+    ]);
+    assert_eq!(history.entries[0].body, out(Some("npm test"), &["ok"], 0));
+    assert_eq!(history.entries[1].body, diff(3, 4, &[" x", "-1", "+2"], 0));
+    assert_eq!(
+        history.entries[1].at.as_deref(),
+        Some("2026-12-25T10:00:00Z")
+    );
+}
+
+#[test]
+fn only_an_address_an_answer_says_is_one_of_the_conversation() {
+    let mut scan = HistoryScan::new(30);
+    for line in [
+        you(json!("See https://you.example")),
+        it(json!([{"type": "text", "text": "It is at https://docs.example/a."}])),
+    ] {
+        scan.feed_claude(line.to_string().as_bytes());
+    }
+    assert!(scan.says("https://docs.example/a"));
+    assert!(!scan.says("https://you.example"));
+}
+
+#[test]
+fn a_file_of_the_folder_keeps_its_name_letter_by_letter() {
+    let long = format!("{}/a  b.ts", "deep".repeat(80));
+    assert_eq!(shown_path(&format!("/w/{long}"), Some("/w")), long);
+    assert_eq!(
+        shown_path(r"C:\w\src\a.ts", Some(r"C:\w")),
+        "src/a.ts",
+        "as Git says it"
+    );
+    assert_eq!(shown_path("/w/a\\b.ts", Some("/w")), "a\\b.ts");
+    assert_eq!(shown_path(r"D:\x\a.ts", Some(r"C:\w")), r"D:\x\a.ts");
 }

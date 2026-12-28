@@ -1,7 +1,8 @@
 //! The music (#314): the Spotify already on the Mac, on the island. Spotify
 //! tells by itself when a song changes; one thread does everything asked of
 //! it, in order. The Mac asks whether Ferlo may, only after your click:
-//! nothing is read before that.
+//! nothing is read before that, unless the Mac says, with no question, that
+//! it already lets.
 
 #[cfg_attr(target_os = "macos", path = "music/mac.rs")]
 #[cfg_attr(not(target_os = "macos"), path = "music/none.rs")]
@@ -14,7 +15,7 @@ use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
 use cortex_core::music::{
-    read, script, small, Answer, Ask, Due, Player, Playing, Repeat, Said, Track,
+    read, script, small, Answer, Ask, Due, Lets, Player, Playing, Repeat, Said, Track,
 };
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
@@ -38,6 +39,10 @@ const HELD_FOR: Duration = Duration::from_secs(3);
 /// How long it has to open and play.
 const OPENING_TRIES: u32 = 30;
 const OPENING_EVERY: Duration = Duration::from_millis(700);
+/// Just opened, Spotify may answer nothing yet: asked once more this much later.
+const AGAIN: Duration = Duration::from_secs(1);
+/// Its memory takes `top` and `ps`, about a second: measured again only after this.
+const MEASURED_MS: u64 = 30_000;
 
 /// Whether the Mac lets Ferlo ask things of Spotify.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
@@ -78,8 +83,10 @@ pub struct MusicView {
     played: Vec<Track>,
     /// Of those, the ones a skip went over (#316).
     skipped: Vec<String>,
-    /// The memory it takes; measured when Music opens.
+    /// The memory it takes; measured when Music opens, not again for a while.
     bytes: Option<u64>,
+    #[serde(skip)]
+    bytes_at: Option<u64>,
 }
 
 /// What the thread hears.
@@ -87,8 +94,10 @@ pub struct MusicView {
 pub enum Msg {
     Told(Playing),
     Ask(Ask),
-    /// Read it all again: Music opened, or Spotify itself opened or closed.
+    /// Read it all again: Spotify itself opened or closed.
     Look,
+    /// Music opened: read it all again, then its memory.
+    Opened,
     /// "Allow": the Mac asks you.
     Allow,
     Open,
@@ -155,6 +164,8 @@ struct Deck {
     cover_of: Option<String>,
     /// The song to repeat ended before Ferlo took it back.
     slipped: bool,
+    /// Spotify answered nothing yet, and it is asked once more soon.
+    again: bool,
 }
 
 impl Deck {
@@ -165,6 +176,7 @@ impl Deck {
             asked_volume: None,
             cover_of: None,
             slipped: false,
+            again: false,
         }
     }
 
@@ -237,6 +249,10 @@ impl Deck {
             }
             Msg::Told(_) => {}
             Msg::Look => self.look(),
+            Msg::Opened => {
+                self.look();
+                self.measure();
+            }
             Msg::Allow => {
                 self.first();
                 self.ask(None);
@@ -395,18 +411,62 @@ impl Deck {
     fn look(&mut self) {
         let shown = prefs::load().music != Some(false);
         let running = shown && spotify::running();
+        // Not known yet for this version: the Mac says, with no question, whether it still lets.
+        let lets = (running && self.access() == Access::Ask).then(spotify::lets);
+        let access = match lets {
+            Some(Lets::Yes) => Access::Allowed,
+            Some(Lets::No) => Access::Denied,
+            _ => self.access(),
+        };
+        if access != self.access() {
+            self.keep(access);
+            self.app.state::<MusicState>().view().access = access;
+        }
         // Refused, asking again opens no question: you may have changed it.
-        if running && matches!(self.access(), Access::Allowed | Access::Denied) {
-            self.ask(None);
-        } else if !running {
-            self.player.hear(Playing::default(), now_ms());
+        let said =
+            (running && matches!(access, Access::Allowed | Access::Denied)).then(|| self.ask(None));
+        if !running {
+            self.player.closed();
+        }
+        // Opening with the Mac, say: it answers nothing yet. Once more, a moment later.
+        let launching = running && (lets == Some(Lets::Closed) || said == Some(Said::Closed));
+        if !launching {
+            self.again = false;
+        } else if !std::mem::replace(&mut self.again, true) {
+            let app = self.app.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(AGAIN);
+                app.state::<MusicState>().say(Msg::Look);
+            });
         }
         self.show(|view| {
             view.running = running;
             if !running {
                 view.silent = false;
                 view.bytes = None;
+                view.bytes_at = None;
             }
+        });
+    }
+
+    /// Its memory, beside: only when not measured lately, and after it was read.
+    fn measure(&self) {
+        let now = now_ms();
+        {
+            let state = self.app.state::<MusicState>();
+            let mut view = state.view();
+            let lately = view
+                .bytes_at
+                .is_some_and(|at| now.saturating_sub(at) < MEASURED_MS);
+            if !view.running || lately {
+                return;
+            }
+            view.bytes_at = Some(now);
+        }
+        let app = self.app.clone();
+        std::thread::spawn(move || {
+            let bytes = spotify::bytes();
+            change(&app, |view| view.bytes = bytes);
         });
     }
 
@@ -519,16 +579,10 @@ pub fn music_view(app: AppHandle) -> MusicView {
     app.state::<MusicState>().view().clone()
 }
 
-/// Music opened: all of it is read again, and how much memory Spotify takes.
+/// Music opened: all of it is read again, then how much memory Spotify takes.
 #[tauri::command]
-pub async fn music_look(app: AppHandle) -> Result<(), String> {
-    app.state::<MusicState>().say(Msg::Look);
-    tauri::async_runtime::spawn_blocking(move || {
-        let bytes = spotify::bytes();
-        change(&app, |view| view.bytes = bytes);
-    })
-    .await
-    .map_err(|e| e.to_string())
+pub fn music_look(app: AppHandle) {
+    app.state::<MusicState>().say(Msg::Opened);
 }
 
 #[tauri::command]

@@ -19,6 +19,19 @@
 .pr-words > small { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--text-dim); font-size: var(--text-xs); }
 .pr-top > .pr-chip { flex: none; }
 .pr-top > :last-child { flex: none; margin-left: auto; }
+/* A review's line (21/12): why, in a few words, and × (Done), which takes its own clicks. */
+.pr-top > .pr-why { flex: 1 1 0; min-width: 0; overflow: hidden; color: var(--text-dim); font-size: var(--text-sm); text-overflow: ellipsis; white-space: nowrap; }
+.pr-x { position: relative; z-index: 1; display: grid; place-items: center; flex: none; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--text-faint); font: var(--text-lg) / 1 var(--font); cursor: pointer; }
+.pr-x:hover { background: var(--fill-hover); color: var(--text); }
+.pr-x:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+.pr-quiet { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 10px; border-radius: 10px; background: var(--fill-faint); font-size: var(--text-sm); white-space: nowrap; }
+.pr-quiet > b { flex: 0 1 auto; min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; }
+.pr-quiet > .pr-why { min-width: 0; overflow: hidden; color: var(--text-dim); text-overflow: ellipsis; }
+.pr-ticket { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; background: var(--surface-raised-solid); }
+.pr-ticket > .box-face { width: 26px; height: 26px; }
+.pr-ticket-words { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pr-ticket-words > b { overflow: hidden; font-size: var(--text-md); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.pr-ticket-words > .box-meta { margin: 0; }
 .pr-says { color: var(--says, var(--text-dim)); font-size: var(--text-sm); white-space: nowrap; }
 .pr-says.tone-green { --says: var(--tone-green); }
 .pr-says.tone-blue { --says: var(--tone-blue); }
@@ -32,3 +45,12 @@
   .pr-top > .pr-head { flex: 1; }
   .pr-top > .belt-mini { order: 1; width: 100%; }
 }
+/* A review's line keeps its title whole: why gives way first. */
+.pr-group--line > .pr-top { flex-wrap: nowrap; }
+.pr-group--line > .pr-top > .pr-head { flex: 0 1 auto; }
+
+/* ---- Asking for a review (decision 64): the picker, in a PR or out of the closed island ---- */
+.ask-panel > input { width: 100%; }
+.ask-pick-one { flex: none; min-width: 32px; }
+.ask-pick-one.on { border-color: var(--tone-green); color: var(--tone-green); }
+.ask-card .ask-panel { max-height: 320px; overflow: hidden auto; }

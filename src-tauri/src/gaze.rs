@@ -6,6 +6,7 @@
 //! island keeps WebKit busy until unlock (#51).
 
 use cortex_core::gaze::{gaze, Gaze, STEPS_X, STEPS_Y};
+use cortex_core::placement::page_origin;
 use cortex_core::prefs::Prefs;
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -73,6 +74,24 @@ pub fn island_gaze_origin(x: f64, y: f64) {
         *ORIGIN.lock().unwrap_or_else(|e| e.into_inner()) = Some((x, y));
     }
     RESHAPED.store(true, Ordering::Relaxed);
+}
+
+/// The cursor in points from the island page's top left corner: while the
+/// island shrinks, its window still holds the bigger size, and only what is
+/// drawn opens it (20/12). `None` when the cursor or the window cannot be read.
+#[tauri::command]
+pub fn island_pointer(app: AppHandle) -> Option<(f64, f64)> {
+    let island = island_frame(&app)?;
+    Some(pointer_in(island, cursor(&app)?))
+}
+
+/// The cursor, as `cursor` reads it, from the page's corner, in points.
+fn pointer_in(island: Frame, (x, y): (f64, f64)) -> (f64, f64) {
+    if cfg!(target_os = "macos") {
+        (x - island.x / island.scale, y - island.y / island.scale)
+    } else {
+        ((x - island.x) / island.scale, (y - island.y) / island.scale)
+    }
 }
 
 pub fn spawn(app: AppHandle) {
@@ -197,7 +216,7 @@ fn send(
 /// The cursor in points, straight from Core Graphics: no wait on the main
 /// thread, which `AppHandle::cursor_position` would wake on every read.
 #[cfg(target_os = "macos")]
-fn cursor(_app: &AppHandle) -> Option<(f64, f64)> {
+pub(crate) fn cursor(_app: &AppHandle) -> Option<(f64, f64)> {
     use std::ffi::c_void;
     #[repr(C)]
     struct CGPoint {
@@ -231,33 +250,49 @@ fn cursor(_app: &AppHandle) -> Option<(f64, f64)> {
 /// The cursor in physical pixels. Wayland gives none outside the window and
 /// says (0, 0).
 #[cfg(not(target_os = "macos"))]
-fn cursor(app: &AppHandle) -> Option<(f64, f64)> {
+pub(crate) fn cursor(app: &AppHandle) -> Option<(f64, f64)> {
     let at = app.cursor_position().ok()?;
     let unknown = cfg!(target_os = "linux") && at.x == 0.0 && at.y == 0.0;
     (!unknown).then_some((at.x, at.y))
 }
 
-/// The island window: where it is, its size and its scale, read again only
-/// when it changes (each read waits on the main thread).
+/// The island's page: where it is, its size and its scale, read again only
+/// when the window changes (each read waits on the main thread). It is the
+/// window itself, but on macOS (`page_origin`).
 #[derive(Clone, Copy)]
-struct Frame {
-    x: f64,
-    y: f64,
+pub(crate) struct Frame {
+    pub(crate) x: f64,
+    pub(crate) y: f64,
     width: f64,
     height: f64,
-    scale: f64,
+    pub(crate) scale: f64,
 }
 
-fn island_frame(app: &AppHandle) -> Option<Frame> {
+pub(crate) fn island_frame(app: &AppHandle) -> Option<Frame> {
     let island = app.get_webview_window("island")?;
     let pos = island.outer_position().ok()?;
     let size = island.outer_size().ok()?;
     let scale = island.scale_factor().ok()?;
-    (scale.is_finite() && scale > 0.0).then(|| Frame {
-        x: f64::from(pos.x),
-        y: f64::from(pos.y),
-        width: f64::from(size.width),
-        height: f64::from(size.height),
+    if !(scale.is_finite() && scale > 0.0) {
+        return None;
+    }
+    let window = (f64::from(size.width), f64::from(size.height));
+    let (from, (width, height)) = {
+        let placement = app.state::<Mutex<crate::island::IslandPlacement>>();
+        let placement = placement.lock().unwrap_or_else(|e| e.into_inner());
+        match placement.page {
+            Some((width, height)) => {
+                let page = (width * scale, height * scale);
+                (page_origin(&placement.position, window, page), page)
+            }
+            None => ((0.0, 0.0), window),
+        }
+    };
+    Some(Frame {
+        x: f64::from(pos.x) + from.0,
+        y: f64::from(pos.y) + from.1,
+        width,
+        height,
         scale,
     })
 }
@@ -335,4 +370,27 @@ pub(crate) fn screen_locked() -> bool {
 #[cfg(not(target_os = "macos"))]
 pub(crate) fn screen_locked() -> bool {
     false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_pointer_counts_from_the_island_window_corner_in_points() {
+        let island = Frame {
+            x: 400.0,
+            y: 20.0,
+            width: 600.0,
+            height: 80.0,
+            scale: 2.0,
+        };
+        // `cursor` reads points on macOS and pixels elsewhere.
+        let cursor = if cfg!(target_os = "macos") {
+            (230.0, 25.0)
+        } else {
+            (460.0, 50.0)
+        };
+        assert_eq!(pointer_in(island, cursor), (30.0, 15.0));
+    }
 }

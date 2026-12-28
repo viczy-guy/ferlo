@@ -56,7 +56,7 @@ export function pendingRow(record: RequestRecord, stop: (id: string) => void): H
     agentIcon(record.agent),
     el("span", "rev-title", folder),
     button("btn-deny agent-stop", t("req.stop"), () => stop(record.id)),
-    el("span", "rev-sub agent-doing", t(record.state === "waiting" ? "req.waiting" : "req.running")),
+    el("span", "rev-sub agent-doing", record.state === "waiting" ? t("req.waiting") : t("convs.starting", agentName(record.agent))),
     el("span", "rev-sub agent-trail", `“${firstLine(record.prompt, 200)}”`),
   );
   return row;
@@ -73,6 +73,9 @@ export function failureText(record: RequestRecord): string {
       return t("req.err.folderChanged");
     case "codex-mcp":
       return t("ask.err.codexMcp");
+    // Begun elsewhere, and at work there again before its turn came (21/12).
+    case "chat-busy":
+      return t("ask.err.chatBusy");
     default:
       return record.error?.trim() || t("req.failed");
   }

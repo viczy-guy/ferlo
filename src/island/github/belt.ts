@@ -56,6 +56,9 @@ function sign(stop: Stop): HTMLElement {
   return ring;
 }
 
+/** A robot that reads the code and may comment, as `robotLeft` takes it: every one but GitHub Actions. */
+const reviews = (robot: Robot): boolean => robot.id !== "github-actions";
+
 /** What it says of itself in two or three words, and since when it runs. */
 function saying(pull: PullRequest, stop: Stop): { say: string; since?: string; hot?: boolean } {
   const { robot, plan } = stop;
@@ -63,7 +66,7 @@ function saying(pull: PullRequest, stop: Stop): { say: string; since?: string; h
     const failed = (robot.runs ?? []).filter((run) => run.state === "failing");
     switch (robot.state) {
       case "running":
-        return { say: robot.total > 1 ? t("belt.of", robot.done, robot.total) : t("belt.running"), since: robot.since };
+        return { say: robot.total > 1 ? t("belt.of", robot.done, robot.total) : t(reviews(robot) ? "belt.reviewing" : "belt.running"), since: robot.since };
       case "failed":
         return { say: failed.length > 1 ? t("belt.failedMany", failed.length) : t("belt.failedOne", failed[0]?.name ?? "") };
       case "open":
@@ -71,7 +74,7 @@ function saying(pull: PullRequest, stop: Stop): { say: string; since?: string; h
       case "said":
         return { say: t("belt.said") };
       case "done":
-        return { say: robot.total > 1 ? t("belt.of", robot.done, robot.total) : t("belt.passed") };
+        return { say: robot.total > 1 ? t("belt.of", robot.done, robot.total) : t(reviews(robot) ? "belt.clean" : "belt.passed") };
     }
   }
   if (!plan) return { say: "" };
@@ -139,6 +142,8 @@ export function belt(pull: PullRequest, name: string, actions: BeltActions): HTM
     const words = el("span", "belt-words");
     words.append(title, small);
     one.append(sign(stop), words);
+    // A short line joins each stop to the next one.
+    if (line.childElementCount > 0) line.append(el("span", "belt-link"));
     line.append(one);
   }
   return [line, ...(open ? [panel(pull, open, name, actions)] : [])];
@@ -285,28 +290,34 @@ function planLeft(pull: PullRequest, raw: Plan, name: string, actions: BeltActio
     if (explain) links.push(explain);
     const all = whole.has(url);
     const list = resumo(plan, url, atlantisOnly(url, raw, name, actions));
-    if (list) {
-      const more = keepFocus(button("btn-text", `${t("plan.full")} ${all ? "▴" : "▾"}`, () => {
+    const comment = plan.comment_url;
+    // "Plan inteiro" (21/12): the Resumo, and the plan's own comment on GitHub.
+    if (list || comment) {
+      const more = keepFocus(button("btn-text", t("plan.whole"), () => {
         if (all) whole.delete(url);
         else whole.add(url);
         actions.redraw();
       }), `belt plan ${url}`);
       more.setAttribute("aria-expanded", String(all));
       links.push(more);
-      if (all) out.push(list);
+      if (all && list) out.push(list);
+      if (all && comment) out.push(commentLine(comment, name, actions));
     }
     const explained = explanation(url, plan);
     if (explained) out.push(explained);
-  }
-  const comment = plan.comment_url;
-  if (comment) {
-    const go = logLink(comment, false, actions.open);
-    go.textContent = "GitHub ↗";
-    go.setAttribute("aria-label", `${t("belt.openComment")} · ${name}`);
-    links.push(go);
-  }
+  } else if (plan.comment_url) out.push(commentLine(plan.comment_url, name, actions));
   if (question) return [...out, question];
-  return [...out, ...foot(name, [...links, ...askButtons(url, raw, actions, "btn-neutral")])];
+  return [...out, ...foot(name, [...links, ...(links.length > 0 ? [el("span", "box-gap")] : []), ...askButtons(url, raw, actions, "btn-neutral", { again: true, apply: "btn-allow" })])];
+}
+
+/** The plan's comment on GitHub, a click away. */
+function commentLine(url: string, name: string, actions: BeltActions): HTMLElement {
+  const go = logLink(url, false, actions.open);
+  go.textContent = `${t("belt.openPlan")} ↗`;
+  go.setAttribute("aria-label", `${t("belt.openComment")} · ${name}`);
+  const line = el("p", "belt-note");
+  line.append(go);
+  return line;
 }
 
 /** "Apply…" among the open row's own buttons: it opens Atlantis's stop on its question. None with the stop open, which has it. */

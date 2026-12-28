@@ -6,37 +6,36 @@
 
 import { button, el } from "../../shared/dom";
 import { fromRust, language, t } from "../../shared/i18n";
-import { api, type Cleaned, type CleanupFolder, type CleanupView, type CleanupWarning, type IslandPrefs } from "../../shared/ipc";
+import { api, type Cleaned, type CleanupFolder, type CleanupHeavy, type CleanupView, type CleanupWarning, type IslandPrefs } from "../../shared/ipc";
 import { switchRow } from "../../shared/ui/kit";
 import { waited } from "../github/reviews";
 import { focusOnDraw, keepFocus } from "../history/history";
 import { sectionIcon } from "../side/side";
-import { chosen, type Chosen, cleanable, DOCKER, forGood, isNothing, isPicked, marks, size, sum, TRASH } from "./choice";
+import { chosen, type Chosen, cleanable, DOCKER, forGood, isNothing, marks, size, sum, TRASH } from "./choice";
 
 type Kind = CleanupFolder["kind"];
 const DEV: readonly Kind[] = ["xcode", "rust", "node", "downloaded"];
 
-let view: CleanupView = { turn: 0, mac: false, measuring: false, measured: false, disk: null, memory: null, left: [], apps: [], folders: [], unread: null, docker: null, trash: null, downloads: null, warnings: { memory: false, disk: false, left: [] } };
+let view: CleanupView = { turn: 0, mac: false, measuring: false, measured: false, disk: null, memory: null, heavy: [], left: [], apps: [], folders: [], unread: null, docker: null, trash: null, downloads: null, warnings: { memory: false, disk: false, left: [] } };
 type Tab = "disk" | "memory";
 let tab: Tab = "disk";
 type Choices = Pick<IslandPrefs, "warn_memory" | "warn_disk" | "warn_left" | "warn_disk_under">;
 let choices: Choices = { warn_memory: true, warn_disk: true, warn_left: false, warn_disk_under: 20 };
 const picks = new Map<string, boolean>();
-const unfolded = new Set<Kind>();
 /** What you are asked about: first what goes, then, again, what is gone for good. */
 let asking: { what: Chosen; sure: boolean } | null = null;
 let cleaning = false;
 /** What became of it, until you put it away. */
 let done: Cleaned | "failed" | null = null;
 /** Asked to end or to quit: on its way, or still there. */
-const ending = new Map<number, "asked" | "stayed">();
+const ending = new Map<number | string, "asked" | "stayed">();
 let looking: "asked" | "refused" | null = null;
 
 export function setCleanup(now: CleanupView): void {
   if (now.turn < view.turn) return;
   view = now;
-  const there = new Set([...now.left, ...now.apps].map((one) => one.pid));
-  for (const [pid, state] of ending) if (state === "stayed" && !there.has(pid)) ending.delete(pid);
+  const there = new Set<number | string>([...[...now.left, ...now.apps].map((one) => one.pid), ...now.heavy.map(heavyKey)]);
+  for (const [key, state] of ending) if (state === "stayed" && !there.has(key)) ending.delete(key);
 }
 
 /** Whether one changed. */
@@ -67,14 +66,18 @@ export interface Warned {
   about: CleanupWarning;
   title: string;
   small: string;
+  /** Changes with what its rows show (`heavyRows`). */
+  rows?: string;
 }
 
 export function cleanupWarned(): Warned[] {
   const { memory: short, disk: full, left } = view.warnings;
   const all: Warned[] = [];
   if (short) {
-    const most = view.apps[0];
-    all.push({ about: "memory", title: t("cleanup.told.memory"), small: most ? t("cleanup.told.memoryBy", most.name, memory(most.bytes)) : t("cleanup.told.memoryWhy") });
+    const most = view.heavy[0] ?? view.apps[0];
+    const ram = view.memory;
+    const small = ram && ram.asked > ram.total ? t("cleanup.told.memoryAsked", memory(ram.asked), memory(ram.total)) : most ? t("cleanup.told.memoryBy", most.name, memory(most.bytes)) : t("cleanup.told.memoryWhy");
+    all.push({ about: "memory", title: t("cleanup.told.memory"), small, rows: JSON.stringify(view.heavy.map((one) => [one.name, one.from, memory(one.bytes), ending.get(heavyKey(one)) ?? ending.get(one.quit ?? "")])) });
   }
   if (full) {
     const free = t("cleanup.free", space(view.disk?.free ?? 0));
@@ -110,9 +113,10 @@ export function cleanupEscape(): boolean {
   return true;
 }
 
-export function cleanupItems(redraw: () => void): HTMLElement[] {
+/** `agents`: the conversations, from the memory they take. */
+export function cleanupItems(redraw: () => void, agents: () => void): HTMLElement[] {
   // Only a Mac says its memory and its programs.
-  if (tab === "memory" && view.mac) return [head(), ...tiles(redraw), ...memoryItems(redraw)];
+  if (tab === "memory" && view.mac) return [head(), ...tiles(redraw), ...memoryItems(redraw, agents)];
   const of = (kind: Kind): CleanupFolder[] => view.folders.filter((folder) => folder.kind === kind);
   const dev = [...DEV.flatMap((kind) => group(kind, of(kind), redraw)), ...(view.docker === null ? [] : [gone(DOCKER, view.docker, redraw)])];
   const system = [...group("apps", of("apps"), redraw), ...(view.mac ? [gone(TRASH, view.trash, redraw)] : []), downloads(redraw)];
@@ -130,15 +134,54 @@ export function cleanupItems(redraw: () => void): HTMLElement[] {
   ];
 }
 
+const heavyKey = (one: CleanupHeavy): string => `${one.kind} ${one.name} ${one.from ?? ""}`;
+
+/**
+ * Who weighs the most (23/12), a line each: the app closes as its own Quit
+ * would; old tools' servers end, never a conversation; an agent's
+ * conversations are seen, `agents`. `press` makes the button where it goes.
+ */
+export function heavyRows(redraw: () => void, agents: () => void, press: (label: string, go: () => void) => HTMLButtonElement): HTMLElement[] {
+  const most = view.heavy[0]?.bytes ?? 0;
+  return view.heavy.map((one) => {
+    const row = el("div", "clean-heavy");
+    const { quit } = one;
+    const key = quit ?? heavyKey(one);
+    const state = ending.get(key);
+    const small = state === "stayed" ? t(quit === null ? "cleanup.stayed" : "cleanup.appStayed") : one.kind === "old" ? t("cleanup.heavy.old", one.count, one.from ?? "") : t("cleanup.heavy.count", one.count);
+    const track = el("span", "clean-track");
+    const fill = el("i");
+    fill.style.width = `${Math.max(3, (one.bytes / most) * 100)}%`;
+    track.append(fill);
+    const text = words(`${one.name} · ${memory(one.bytes)}`, small, state === "stayed" ? "tone-amber" : "");
+    text.append(track);
+    row.append(text);
+    const act = one.kind === "old" ? press(t(state === "asked" ? "cleanup.heavy.ending" : "cleanup.heavy.end"), () => end(key, () => api.cleanupEndOld(one.name, one.from), redraw))
+      : quit !== null ? press(t(state === "asked" ? "cleanup.quitting" : "cleanup.quit"), () => end(key, () => api.cleanupQuit(quit, one.name), redraw))
+      : one.kind === "agent" ? press(t("cleanup.see"), agents) : null;
+    if (act) {
+      act.setAttribute("aria-label", `${act.textContent}: ${one.name}`);
+      row.append(act);
+    }
+    return row;
+  });
+}
+
+/** Said under the rows when one of them may be ended. */
+export const heavyNote = (): HTMLElement[] => (view.heavy.some((one) => one.kind === "old") ? [el("p", "clean-hint", t("cleanup.heavy.endNote"))] : []);
+
 /** What the agents left running, and every open app. */
-function memoryItems(redraw: () => void): HTMLElement[] {
+function memoryItems(redraw: () => void, agents: () => void): HTMLElement[] {
   const none = (): HTMLElement => el("p", "clean-none", t(view.memory ? "cleanup.leftNone" : "cleanup.measuring"));
   const most = view.apps[0]?.bytes ?? 0;
+  const heavy = heavyRows(redraw, agents, (label, go) => button("btn-neutral clean-act", label, go));
+  for (const [i, row] of heavy.entries()) row.querySelectorAll("button").forEach((act) => keepFocus(act, `cleanup heavy ${heavyKey(view.heavy[i]!)}`));
   return [
+    ...(heavy.length > 0 ? [title(t("cleanup.heavy")), ...heavy, ...heavyNote()] : []),
     title(t("cleanup.left", view.left.length)),
     ...(view.left.length > 0 ? view.left.map((one) => leftRow(one, redraw)) : [none()]),
     ...(view.apps.length > 0 ? [title(t("cleanup.apps", view.apps.length)), ...view.apps.map((one) => appRow(one, most, redraw)), el("p", "clean-hint", t("cleanup.ram"))] : []),
-    ...warnings("memory", "left"),
+    ...warnings("memory"),
   ];
 }
 
@@ -257,34 +300,11 @@ function group(kind: Kind, folders: CleanupFolder[], redraw: () => void): HTMLEl
     asking = null;
     for (const folder of free) picks.set(folder.path, next);
   };
-  const open = unfolded.has(kind);
   const small = [t(`cleanup.why.${kind}`), ...(busy > 0 ? [t("cleanup.busyCount", busy)] : [])].join(" · ");
   // One folder, always the same: nothing to choose in it.
   if (kind === "xcode" && folders[0]) return [markRow(kind, state, words(kindName(kind, 1), small), sum(folders), free.length > 0 ? toggle : null, redraw, showButton(folders[0]))];
-  const fold = keepFocus(button("btn-text clean-fold", `${t(open ? "prs.hideAgain" : "prs.see")} ${open ? "▴" : "▾"}`, () => {
-    if (open) unfolded.delete(kind);
-    else unfolded.add(kind);
-    redraw();
-  }), `cleanup fold ${kind}`);
-  fold.setAttribute("aria-expanded", String(open));
-  fold.setAttribute("aria-label", `${fold.textContent} ${kindName(kind, folders.length)}`);
-  const row = markRow(kind, state, words(kindName(kind, folders.length), small), sum(folders), free.length > 0 ? toggle : null, redraw, fold);
-  if (!open) return [row];
-  const list = el("div", "clean-list");
-  list.append(...folders.map((folder) => folderRow(folder, redraw)));
-  return [row, list];
-}
-
-function folderRow(folder: CleanupFolder, redraw: () => void): HTMLElement {
-  const used = folder.busy ? t("cleanup.busy") : folder.used_ms === null ? "" : t("cleanup.used", ago(folder.used_ms));
-  const on = isPicked(folder, picks);
-  const toggle = (): void => {
-    asking = null;
-    picks.set(folder.path, !on);
-  };
-  const text = words(folder.name, [folder.place, used].filter(Boolean).join(" · "));
-  text.title = folder.place;
-  return markRow(folder.path, on ? "all" : "none", text, folder.bytes, folder.busy ? null : toggle, redraw, showButton(folder));
+  // One line a kind (21/12): each folder is named in the question before anything goes, and Settings keeps any out for good.
+  return [markRow(kind, state, words(kindName(kind, folders.length), small), sum(folders), free.length > 0 ? toggle : null, redraw)];
 }
 
 function showButton(folder: CleanupFolder): HTMLElement {
@@ -324,13 +344,13 @@ function downloads(redraw: () => void): HTMLElement {
 }
 
 /** Asks a program to end, or an app to quit, and says when it stays. */
-function end(pid: number, ask: (pid: number) => Promise<boolean>, redraw: () => void): void {
-  if (ending.get(pid) === "asked") return;
-  ending.set(pid, "asked");
+function end(key: number | string, ask: () => Promise<boolean>, redraw: () => void): void {
+  if (ending.get(key) === "asked") return;
+  ending.set(key, "asked");
   redraw();
-  void ask(pid).catch(() => false).then((went) => {
-    if (went) ending.delete(pid);
-    else ending.set(pid, "stayed");
+  void ask().catch(() => false).then((went) => {
+    if (went) ending.delete(key);
+    else ending.set(key, "stayed");
     redraw();
   });
 }
@@ -350,7 +370,7 @@ function leftRow(one: CleanupView["left"][number], redraw: () => void): HTMLElem
   if (one.folder) text.title = one.folder;
   const sign = el("span", "clean-sign", "✻");
   sign.setAttribute("aria-hidden", "true");
-  const stop = keepFocus(button("btn-neutral clean-act", t(ending.get(one.pid) === "asked" ? "cleanup.stopping" : "cleanup.stop"), () => end(one.pid, (pid) => api.cleanupStop(pid, one.name), redraw)), `cleanup stop ${one.pid}`);
+  const stop = keepFocus(button("btn-neutral clean-act", t(ending.get(one.pid) === "asked" ? "cleanup.stopping" : "cleanup.stop"), () => end(one.pid, () => api.cleanupStop(one.pid, one.name), redraw)), `cleanup stop ${one.pid}`);
   stop.setAttribute("aria-label", `${stop.textContent}: ${one.name}`);
   row.append(sign, text, el("span", "clean-size", memory(one.bytes)), stop);
   return row;
@@ -371,7 +391,7 @@ function appRow(one: CleanupView["apps"][number], most: number, redraw: () => vo
     row.append(el("span", "clean-stays", t(`cleanup.stays.${one.stays}`)));
     return row;
   }
-  const quit = keepFocus(button("btn-neutral clean-act", t(ending.get(one.pid) === "asked" ? "cleanup.quitting" : "cleanup.quit"), () => end(one.pid, (pid) => api.cleanupQuit(pid, one.name), redraw)), `cleanup quit ${one.pid}`);
+  const quit = keepFocus(button("btn-neutral clean-act", t(ending.get(one.pid) === "asked" ? "cleanup.quitting" : "cleanup.quit"), () => end(one.pid, () => api.cleanupQuit(one.pid, one.name), redraw)), `cleanup quit ${one.pid}`);
   quit.setAttribute("aria-label", `${quit.textContent}: ${one.name}`);
   row.append(quit);
   return row;

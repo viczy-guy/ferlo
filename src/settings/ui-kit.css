@@ -1,0 +1,2 @@
+/* Only the kit's page of development (ui-kit.html). */
+body { margin: 0; background: var(--bg-window); color: var(--text); font: var(--text-md) / 1.5 var(--font); --mascot-hole: var(--bg-card-solid); }

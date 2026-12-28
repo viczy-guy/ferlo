@@ -4,6 +4,7 @@
 //! confirmed, and it goes to the system's Trash; what is gone for good (the
 //! Trash itself, Docker's images) is asked twice.
 
+pub mod heavy;
 pub mod memory;
 pub mod places;
 pub mod programs;

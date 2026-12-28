@@ -56,7 +56,7 @@ const LINKS: [&str; 12] = [
 const FRACTIONS: [&str; 5] = ["1/2", "1/3", "2/3", "1/4", "3/4"];
 
 /// Lower case, without the accents Portuguese has.
-fn fold(text: &str) -> String {
+pub(crate) fn fold(text: &str) -> String {
     text.chars()
         .flat_map(char::to_lowercase)
         .map(|c| match c {
@@ -621,6 +621,45 @@ pub fn is_meeting(title: &str) -> bool {
 }
 
 /// Reads what was written, at `now`.
+/// What a line changes in a task already there: only what it says.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Edits {
+    pub day: Option<Day>,
+    pub time: Option<Time>,
+    pub repeat: Option<Repeat>,
+    pub priority: Option<Priority>,
+    /// "sem data": its day goes, with its hour and how it repeats.
+    pub undated: bool,
+    /// No day was written: the hour's own.
+    pub guessed: bool,
+}
+
+/// "hoje 15h", "toda segunda 9h, urgente", "sem data"; `None`: nothing of these.
+pub fn edits(text: &str, now: At) -> Option<Edits> {
+    let draft = read(text, now);
+    let words: Vec<String> = text
+        .split_whitespace()
+        .map(|raw| fold(raw.trim_matches(|c: char| !c.is_alphanumeric())))
+        .collect();
+    let undated = words.windows(2).any(|two| {
+        matches!(
+            (two[0].as_str(), two[1].as_str()),
+            ("sem" | "no", "data" | "date")
+        )
+    });
+    let urgent = (draft.priority != Priority::Normal).then_some(draft.priority);
+    let normal = words.iter().any(|w| w == "normal");
+    let edits = Edits {
+        day: draft.day,
+        time: draft.time,
+        repeat: draft.repeat,
+        priority: urgent.or(normal.then_some(Priority::Normal)),
+        undated: undated && draft.day.is_none(),
+        guessed: draft.guessed,
+    };
+    (edits.day.is_some() || edits.undated || edits.priority.is_some()).then_some(edits)
+}
+
 pub fn read(text: &str, now: At) -> Draft {
     let words = text
         .split_whitespace()

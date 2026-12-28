@@ -28,8 +28,6 @@
   --steel-600: #4a5162;
   --teal-300: #5eead4;
   --teal-400: #4bdcc4;
-  --teal-700: #178f80;
-  --teal-800: #0f6b60;
   --emerald-300: #6ee7b7;
   --emerald-400: #34d399;
   --spring-400: #1ed760;
@@ -75,6 +73,28 @@
   --amber-700: #b45309;
   --red-600: #dc2626;
   --violet-700: #6d28d9;
+  /* The agents' faces and critters (21/12): each family's tones, and the bots'. */
+  --apricot-300: #f5b48f;
+  --copper-500: #dd7c55;
+  --orange-400: #fb923c;
+  --gray-200: #e5e7eb;
+  --slate-300: #cbd5e1;
+  --mist-200: #dbe5f5;
+  --mist-300: #d6dbe4;
+  --sky-400: #38bdf8;
+  --indigo-400: #818cf8;
+  --cyan-400: #22d3ee;
+  --blue-200: #bfdbfe;
+  --blue-600: #2563eb;
+  --blue-700: #1d4ed8;
+  --amber-200: #fde68a;
+  --violet-100: #ede9fe;
+  --violet-450: #8f7be0;
+  --violet-600: #7c3aed;
+  --violet-650: #6d4fd8;
+  --violet-750: #5a3fc0;
+  --navy-950: #071226;
+  --plum-950: #120c22;
   /* A desktop behind the island in a preview: a night, and its day. */
   --dusk-800: #1d2a44;
   --plum-800: #3b2a4f;
@@ -86,7 +106,6 @@
   /* Settings' page squares (#244). */
   --copper-400: #e0895a;
   --violet-500: #8b5cf6;
-  --slate-600: #475569;
   --teal-500: #14b8a6;
   --crimson-500: #ef4444;
   --gray-700: #374151;
@@ -104,6 +123,20 @@
   --moon-200: #f1e9c4;
   --moon-300: #d9cf9f;
   --steel-700: #3d4252;
+  /* The cube, Ferlo's own mascot (22/12): its lilac, its screen, its smoke and what it burns. */
+  --lilac-300: #b9c3fb;
+  --navy-925: #161c33;
+  --plum-925: #1d1420;
+  --slate-400: #94a3b8;
+  --slate-500: #64748b;
+  --stone-600: #57534e;
+  /* Its hats: felt, a builder's yellow, a party's pink, a pine. */
+  --felt-800: #272b36;
+  --sun-400: #facc15;
+  --pink-600: #ec4899;
+  --bark-700: #7c4a1e;
+  --pine-600: #16a34a;
+  --pine-700: #15803d;
   /* ...and at dawn, after the update. */
   --indigo-800: #22306a;
   --plum-500: #7a4f8f;
@@ -113,6 +146,32 @@
   --mauve-900: #2c2551;
   --mauve-950: #221c42;
   --mustard-600: #b59a08;
+  /* A Jira card or a Confluence page beside the JiraBot (21/12): their own dark look, without their marks. */
+  --atl-950: #161a1d;
+  --atl-900: #1d2125;
+  --atl-875: #22272b;
+  --atl-850: #2c333a;
+  --atl-800: #38414a;
+  --atl-500: #8c9bab;
+  --atl-400: #9fadbc;
+  --atl-300: #b6c2cf;
+  --atl-200: #dee4ea;
+  --atl-blue-500: #579dff;
+  --atl-blue-300: #85b8ff;
+  --atl-blue-850: #1c2b41;
+  --atl-green-400: #4bce97;
+  --atl-green-900: #164b35;
+  --atl-red-400: #f87168;
+  --atl-red-900: #5d1f1a;
+  --atl-yellow-400: #f5cd47;
+  --atl-yellow-900: #533f04;
+  --atl-purple-400: #9f8fef;
+  --atl-purple-900: #2b273f;
+  --atl-avatar: #5e4db2;
+  /* Obsidian's own grays and callouts (21/12): a note looks as it does there. */
+  --graphite-900: #1e1e1e;
+  --graphite-400: #8a8a8a;
+  --graphite-300: #bababa;
 
   /* ---- Scales: four times (#244), eases, sizes --------------------------- */
   /* rápido: hover, press, a color; base: "Saved ✓", a tab, a menu; ilha: open,
@@ -122,7 +181,6 @@
   --island: 360ms;
   --spin: 1.2s;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --ease-island: cubic-bezier(0.32, 0.72, 0, 1);
   /* Five sizes of text (#244); spaces go by fours. */
   --text-xs: 11px;
   --text-sm: 12px;
@@ -136,7 +194,8 @@
   /* ---- Meanings ---------------------------------------------------------- */
   /* Surfaces */
   --surface-solid: var(--ink-900);
-  --surface: rgba(17, 19, 24, 0.88);
+  /* The terminal's box (21/12): darker than any surface. */
+  --terminal-bg: #07080b;
   --surface-raised: rgba(255, 255, 255, 0.035);
   /* Raised and opaque: what hides a line behind it. */
   --surface-raised-solid: var(--ink-850);
@@ -153,6 +212,9 @@
   --fill-faint: rgba(255, 255, 255, 0.035);
   /* A shadow cast by a drawn figure. */
   --figure-shadow: rgba(0, 0, 0, 0.25);
+  /* The tour of what is new (22/12): the island dimmed round the place lit, and its ring. */
+  --tour-dim: rgba(0, 0, 0, 0.62);
+  --tour-ring: color-mix(in srgb, var(--brand) 55%, transparent);
 
   /* The island: the camera notch's black, and the mascot at rest. */
   --notch: var(--black);
@@ -168,6 +230,52 @@
   --mascot-steel: var(--steel-600);
   --mascot-fur: var(--brown-600);
   --mascot-fur-light: var(--brown-400);
+  /* The cube (22/12), Ferlo's own mascot: its body (each side shaded from it
+     in mascot.css), its screen and eyes, and its light in each state: the
+     island's color at rest, blue at work, amber waiting, red failed, indigo
+     asleep. What breaks when it fails. */
+  --cube-body: var(--lilac-300);
+  --cube-top: color-mix(in oklab, var(--cube-body), var(--white) 30%);
+  --cube-stick: color-mix(in oklab, var(--cube-body), var(--black) 30%);
+  --cube-dot: color-mix(in srgb, var(--ink-950) 30%, transparent);
+  --cube-gray: var(--steel-400);
+  --cube-screen: var(--navy-925);
+  --cube-screen-broken: var(--plum-925);
+  --cube-bezel: color-mix(in srgb, var(--black) 30%, transparent);
+  --cube-eye: var(--snow);
+  --cube-work: var(--blue-400);
+  --cube-wait: var(--tone-amber);
+  --cube-fail: var(--tone-red);
+  --cube-nap: var(--indigo-300);
+  --cube-split: var(--cyan-400);
+  --cube-crack: color-mix(in srgb, var(--white) 55%, transparent);
+  --cube-static: color-mix(in srgb, var(--white) 9%, transparent);
+  --cube-chip: var(--ink-950);
+  --cube-scratch: color-mix(in srgb, var(--ink-950) 60%, transparent);
+  --cube-burnt: var(--stone-600);
+  --cube-smoke-1: var(--slate-400);
+  --cube-smoke-2: var(--slate-300);
+  --cube-smoke-3: var(--slate-500);
+  --cube-spark: var(--yellow-300);
+  --cube-bang-ink: var(--ink-950);
+  --cube-bang-edge: var(--amber-700);
+  /* Its hats (23/12, src/shared/mascot-hats.ts): each one's own color, and what trims them. */
+  --hat-cap: var(--blue-600);
+  --hat-top: var(--felt-800);
+  --hat-crown: var(--amber-400);
+  --hat-helmet: var(--sun-400);
+  --hat-party: var(--pink-600);
+  --hat-phones: var(--violet-500);
+  --hat-red: var(--red-600);
+  --hat-fur: var(--snow);
+  --hat-band: var(--felt-800);
+  --hat-gold: var(--yellow-300);
+  --hat-ruby: var(--crimson-500);
+  --hat-sapphire: var(--blue-400);
+  --hat-jade: var(--emerald-400);
+  --hat-trunk: var(--bark-700);
+  --hat-pine: var(--pine-700);
+  --hat-pine-light: var(--pine-600);
   /* The NEW stamp after an update (#192, #265). */
   --opening-stamp: var(--yellow-300);
   /* The opening's assembly (#264): the tools in their colors; their tiles,
@@ -252,6 +360,11 @@
   --tone-red: var(--red-400);
   /* What came while nobody was looking (#157): light, never taken for red. */
   --tone-pink: var(--pink-300);
+  /* The confetti of a PR created, over the mascot out of the island (21/12). */
+  --confetti-0: var(--teal-300);
+  --confetti-1: var(--amber-400);
+  --confetti-2: var(--pink-400);
+  --confetti-3: var(--violet-400);
   /* Atlantis (#173): its logo's turquoise, for a plan ready or applied. */
   --tone-atlantis: var(--cyan-450);
   /* A pull request merged, as GitHub paints it. */
@@ -272,11 +385,7 @@
 
   /* Session states */
   --state-idle: var(--gray-500);
-  --state-thinking: var(--violet-400);
-  --state-working: var(--blue-400);
   --state-waiting: var(--amber-400);
-  --state-finished: var(--emerald-400);
-  --state-error: var(--red-400);
 
   /* Diff */
   --diff-add: var(--emerald-400);
@@ -285,7 +394,6 @@
   /* The windows (#244: Settings), dark here and light with the system's light
      (below). The island never follows: it stays the camera's black. */
   --bg-window: var(--ink-950);
-  --bg-sidebar: rgba(255, 255, 255, 0.03);
   --bg-card: rgba(255, 255, 255, 0.04);
   --bg-card-solid: var(--ink-875);
   --bg-inset: rgba(0, 0, 0, 0.28);
@@ -317,6 +425,14 @@
   --menu-text: rgba(255, 255, 255, 0.88);
 
   /* ---- Pieces ------------------------------------------------------------ */
+  /* A note as Obsidian draws it (21/12): its sheet, its faint words, its callouts. */
+  --note-sheet: var(--graphite-900);
+  --note-faint: var(--graphite-400);
+  --note-crumb: var(--graphite-300);
+  --callout-note: var(--blue-450);
+  --callout-tip: var(--cyan-400);
+  --callout-warning: var(--orange-400);
+  --callout-danger: var(--red-400);
   /* Atlantis plans (#161): what a plan does, sign by sign. */
   --plan-add: var(--emerald-300);
   --plan-add-bg: rgba(52, 211, 153, 0.14);
@@ -331,6 +447,14 @@
   --tag-text: var(--ink-900);
   --agent-claude-code: var(--orange-300);
   --agent-codex: var(--zinc-300);
+  /* Code in a conversation (25/12): its ground, a file's name, and a line's colors. */
+  --code-bg: var(--ink-950);
+  --code-file: var(--blue-300);
+  --code-note: var(--steel-400);
+  --code-string: var(--emerald-300);
+  --code-word: var(--violet-300);
+  --code-number: var(--amber-300);
+  --code-call: var(--sky-250);
   --agent-gemini: var(--blue-300);
   --agent-1: var(--indigo-300);
   --agent-2: var(--violet-300);
@@ -338,6 +462,43 @@
   --agent-4: var(--amber-300);
   --agent-5: var(--pink-300);
   --agent-6: var(--cyan-300);
+  /* The faces and critters (21/12): the dark screen; each family's four tones
+     (the first, the guide's own) and its lit eyes; a badge's ring and dots. */
+  --face-screen: var(--ink-950);
+  --fam-cc-1: var(--agent-claude-code);
+  --fam-cc-2: var(--copper-400);
+  --fam-cc-3: var(--apricot-300);
+  --fam-cc-4: var(--copper-500);
+  --fam-cc-eye-1: var(--agent-claude-code);
+  --fam-cc-eye-2: var(--amber-400);
+  --fam-cc-eye-3: var(--apricot-300);
+  --fam-cc-eye-4: var(--orange-400);
+  --fam-cx-1: var(--gray-200);
+  --fam-cx-2: var(--slate-300);
+  --fam-cx-3: var(--mist-200);
+  --fam-cx-4: var(--mist-300);
+  --fam-cx-eye-1: var(--blue-450);
+  --fam-cx-eye-2: var(--sky-400);
+  --fam-cx-eye-3: var(--indigo-400);
+  --fam-cx-eye-4: var(--cyan-400);
+  --fam-jira-1: var(--blue-600);
+  --fam-jira-2: var(--blue-500);
+  --fam-jira-3: var(--blue-700);
+  --fam-jira-4: var(--blue-400);
+  --fam-jira-eye-1: var(--white);
+  --fam-jira-eye-2: var(--blue-200);
+  --fam-jira-eye-3: var(--amber-200);
+  --fam-jira-eye-4: var(--white);
+  --fam-obs-1: var(--violet-650);
+  --fam-obs-2: var(--violet-500);
+  --fam-obs-3: var(--violet-600);
+  --fam-obs-4: var(--violet-400);
+  --fam-obs-eye-1: var(--white);
+  --fam-obs-eye-2: var(--violet-100);
+  --fam-obs-eye-3: var(--teal-300);
+  --fam-obs-eye-4: var(--white);
+  --av-ring: var(--ink-950);
+  --av-dots-bg: var(--ink-850);
   /* A conversation's helpers (#257), one per name: purples, blues and pinks,
      never amber or red, which on the island mean "waits for you" and "failed". */
   --helper-1: var(--violet-400);
@@ -357,19 +518,6 @@
   --fx-ink: var(--ink-950);
   --fx-line: rgba(11, 13, 17, 0.6);
   /* The mini reviewer (#86). */
-  --reviewer-color: var(--violet-400);
-  /* Settings' sidebar (#244): each page's little square, and its sign. */
-  --tile-overview: var(--gray-500);
-  --tile-personal: var(--teal-500);
-  --tile-general: var(--gray-500);
-  --tile-tasks: var(--emerald-600);
-  --tile-agents: var(--copper-400);
-  --tile-reviewer: var(--violet-500);
-  --tile-github: var(--gray-700);
-  --tile-cleanup: var(--rose-400);
-  --tile-music: var(--spring-700);
-  --tile-suggestion: var(--blue-500);
-  --tile-ink: var(--white);
   /* A camera's lens, in the island's preview. */
   --lens: radial-gradient(circle at 35% 35%, var(--dusk-600), var(--ink-900) 70%);
 
@@ -382,7 +530,6 @@
   --btn-neutral-fg: var(--text-dim);
 
   /* Geometry */
-  --radius-bar: 19px;
   --radius-notch: 16px;
   --radius-card: 12px;
   --radius-btn: 8px;
@@ -403,7 +550,6 @@
   [data-scheme="system"] {
     color-scheme: light;
     --bg-window: var(--snow);
-    --bg-sidebar: var(--fog-200);
     --bg-card: var(--white);
     --bg-card-solid: var(--white);
     --bg-inset: var(--fog-100);

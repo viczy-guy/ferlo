@@ -2,7 +2,7 @@
 
 Este documento diz para onde o Cortex vai e em que ordem. Ele é um plano: quase
 nada daqui existe ainda. O que o app faz hoje está em [`docs/SPEC.md`](../SPEC.md);
-o que cada fase entrega, em issues, está nos [marcos](https://github.com/viczy-guy/cortex/milestones).
+o que cada fase entrega, em issues, está nos [marcos](https://github.com/viczy-guy/ferlo/milestones).
 
 Os desenhos são rascunhos para discussão, não o layout final.
 
@@ -37,27 +37,27 @@ nova no lugar da [ADR 0002](../adr/0002-no-server.md).
 | Fase | Versão | O que entrega | Pronto quando |
 |---|---|---|---|
 | A0 | v0.2.0 | Consolidação: socket com limites, instaladores abertos em máquinas limpas | Publicada em 21/11/2026 |
-| A1 | [v0.2.x](https://github.com/viczy-guy/cortex/milestone/5) | Manutenção: SPEC em dia, duas cópias abertas, encerrar o app com facilidade, Actions atualizadas | A SPEC e o app não divergem |
-| A2 | [v0.3.0](https://github.com/viczy-guy/cortex/milestone/6) | Nova ilha: formato do recorte da câmera, posições, até 4 agentes com cor de estado, mascote, sons, tela de abertura | A ilha é vista sem procurar |
-| A2b | [v0.4.0](https://github.com/viczy-guy/cortex/milestone/15) | Avisos na ilha: uma cor e uma frase curta por acontecimento (azul pediram sua revisão, verde pronto, âmbar agente precisa de você, vermelho PR ou action falhou, ou plan que destrói); a frase fica uns segundos, passar o mouse lista os avisos | Ser marcado como revisor acende a ilha em azul com a frase. Desenho: `Cortex-plano/avisos.html` |
-| A2c | [v0.5.0](https://github.com/viczy-guy/cortex/milestone/19) | Mascote vivo: segue o mouse, pisca, cochila e reage ao clique e às cores; mascotes novos (caveira, ninja, mochi coelho, mochi samurai) | O mascote olha para onde está o mouse sem custar CPU parado. Desenho: `Cortex-plano/mascote.html` |
-| A2d | [v0.6.0](https://github.com/viczy-guy/cortex/milestone/20) | Portal do Settings e primeira abertura: barra lateral com uma página por assunto, Overview e o espaço de criar agentes; a abertura termina antes da ilha, e o Settings abre para conectar o Claude Code e o GitHub | Uma instalação nova chega ao Claude Code e ao GitHub sem procurar. Desenho: `Cortex-plano/portal.html` |
-| A2e | [v0.7.0](https://github.com/viczy-guy/cortex/milestone/22) | Enquanto você estava fora: nada toca para uma sala vazia; ao voltar, a ilha fica rosa com um resumo, See all e Dismiss | Nada que aconteceu longe da máquina passa despercebido. Desenho: `Cortex-plano/fora.html` |
-| A2f | [v0.8.0](https://github.com/viczy-guy/cortex/milestone/23) | Planos do Atlantis: a ilha acompanha o plan até o apply, com as contas, uma frase, a lista e os alertas (dados, produção, drift), vários PRs ao mesmo tempo | Um plan que troca algo em produção aparece vermelho com o resumo, sem abrir o PR. Desenho: `Cortex-plano/atlantis.html` |
-| A2g | [v0.9.0](https://github.com/viczy-guy/cortex/milestone/21) | Inglês e português em todo o app, com escolha no Settings | Trocar o idioma muda todas as janelas sem reiniciar |
-| A3 | [v0.10.0](https://github.com/viczy-guy/cortex/milestone/7) | Atualiza sozinho: atualização sem clique, canal de teste e canal estável (as telas de atualização saíram na 0.3.2; o nome novo espera o maintainer, #85) | Uma versão chega a todas as máquinas sem ninguém clicar |
-| A4 | [v0.11.0](https://github.com/viczy-guy/cortex/milestone/8) | Pedir pela ilha: caixa de pedido, com escolha do agente, do modelo e da pasta; com ela, o Explain dos planos do Atlantis (#162) | Dá-se uma ordem a um agente sem abrir o terminal |
-| A4b | [v0.12.0](https://github.com/viczy-guy/cortex/milestone/27) | Ferlo novo: abas que ficam no lugar, uma caixa por tipo de aviso e avisos em fila; todas as conversas com o histórico; o GitHub e o Atlantis pela ilha; o mascote com volume, os sons e os Ajustes novos; a abertura em 3D e a atualização como uma viagem à noite | Entregue na v0.12.0 |
-| A4c | [v0.13.0](https://github.com/viczy-guy/cortex/milestone/28) | Ilha nova: uma ilha só, no lugar da de hoje; fechada, o que espera por você e a espiada; aberta, a lateral com Início, Agentes, PRs com a análise (desligada de fábrica), Atlantis e Terminal | Ela substitui a ilha antiga para todo mundo |
-| A5 | [Depois da ilha nova](https://github.com/viczy-guy/cortex/milestone/9) | Mais agentes: Codex CLI e Gemini CLI, agente que chama outro, regras por agente e por pasta, card vermelho | Um agente que não é o Claude Code pede aprovação pela ilha |
-| A6 | [v0.12.0](https://github.com/viczy-guy/cortex/milestone/10) | Agir nos PRs: aviso de pedido de revisão, aprovar ou pedir mudanças, responder, comentar o plan e o apply do Atlantis (#163); a análise do agente foi para as ideias (#266) | Entregue na v0.12.0 |
-| A7 | [v0.14.0](https://github.com/viczy-guy/cortex/milestone/11) | Seus agentes: receita com IA, pasta, instruções, ferramentas e fontes | Cria-se um agente com receita própria e ele é chamado pela ilha |
-| A8 | [v1.0](https://github.com/viczy-guy/cortex/milestone/2) | App conectado: conta opcional, avisos e aprovações de agentes do servidor, Windows e Linux testados por gente | Encontra a fase P3 |
+| A1 | [v0.2.x](https://github.com/viczy-guy/ferlo/milestone/5) | Manutenção: SPEC em dia, duas cópias abertas, encerrar o app com facilidade, Actions atualizadas | A SPEC e o app não divergem |
+| A2 | [v0.3.0](https://github.com/viczy-guy/ferlo/milestone/6) | Nova ilha: formato do recorte da câmera, posições, até 4 agentes com cor de estado, mascote, sons, tela de abertura | A ilha é vista sem procurar |
+| A2b | [v0.4.0](https://github.com/viczy-guy/ferlo/milestone/15) | Avisos na ilha: uma cor e uma frase curta por acontecimento (azul pediram sua revisão, verde pronto, âmbar agente precisa de você, vermelho PR ou action falhou, ou plan que destrói); a frase fica uns segundos, passar o mouse lista os avisos | Ser marcado como revisor acende a ilha em azul com a frase. Desenho: `Cortex-plano/avisos.html` |
+| A2c | [v0.5.0](https://github.com/viczy-guy/ferlo/milestone/19) | Mascote vivo: segue o mouse, pisca, cochila e reage ao clique e às cores; mascotes novos (caveira, ninja, mochi coelho, mochi samurai) | O mascote olha para onde está o mouse sem custar CPU parado. Desenho: `Cortex-plano/mascote.html` |
+| A2d | [v0.6.0](https://github.com/viczy-guy/ferlo/milestone/20) | Portal do Settings e primeira abertura: barra lateral com uma página por assunto, Overview e o espaço de criar agentes; a abertura termina antes da ilha, e o Settings abre para conectar o Claude Code e o GitHub | Uma instalação nova chega ao Claude Code e ao GitHub sem procurar. Desenho: `Cortex-plano/portal.html` |
+| A2e | [v0.7.0](https://github.com/viczy-guy/ferlo/milestone/22) | Enquanto você estava fora: nada toca para uma sala vazia; ao voltar, a ilha fica rosa com um resumo, See all e Dismiss | Nada que aconteceu longe da máquina passa despercebido. Desenho: `Cortex-plano/fora.html` |
+| A2f | [v0.8.0](https://github.com/viczy-guy/ferlo/milestone/23) | Planos do Atlantis: a ilha acompanha o plan até o apply, com as contas, uma frase, a lista e os alertas (dados, produção, drift), vários PRs ao mesmo tempo | Um plan que troca algo em produção aparece vermelho com o resumo, sem abrir o PR. Desenho: `Cortex-plano/atlantis.html` |
+| A2g | [v0.9.0](https://github.com/viczy-guy/ferlo/milestone/21) | Inglês e português em todo o app, com escolha no Settings | Trocar o idioma muda todas as janelas sem reiniciar |
+| A3 | [v0.10.0](https://github.com/viczy-guy/ferlo/milestone/7) | Atualiza sozinho: atualização sem clique, canal de teste e canal estável (as telas de atualização saíram na 0.3.2; o nome novo espera o maintainer, #85) | Uma versão chega a todas as máquinas sem ninguém clicar |
+| A4 | [v0.11.0](https://github.com/viczy-guy/ferlo/milestone/8) | Pedir pela ilha: caixa de pedido, com escolha do agente, do modelo e da pasta; com ela, o Explain dos planos do Atlantis (#162) | Dá-se uma ordem a um agente sem abrir o terminal |
+| A4b | [v0.12.0](https://github.com/viczy-guy/ferlo/milestone/27) | Ferlo novo: abas que ficam no lugar, uma caixa por tipo de aviso e avisos em fila; todas as conversas com o histórico; o GitHub e o Atlantis pela ilha; o mascote com volume, os sons e os Ajustes novos; a abertura em 3D e a atualização como uma viagem à noite | Entregue na v0.12.0 |
+| A4c | [v0.13.0](https://github.com/viczy-guy/ferlo/milestone/28) | Ilha nova: uma ilha só, no lugar da de hoje; fechada, o que espera por você e a espiada; aberta, a lateral com Início, Agentes, PRs com a análise (desligada de fábrica), Atlantis e Terminal | Ela substitui a ilha antiga para todo mundo |
+| A5 | [Depois da ilha nova](https://github.com/viczy-guy/ferlo/milestone/9) | Mais agentes: Codex CLI e Gemini CLI, agente que chama outro, regras por agente e por pasta, card vermelho | Um agente que não é o Claude Code pede aprovação pela ilha |
+| A6 | [v0.12.0](https://github.com/viczy-guy/ferlo/milestone/10) | Agir nos PRs: aviso de pedido de revisão, aprovar ou pedir mudanças, responder, comentar o plan e o apply do Atlantis (#163); a análise do agente foi para as ideias (#266) | Entregue na v0.12.0 |
+| A7 | [v0.14.0](https://github.com/viczy-guy/ferlo/milestone/11) | Seus agentes: receita com IA, pasta, instruções, ferramentas e fontes | Cria-se um agente com receita própria e ele é chamado pela ilha |
+| A8 | [v1.0](https://github.com/viczy-guy/ferlo/milestone/2) | App conectado: conta opcional, avisos e aprovações de agentes do servidor, Windows e Linux testados por gente | Encontra a fase P3 |
 
 ### Trilha da plataforma
 
 Fica para depois da trilha do app. Está mapeada no marco
-[Plataforma](https://github.com/viczy-guy/cortex/milestone/12).
+[Plataforma](https://github.com/viczy-guy/ferlo/milestone/12).
 
 | Fase | O que entrega | Pronto quando |
 |---|---|---|

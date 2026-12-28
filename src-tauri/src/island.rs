@@ -3,6 +3,8 @@
 
 use std::sync::Mutex;
 
+#[cfg(target_os = "macos")]
+use cortex_core::placement::page_origin;
 use cortex_core::placement::{
     dragged, drags, is_position, island_origin, island_width, top_snap, Rect, CENTER,
 };
@@ -58,6 +60,8 @@ pub(crate) struct IslandPlacement {
     pub(crate) offset: f64,
     /// Where a drag started, while one goes.
     pub(crate) drag_from: Option<f64>,
+    /// The page's own size, once it no longer takes the window's (macOS, 23/12).
+    pub(crate) page: Option<(f64, f64)>,
 }
 
 #[tauri::command]
@@ -325,6 +329,9 @@ pub(crate) fn place_island(app: &AppHandle) {
     let width =
         island_width(width, cutout.map(|cutout| cutout.width), ISLAND_MAX_WIDTH).min(screen.width);
     let height = height.min(screen.height);
+    // The page's middle falls on a whole point with the window's.
+    #[cfg(target_os = "macos")]
+    let (width, height) = (even(width), even(height));
     let (x, y) = island_origin(&position, screen, work, width, height, offset);
     let size = tauri::LogicalSize::new(width, height);
     let origin = tauri::LogicalPosition::new(x, y);
@@ -337,7 +344,23 @@ pub(crate) fn place_island(app: &AppHandle) {
     );
     #[cfg(target_os = "windows")]
     let placed = set_bounds(&window, origin, size);
-    #[cfg(not(target_os = "windows"))]
+    // The same on macOS (21/12): apart, the frame between them told the
+    // system the still pointer left, and the peek folded and opened again.
+    #[cfg(target_os = "macos")]
+    let placed = {
+        // From the top the page may be as tall as the window: nothing it shows moves with that.
+        let tall = if position == "top" {
+            height
+        } else {
+            ISLAND_MAX_HEIGHT.min(screen.height)
+        };
+        let page = (ISLAND_MAX_WIDTH.min(screen.width), tall);
+        let from = page_origin(&position, (width, height), page);
+        let held = macos::set_frame(&window, (x, y, width, height), from, page);
+        state.lock().expect("island placement lock").page = (held == Some(true)).then_some(page);
+        held.is_some()
+    };
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
     let placed = false;
     if !placed {
         let _ = window.set_size(size);
@@ -346,6 +369,12 @@ pub(crate) fn place_island(app: &AppHandle) {
     if cutout_changed {
         let _ = app.emit_to("island", ISLAND_CUTOUT_EVENT, cutout);
     }
+}
+
+/// Up to the next even number of points.
+#[cfg(target_os = "macos")]
+fn even(size: f64) -> f64 {
+    (size / 2.0).ceil() * 2.0
 }
 
 /// Size and move the window in one step (#301): apart, Windows shows the

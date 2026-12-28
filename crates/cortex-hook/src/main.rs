@@ -6,9 +6,14 @@
 //! 3. For blocking events (a `PermissionRequest`, or the `PreToolUse` of
 //!    `AskUserQuestion`), wait for one response line on the same connection
 //!    and translate it to the agent's hook output.
-//! 4. **Never block the agent**: if Cortex is absent, slow or confusing, exit
-//!    with code 0 and no output, so the agent proceeds exactly as if no hook
-//!    was installed.
+//! 4. **Never block the agent on a failure**: if Cortex is absent, slow or
+//!    confusing, exit with code 0 and no output, so the agent proceeds exactly
+//!    as if no hook was installed.
+//! 5. **Block only what you chose** (#14): before a tool runs, the protection's
+//!    notes, read from Ferlo's own folder, may deny it or have the agent ask;
+//!    anything that cannot be read is no decision, as in 4.
+
+mod guard;
 
 use std::io::Read;
 use std::time::Duration;
@@ -25,6 +30,8 @@ const DECISION_TIMEOUT: Duration = Duration::from_secs(110);
 /// the relay waits a little longer. Must stay below the hook timeout Ferlo
 /// gives Claude Code for that run (`cortex_core::hooks::REQUEST_TIMEOUT`, 600 s).
 const REQUEST_DECISION_TIMEOUT: Duration = Duration::from_secs(570);
+/// How the relay marks the event it sends with the protection's verdict; never the payload's.
+const PROTECTION_MARK: &str = "cortex_protection";
 /// What a run Ferlo started carries (`cortex_core::requests::ENV_VAR`).
 const REQUEST_ENV: &str = "CORTEX_REQUEST";
 /// The project Claude Code gives its hooks (#256).
@@ -48,8 +55,12 @@ fn main() {
 /// with another agent's `--agent` nor with an invalid one, though an agent
 /// started from inside Claude Code inherits its variable all the same.
 fn project_dir(args: &[String], agent: Option<&str>, dir: Option<String>) -> Option<String> {
-    let claude = agent.map_or(!args.iter().any(|a| a == "--agent"), |a| a == CLAUDE_AGENT);
-    dir.filter(|d| claude && !d.is_empty())
+    dir.filter(|d| claude_code(args, agent) && !d.is_empty())
+}
+
+/// Surely Claude Code's: no `--agent`, or `--agent claude-code`.
+fn claude_code(args: &[String], agent: Option<&str>) -> bool {
+    agent.map_or(!args.iter().any(|a| a == "--agent"), |a| a == CLAUDE_AGENT)
 }
 
 fn run() -> Option<()> {
@@ -84,11 +95,22 @@ fn run() -> Option<()> {
         return None;
     }
     let marked_run = std::env::var(REQUEST_ENV).is_ok_and(|v| is_request_id(&v));
-    if stays_silent(marked_run, request.as_deref()) {
-        return None;
-    }
+    let silent = stays_silent(marked_run, request.as_deref());
 
     let mut event: Value = serde_json::from_str(&raw).ok()?;
+    // Only Claude Code's: no other agent's hooks are Ferlo's yet (#14).
+    let guarded = claude_code(&args, agent.as_deref())
+        .then(|| guard::check(&event, project.as_deref(), now_ms(), !silent, marked_run))
+        .flatten();
+    // Silent, the notes still hold: a Claude Code started inside a Ferlo
+    // run has only these hooks, not the run's own. Said, not told to Ferlo
+    // nor logged: the run's own relay does that for the run's events.
+    if silent {
+        if let Some(output) = guarded.as_ref().and_then(guarded_output) {
+            println!("{output}");
+        }
+        return None;
+    }
     let obj = event.as_object_mut()?;
 
     if let Some(name) = agent {
@@ -101,6 +123,15 @@ fn run() -> Option<()> {
     obj.remove("cortex_project");
     if let Some(dir) = project {
         obj.insert("cortex_project".into(), Value::String(dir));
+    }
+    obj.remove(PROTECTION_MARK);
+    if let Some(guarded) = &guarded {
+        obj.insert(PROTECTION_MARK.into(), Value::String(guarded.mark().into()));
+        // Said before anything can wait: the decision holds with Ferlo closed.
+        if let Some(output) = guarded_output(guarded) {
+            println!("{output}");
+        }
+        guarded.record();
     }
 
     let blocking = blocking_kind(&event);
@@ -115,6 +146,12 @@ fn run() -> Option<()> {
         }
     }
     Some(())
+}
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64)
 }
 
 /// `--agent <name>` → validated agent name. Anything invalid is ignored.
@@ -156,7 +193,8 @@ fn is_request_id(id: &str) -> bool {
 }
 
 /// Inside a run Ferlo started, the hooks you installed stay silent: Ferlo
-/// gave that run its own (`--request`), which carry each event once.
+/// gave that run its own (`--request`), which carry each event once. Silent
+/// is not unguarded: a blocking note still answers.
 fn stays_silent(marked_run: bool, request: Option<&str>) -> bool {
     marked_run && request.is_none()
 }
@@ -202,8 +240,8 @@ fn outgoing_line(event: &mut Value) -> Option<String> {
 }
 
 /// Translate Cortex's response line into the agent's hook output, following
-/// the Claude Code hooks reference (code.claude.com/docs/en/hooks). This is
-/// the single place that encodes those schemas.
+/// the Claude Code hooks reference (code.claude.com/docs/en/hooks). This and
+/// [`guarded_output`] are the only places that encode those schemas.
 ///
 /// `None` means "print nothing": the agent asks in its own terminal, which is
 /// always a safe outcome. That is what happens for `ask` and for anything
@@ -241,6 +279,26 @@ fn hook_output(kind: Blocking, event: &Value, response: &Value) -> Option<Value>
         }
         _ => None,
     }
+}
+
+/// The protection's verdict as a `PreToolUse` decision ("PreToolUse decision
+/// control" in the hooks reference): `deny` stops the call and its reason is
+/// shown to the agent; `ask` is the agent's own permission prompt, its reason
+/// shown to you. A permission the notes hold prints nothing: the app reads
+/// its mark.
+fn guarded_output(guarded: &guard::Guarded) -> Option<Value> {
+    let (decision, reason) = match guarded {
+        guard::Guarded::Deny { reason, .. } => ("deny", reason),
+        guard::Guarded::Ask { reason } => ("ask", reason),
+        guard::Guarded::Held(_) => return None,
+    };
+    Some(serde_json::json!({
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": decision,
+            "permissionDecisionReason": reason
+        }
+    }))
 }
 
 /// Platform transport. Returns `Some(response)` on success; the inner Option
@@ -320,6 +378,53 @@ mod transport {
 
 /// Endpoint resolution. `CORTEX_SOCKET` always wins (SSH tunnels, tests).
 mod endpoint {
+    use std::path::PathBuf;
+
+    /// As `home` in src-tauri/src/hooks.rs.
+    pub fn home() -> Option<String> {
+        std::env::var("HOME")
+            .or_else(|_| std::env::var("USERPROFILE"))
+            .ok()
+            .filter(|h| !h.is_empty())
+    }
+
+    /// Ferlo's data folder: must stay in sync with `data_dir` in src-tauri/src/hooks.rs.
+    #[cfg(target_os = "macos")]
+    pub fn data_dir() -> Option<PathBuf> {
+        Some(
+            PathBuf::from(home()?)
+                .join("Library")
+                .join("Application Support")
+                .join("Cortex"),
+        )
+    }
+
+    #[cfg(all(unix, not(target_os = "macos")))]
+    pub fn data_dir() -> Option<PathBuf> {
+        match std::env::var_os("XDG_DATA_HOME").filter(|d| !d.is_empty()) {
+            Some(dir) => Some(PathBuf::from(dir).join("cortex")),
+            None => Some(
+                PathBuf::from(home()?)
+                    .join(".local")
+                    .join("share")
+                    .join("cortex"),
+            ),
+        }
+    }
+
+    #[cfg(windows)]
+    pub fn data_dir() -> Option<PathBuf> {
+        match std::env::var_os("LOCALAPPDATA").filter(|d| !d.is_empty()) {
+            Some(dir) => Some(PathBuf::from(dir).join("Cortex")),
+            None => Some(
+                PathBuf::from(home()?)
+                    .join("AppData")
+                    .join("Local")
+                    .join("Cortex"),
+            ),
+        }
+    }
+
     pub fn path() -> String {
         if let Ok(p) = std::env::var("CORTEX_SOCKET") {
             if !p.is_empty() {
@@ -472,6 +577,29 @@ mod tests {
         // `ask` and anything unexpected print nothing: the terminal decides.
         assert!(out("ask").is_none());
         assert!(out("yes").is_none());
+    }
+
+    #[test]
+    fn the_protections_verdict_follows_the_pre_tool_use_reference() {
+        let deny = guard::Guarded::Deny {
+            reason: "no".into(),
+            line: None,
+            dir: std::path::PathBuf::new(),
+        };
+        let out = guarded_output(&deny).unwrap();
+        let specific = &out["hookSpecificOutput"];
+        assert_eq!(specific["hookEventName"], "PreToolUse");
+        assert_eq!(specific["permissionDecision"], "deny");
+        assert_eq!(specific["permissionDecisionReason"], "no");
+        let ask = guard::Guarded::Ask {
+            reason: "sure?".into(),
+        };
+        assert_eq!(
+            guarded_output(&ask).unwrap()["hookSpecificOutput"]["permissionDecision"],
+            "ask"
+        );
+        let held = guard::Guarded::Held(cortex_core::protection::Level::Ask);
+        assert!(guarded_output(&held).is_none());
     }
 
     #[test]

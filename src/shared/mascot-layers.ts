@@ -11,7 +11,9 @@
  * red alone means an error.
  */
 
-import { DESIGNS, type Mascot, placeShapes, type Shape } from "./mascot-designs";
+import { cubeParts, cubePicture } from "./mascot-cube";
+import { CUBE_ACTS, type CubeAct, DESIGNS, type Mascot, placeShapes, type Shape } from "./mascot-designs";
+import type { Hat } from "./mascot-hats";
 import { shapeNode } from "./mascots";
 import type { Reaction } from "./mascot-ladder";
 
@@ -31,6 +33,8 @@ export interface LayerOptions {
   w: number;
   /** The island's: no shine, no shadow, no perspective; its eyes still look with Reduce motion. */
   island?: boolean;
+  /** A preview that stands still: one flat drawing, no layer of its own to slide or turn. */
+  still?: boolean;
   /** A soft light on the body: only the big ones show it. */
   shine?: boolean;
   /** A soft patch under it, in the main color, that shrinks as it rises. */
@@ -43,6 +47,10 @@ export interface LayerOptions {
   /** How much it turns, 0 to 1. */
   turn?: number;
   gray?: boolean;
+  /** The island's faces (21/12): eyebrows that come with each mood, and arcs for the happy and the closed eyes. */
+  moods?: boolean;
+  /** The cube in this hat (`null`, none), whatever the user's: a preview. */
+  hat?: Hat | null;
 }
 
 export interface Layered {
@@ -70,14 +78,15 @@ const bare = (attrs: Attrs): Attrs => Object.fromEntries(Object.entries(attrs).f
 
 let uid = 0;
 
-/** The drawing in its layers: back (the thickness), body, shine, face. */
-function layers(mascot: Exclude<Mascot, "none">, withShine: boolean) {
+/** The drawing in its layers: back (the thickness), body, shine, face; `flat`, upright (the island's, 21/12: "desenho reto, sem 3D"). */
+function layers(mascot: Exclude<Mascot, "none">, withShine: boolean, flat: boolean) {
   const d = DESIGNS[mascot];
   const placed = placeShapes(d);
-  const [back, backG] = layer("l-back", d.tilt);
-  const [body, bodyG] = layer("l-body", d.tilt);
-  const [shine, shineG] = layer("l-shine", d.tilt);
-  const [front, faceG] = layer("l-face", d.tilt);
+  const tilt = flat ? undefined : d.tilt;
+  const [back, backG] = layer("l-back", tilt);
+  const [body, bodyG] = layer("l-body", tilt);
+  const [shine, shineG] = layer("l-shine", tilt);
+  const [front, faceG] = layer("l-face", tilt);
   const clip = node("clipPath", { id: `m-clip${++uid}` });
   let look: SVGGElement | null = null;
   let follow: SVGGElement | null = null;
@@ -114,6 +123,9 @@ function layers(mascot: Exclude<Mascot, "none">, withShine: boolean) {
   }
   const z = front.appendChild(node("text", { x: 33, y: 5 }, "m-z"));
   z.textContent = "z";
+  // A second one, smaller, rises after it (the island's nap, 21/12).
+  const z2 = front.appendChild(node("text", { x: 35, y: 5 }, "m-z m-z2"));
+  z2.textContent = "z";
   const nodes: SVGSVGElement[] = [back, body];
   if (withShine && clip.childNodes.length) {
     const grad = node("radialGradient", { id: `m-shine${uid}` });
@@ -125,7 +137,7 @@ function layers(mascot: Exclude<Mascot, "none">, withShine: boolean) {
     nodes.push(shine);
   }
   nodes.push(front);
-  return { nodes, bodyG, closed: Boolean(d.closed), happy: Boolean(d.happy) };
+  return { nodes, bodyG, faceG, closed: Boolean(d.closed), happy: Boolean(d.happy) };
 }
 
 // ---- Where the face is, for the symbols ------------------------------------
@@ -211,7 +223,7 @@ function fxLayer(mascot: Exclude<Mascot, "none">, o: LayerOptions): SVGSVGElemen
   const { box: b, face: f, eyes, brows } = geometry(mascot);
   const K = Math.min(1.6, Math.max(1, 48 / o.w));
   const near = Boolean(o.island) || o.w < 40;
-  const [s, g] = layer("l-fx", d.tilt);
+  const [s, g] = layer("l-fx", o.island ? undefined : d.tilt);
   const put = (x: number, y: number, name: string, style?: string): SVGGElement => {
     const p = g.appendChild(node("g", { transform: `translate(${x.toFixed(2)} ${y.toFixed(2)}) scale(${K.toFixed(2)})` }, `fx fx-${name}`));
     if (style) p.setAttribute("style", style);
@@ -263,13 +275,68 @@ function fxLayer(mascot: Exclude<Mascot, "none">, o: LayerOptions): SVGSVGElemen
   return s;
 }
 
+// ---- The island's faces (21/12) ----------------------------------------------
+
+/** Each mood's eyebrow over the left eye and over the right one, from the eye's top left, in the prototype's units (an eye 2.4 wide). */
+const BROWS: Record<"happy" | "wide" | "sad" | "curious", [string, string]> = {
+  happy: ["M-.7-1.6q1.9-1.7 3.8-.3", "M-.7-1.9q1.9-1.4 3.8.3"],
+  wide: ["M-.6-2.7q1.9-1.6 3.6-.1", "M-.6-2.8q1.7-1.5 3.6.1"],
+  sad: ["M-.6.3l3.2-1.3", "M3 .3l-3.2-1.3"],
+  curious: ["M-.4-.9l3-.3", "M-.3-2.9q1.7-1.4 3.4.1"],
+};
+
+/**
+ * The faces the island's mascot makes (21/12), drawn the same for every
+ * design: an eyebrow per mood over each eye, and arcs for the happy and the
+ * closed eyes where the design has none of its own. They go with the eyes.
+ */
+function moodShapes(mascot: Exclude<Mascot, "none">, look: Element, root: HTMLElement): void {
+  const d = DESIGNS[mascot];
+  if (d.pixel) return;
+  const { eyes, brows } = geometry(mascot);
+  // Curious: the right eye bigger (two eyes drawn left, then right).
+  const lids = look.querySelectorAll(".m-lid");
+  if (lids.length === 2) lids[1]?.classList.add("m-lid-r");
+  const sorted = [...eyes].sort((a, b) => a.cx - b.cx);
+  const k = (e: Eye): number => Math.min(1.8, Math.max(0.8, e.w / 2.4));
+  const at = (e: Eye): string => `translate(${(e.cx - e.w / 2).toFixed(2)} ${(e.cy - e.h / 2).toFixed(2)}) scale(${k(e).toFixed(2)})`;
+  if (!brows) {
+    for (const [mood, [left, right]] of Object.entries(BROWS)) {
+      const g = look.appendChild(node("g", {}, `m-mb m-mb-${mood}`));
+      sorted.forEach((e, i) => g.append(node("path", { d: i === 0 ? left : right, transform: at(e), "stroke-width": 1.3, fill: "none", "stroke-linecap": "round", stroke: e.ink })));
+    }
+  }
+  const arcs = (name: "happy" | "closed", path: (e: Eye) => string, width: number): void => {
+    const g = look.appendChild(node("g", {}, `m-alt m-${name}`));
+    for (const e of sorted) g.append(node("path", { d: path(e), "stroke-width": (width * k(e)).toFixed(2), fill: "none", "stroke-linecap": "round", stroke: e.ink }));
+    root.classList.add(`mb-${name}`);
+  };
+  const arc = (e: Eye, y: number, lift: number): string => {
+    const half = 1.7 * k(e);
+    return `M${(e.cx - half).toFixed(2)} ${(e.cy - e.h / 2 + e.h * y).toFixed(2)}q${half.toFixed(2)} ${(lift * k(e)).toFixed(2)} ${(2 * half).toFixed(2)} 0`;
+  };
+  if (!d.happy) arcs("happy", (e) => arc(e, 0.72, -2.6), 1.7);
+  if (!d.closed) arcs("closed", (e) => arc(e, 0.52, 1.5), 1.5);
+}
+
+/**
+ * The width to draw a design at on the island (21/12): its drawing as big as
+ * the prototype's, 22 × 24 points at most, never more than 1.15 of the grid;
+ * `scale`, the size picked in Settings.
+ */
+export function islandWidth(mascot: Mascot, scale: number): number {
+  if (mascot === "none") return 30 * scale;
+  const { box } = geometry(mascot);
+  return Math.round(40 * Math.min(22 / box.w, 24 / box.h, 1.15) * scale);
+}
+
 // ---- The mascot ---------------------------------------------------------------
 
 /** The mascot with volume, or `null` for "none". */
 export function layeredMascot(mascot: Mascot, o: LayerOptions, className = ""): Layered | null {
   if (mascot === "none") return null;
   const root = document.createElement("div");
-  root.className = ["m3d", className, o.gray && "gray", o.island && "m-island"].filter(Boolean).join(" ");
+  root.className = ["m3d", className, o.gray && "gray", o.island && "m-island", o.still && "m-still"].filter(Boolean).join(" ");
   root.dataset.float = o.float ?? "none";
   root.style.setProperty("--w", `${o.w}px`);
   if (o.turn !== undefined) root.style.setProperty("--sa", String(o.turn));
@@ -279,10 +346,26 @@ export function layeredMascot(mascot: Mascot, o: LayerOptions, className = ""): 
   const float = root.appendChild(Object.assign(document.createElement("div"), { className: "m-float" }));
   const react = float.appendChild(Object.assign(document.createElement("div"), { className: "m-react" }));
   const stack = react.appendChild(Object.assign(document.createElement("div"), { className: "m-stack" }));
-  const L = layers(mascot, Boolean(o.shine) && !o.island);
+  if (mascot === "cube") {
+    // Ferlo's own (22/12): a box of CSS 3D faces, the reactions' symbols over it as on any mascot.
+    const cube = (o.still ? cubePicture : cubeParts)(o.w, o.hat);
+    root.classList.add("m-cube", "q-ok", ...(cube.tiny ? ["cq-tiny"] : []));
+    root.style.setProperty("--s", `${cube.size}px`);
+    stack.append(cube.scene, fxLayer(mascot, o), cube.fx);
+  } else dressLayers(mascot, o, root, stack);
+  react.addEventListener("animationend", (event) => {
+    if (event.target === react) react.classList.remove(...MOVES);
+  });
+  return { mascot, options: o, root, react, stack, reaction: null, reactionAt: 0, reactionTimer: undefined };
+}
+
+/** The flat drawings' layers in `stack`, and what the root says of them. */
+function dressLayers(mascot: Exclude<Mascot, "none" | "cube">, o: LayerOptions, root: HTMLDivElement, stack: HTMLDivElement): void {
+  const L = layers(mascot, Boolean(o.shine) && !o.island, Boolean(o.island));
   stack.append(...L.nodes, fxLayer(mascot, o));
-  root.classList.toggle("has-closed", L.closed);
-  root.classList.toggle("has-happy", L.happy);
+  if (o.moods) moodShapes(mascot, L.faceG.querySelector(".m-look") ?? L.faceG, root);
+  if (L.closed) root.classList.add("has-closed");
+  if (L.happy) root.classList.add("has-happy");
   const d = DESIGNS[mascot];
   // No filled body (eyes only, or lines only): a reaction's color goes to the eyes and a glow around them.
   const isBare = !L.bodyG.querySelector('.m-fill, .m-own:not([fill="none"])');
@@ -290,10 +373,6 @@ export function layeredMascot(mascot: Mascot, o: LayerOptions, className = ""): 
   // A body of its own colors with eyes in the mascot's (the Sticker, the ferret): the body takes it.
   const ownBody = Boolean(L.bodyG.querySelector('.m-own:not([fill="none"])'));
   root.classList.toggle("inked", !isBare && ownBody && (d.lids ?? []).every((i) => d.shapes[i]?.[0] === "f"));
-  react.addEventListener("animationend", (event) => {
-    if (event.target === react) react.classList.remove(...MOVES);
-  });
-  const layered: Layered = { mascot, options: o, root, react, stack, reaction: null, reactionAt: 0, reactionTimer: undefined };
   // The shine sits on the body's upper left; measured once it is in a document.
   const dot = stack.querySelector<SVGCircleElement>(".shine-dot");
   if (dot) queueMicrotask(() => {
@@ -303,7 +382,6 @@ export function layeredMascot(mascot: Mascot, o: LayerOptions, className = ""): 
     dot.setAttribute("cy", String(box.y + box.height * 0.26));
     dot.setAttribute("r", String(Math.max(box.width, box.height) * 0.42));
   });
-  return layered;
 }
 
 const shift = (target: Element | null, x: number, y: number): void => {
@@ -320,8 +398,10 @@ const shift = (target: Element | null, x: number, y: number): void => {
  */
 export function aim(l: Layered, x: number, y: number, { turn, mood }: { turn: boolean; mood: boolean }): void {
   const d = DESIGNS[l.mascot as Exclude<Mascot, "none">];
-  const gx = turn ? String(x) : "0";
-  const gy = turn ? String(y) : "0";
+  // The cube leans a little toward the mouse everywhere, the island too (mascot.css, never with Reduce motion); its eyes go across its screen.
+  const cube = l.mascot === "cube";
+  const gx = turn || cube ? String(x) : "0";
+  const gy = turn || cube ? String(y) : "0";
   if (l.root.style.getPropertyValue("--gx") !== gx) l.root.style.setProperty("--gx", gx);
   if (l.root.style.getPropertyValue("--gy") !== gy) l.root.style.setProperty("--gy", gy);
   const [rx, ry] = d.reach ?? [2.2, 1.6];
@@ -332,20 +412,38 @@ export function aim(l: Layered, x: number, y: number, { turn, mood }: { turn: bo
     ex = Math.round(x * 1.4 * k);
     ey = Math.round(y * 1.2 * k);
   }
-  shift(l.stack.querySelector(".m-look"), ex, ey);
+  const eyes = l.stack.querySelector(".m-look");
+  if (cube && eyes instanceof HTMLElement) {
+    const transform = x === 0 && y === 0 ? "" : `translate(${+(x * 14 * k).toFixed(1)}%, ${+(y * 12 * k).toFixed(1)}%)`;
+    if (eyes.style.transform !== transform) eyes.style.transform = transform;
+    return;
+  }
+  shift(eyes, ex, ey);
   // The eyebrows go with the eyes, like a face; only across while a mood lifts or sinks
   // them, which would push the ninja's into its mask.
   shift(l.stack.querySelector(".m-follow"), ex, mood ? 0 : ey < 0 ? ey : ey * (d.browDown ?? 1));
 }
 
-export const MOVES = ["boop", "wobble", "hop", "hop2", "shake"] as const;
+/**
+ * The moves; the island's own since 21/12: a jump that squashes and stretches, joy, a flip, a tilt of the head, a sad shake, the call (again and again), a wave and a little hop.
+ * Since 22/12 its arrival on the screen (the cube drops in, squashes and turns; the others jump) and the cube coming toward you to talk.
+ */
+export const MOVES = ["boop", "wobble", "hop", "hop2", "shake", "jump", "joy", "flip", "tilt", "sulk", "call", "wave", "pip", "arrive", "come"] as const;
 export type Move = (typeof MOVES)[number];
 
-/** A move, played once on the whole stack. */
+/** A move, played once on the whole stack (the call, until another move or `still`). */
 export function play(l: Layered, move: Move): void {
+  // Started now, while it moves to another place: this one starts, the others go on (`keepPace`).
+  const kept = paces.get(l.root);
+  if (kept) paces.set(l.root, kept.filter((p) => p.target !== l.react));
   l.react.classList.remove(...MOVES);
   void l.react.offsetWidth;
   l.react.classList.add(move);
+}
+
+/** No move: the call stops. */
+export function still(l: Layered): void {
+  l.react.classList.remove(...MOVES);
 }
 
 const SHOWN = ["e-happy", "e-startle", "e-dizzy", "e-angry", "e-calm"];
@@ -368,6 +466,7 @@ export function showReaction(l: Layered, kind: Reaction, still: boolean, onSulke
   window.clearTimeout(l.reactionTimer);
   l.reaction = kind;
   l.reactionAt = now;
+  paces.delete(l.root);
   // Happy or startled in the middle of the dizzy or angry color: the color ends fading, without a jump.
   const keep = kind === "happy" || kind === "startle" ? ["e-dizzy", "e-angry"] : [];
   l.root.classList.remove(...SHOWN.filter((c) => !keep.includes(c)));
@@ -400,4 +499,58 @@ export function endReaction(l: Layered): void {
   window.clearTimeout(l.reactionTimer);
   l.root.classList.remove(...SHOWN);
   l.reaction = null;
+}
+
+/**
+ * The cube's act now and then at rest (22/12): a full turn with a wind-up, a
+ * peek to one side, its antenna (or hat) springing, or a little hop. Played
+ * once, by CSS (mascot.css); nothing while it makes a move. The caller keeps
+ * it from Reduce motion.
+ */
+export function fidget(l: Layered, act: CubeAct): void {
+  if (l.mascot !== "cube" || MOVES.some((move) => l.react.classList.contains(move))) return;
+  if (act === "pip") {
+    play(l, "pip");
+    return;
+  }
+  const name = `cq-act-${act}`;
+  l.root.style.setProperty("--side", Math.random() < 0.5 ? "1" : "-1");
+  l.root.classList.add(name);
+  window.setTimeout(() => l.root.classList.remove(name), CUBE_ACTS[act]);
+}
+
+// ---- Moved, not started over (22/12) -------------------------------------------
+
+interface Pace { target: Element; pseudo: string | null; name: string; start: CSSNumberish }
+/** What each root had running before it moved, until the move is done. */
+const paces = new WeakMap<Element, Pace[]>();
+
+/**
+ * `root` is about to move: the island draws its parents anew and takes it
+ * along. A node taken out of the page starts its CSS animations over (the
+ * cube's bob dropped back, its turn snapped round: the island seemed to
+ * blink). A microtask later, once it is in its new place, each one still
+ * running goes on from where it was; one started meanwhile (`play`) starts.
+ */
+export function keepPace(root: Element): void {
+  if (!root.isConnected || paces.has(root) || !("getAnimations" in root)) return;
+  const running = root.getAnimations({ subtree: true }).flatMap((a): Pace[] => {
+    const effect = a.effect;
+    if (!(a instanceof CSSAnimation) || a.playState !== "running" || a.startTime === null || !(effect instanceof KeyframeEffect) || !effect.target) return [];
+    return [{ target: effect.target, pseudo: effect.pseudoElement, name: a.animationName, start: a.startTime }];
+  });
+  if (running.length === 0) return;
+  paces.set(root, running);
+  queueMicrotask(() => {
+    const was = paces.get(root) ?? [];
+    paces.delete(root);
+    if (!root.isConnected) return;
+    for (const a of root.getAnimations({ subtree: true })) {
+      const effect = a.effect;
+      // Only a running one: a start set on a paused one would play it, and CSS could no longer pause it.
+      if (!(a instanceof CSSAnimation) || a.playState !== "running" || !(effect instanceof KeyframeEffect)) continue;
+      const old = was.find((p) => p.target === effect.target && p.pseudo === effect.pseudoElement && p.name === a.animationName);
+      if (old) a.startTime = old.start;
+    }
+  });
 }

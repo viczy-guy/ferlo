@@ -8,7 +8,8 @@ amended 2026-11-30 for the modes, models and effort (#219; the maintainer:
 new conversation, one the island started goes on in the reply under its
 history, and the Conversations tab and renaming are gone; amended 2026-12-16
 for #305: the analysis of a pull request, switched on once, runs by itself
-(14)
+(14); amended 2026-12-25: the code beside a conversation (15; the maintainer:
+"pode montar")
 
 ## Context
 
@@ -102,7 +103,8 @@ which this record binds.
    `approval_policy="on-request"` with `approvals_reviewer="auto_review"`:
    only the Codex's own reviewer judges what goes beyond the sandbox, never
    you nor Ferlo), `sandbox_workspace_write.network_access=false`,
-   `sandbox_workspace_write.writable_roots=[]` and `features.apps=false`; and
+   `sandbox_workspace_write.writable_roots=[]`, `features.apps=false` and
+   `features.plugins=false` (22/12: your plugins held each start ~30 s); and
    each MCP server Codex knows there (`codex mcp list --json`, run in the
    request's folder, so its own settings' servers count too) is turned off by its
    name, since an empty table would merge with yours, not replace it (your
@@ -197,6 +199,10 @@ which this record binds.
     0.11.0, exact versions. On Windows that library loads `conpty.dll` by its
     name: Ferlo first restricts where Windows may load libraries from, so a
     file planted in the current folder or on the `PATH` is never loaded.
+    Since 25/12 it also starts in a conversation's folder, from a click beside
+    it: the folder is read in Rust from the conversation's own file, never
+    given by the page. "git add pending" there types the command and stops:
+    one line made in Rust, the name quoted, no Enter, so you read it and run it.
 
 14. **The analysis of a pull request runs by itself, once you switch it on,
     and with no tools** (#305; the maintainer, 15/12: on its own, off from the
@@ -208,6 +214,46 @@ which this record binds.
     speaking to an AI makes the risk high in Rust, and approving stays ADR
     0007's: your click and its question. Once per commit, one at a time, at
     most 60 kept, so what it costs is bounded by what is asked of you.
+15. **The code beside a conversation: Git is asked, and one file is written,
+    on your click.** Opened from a conversation, it asks the `git` you have
+    installed what changed in that conversation's folder, and which files it
+    has: on the click, and when a step of the agent ends. A repository is somebody else's files, so
+    Git runs with nothing of theirs: no hooks, no watcher, no external diff,
+    no text conversion, no fetching, no locks, none of the environment's
+    `GIT_*`; and where the repository itself names a filter, it is not asked
+    at all, and the files show as they are. A file is one inside the folder,
+    never through a link, never in `.git`.
+    **Edit** is the third way Ferlo writes a file of yours (after the hook
+    installer and the Trash): only from its "Save", only the file on screen,
+    text of at most 256 KB, whole or not at all (a file beside it, then a
+    rename), with its line endings and its permissions; and only while the
+    file still says what you opened. Changed meanwhile, nothing is written
+    and you choose. The agent cannot press it, and nothing that arrives can.
+    The file being edited shows whole, a credential in it too: it is your
+    file on your screen, and it goes nowhere else.
+16. **A pull request from a conversation: Ferlo runs Git and `gh`, on your
+    order** (the maintainer, 25/12: on a click, or asked in the chat with no
+    click). The order is the screen's button, or a message you typed in that
+    conversation, recognized in Rust from your own words alone: what Ferlo or
+    an answer put in the field, or several lines you pasted, are taken out
+    first. The AI that writes the texts reads the message too and can only
+    say no. No agent runs it, so the locks hold in every mode: the files are the
+    conversation's or the ones you ticked; never to a branch everyone shares;
+    never forced; and what leaves is exactly the commit that was looked at for
+    credentials, all its new history included, with its merges and messages.
+    A line let through is let through by the system's question, that line of
+    that file.
+    Unlike 15, Git runs here as you would run it: your hooks, your name, your
+    signature, for a commit that skipped the project's checks would not be
+    yours. It goes to github.com over HTTPS, whatever address your settings
+    put in its place, asking `gh` for the token of the
+    account that may write there, on Git's own request: the token is in no
+    argument, variable or file. AI writes the texts as in 11, with no tools,
+    from the change with its credentials covered.
+    An agent Ferlo started asks before a push or a pull request of its own,
+    whatever the security notes say; the Codex, which has nobody to ask, has
+    its push to GitHub refused, by any address of the folder's, unless your
+    message speaks of one.
 
 ## Consequences
 

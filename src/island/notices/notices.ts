@@ -65,6 +65,8 @@ const GITHUB: Record<GithubNotice["kind"], { tone: ViewNotice["tone"]; say: (n: 
   // A pull request you approved, merged (#260): calm; amber when its plan was never applied.
   merged: { tone: "blue", say: merged },
   merged_unapplied: { tone: "amber", say: merged },
+  // Yours, just opened (decision 64): it comes out asking who reviews it.
+  opened: { tone: "green", say: () => t("prs.created") },
 };
 
 export function githubNotice(notice: GithubNotice): ViewNotice {
@@ -146,6 +148,7 @@ const ACTS: Record<GithubNotice["kind"], "say.review" | "box.open" | "box.see" |
   changes_requested: "box.open",
   merged: "box.open",
   merged_unapplied: "box.open",
+  opened: "box.open",
 };
 
 /** Ferlo stopped by itself (#305): said until you mark it done or tell it. */

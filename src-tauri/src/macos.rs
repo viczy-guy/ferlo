@@ -6,10 +6,10 @@ use std::ptr::NonNull;
 
 use block2::RcBlock;
 use tauri::{AppHandle, Emitter, Manager};
-// `NSEvent`, `MainThreadMarker`, `NSObjectProtocol`, `AnyObject` and
-// `msg_send!` come in with `tauri_panel!`.
+// `NSEvent`, `MainThreadMarker`, `NSObjectProtocol`, `AnyObject`, `Retained`, `NSWindow`,
+// the geometry and `msg_send!` come in with `tauri_panel!`.
 use tauri_nspanel::objc2::{class, sel};
-use tauri_nspanel::objc2_app_kit::{NSEventMask, NSScreen};
+use tauri_nspanel::objc2_app_kit::{NSAutoresizingMaskOptions, NSEventMask, NSScreen};
 use tauri_nspanel::{
     tauri_panel, CollectionBehavior, ManagerExt, PanelLevel, StyleMask, TrackingAreaOptions,
     WebviewWindowExt,
@@ -40,6 +40,49 @@ tauri_panel! {
     })
 
     panel_event!(IslandPanelEvents {})
+}
+
+/// Size and move the island in one step (21/12), its top left as Tauri
+/// counts, and hold its page at `from` in it with the size `page` (23/12).
+/// `None` when it cannot be done here: Tauri does it then; else whether the
+/// page was held.
+pub fn set_frame(
+    window: &tauri::WebviewWindow,
+    (x, y, width, height): (f64, f64, f64, f64),
+    from: (f64, f64),
+    page: (f64, f64),
+) -> Option<bool> {
+    let mtm = MainThreadMarker::new()?;
+    let ns = window.ns_window().ok()?;
+    // AppKit counts y up from the bottom of the main screen.
+    let main_height = NSScreen::screens(mtm)
+        .iter()
+        .next()
+        .map(|screen| screen.frame().size.height)?;
+    // SAFETY: Tauri's own window (an NSPanel here), alive while `window` is;
+    // read and changed on the main thread, as `mtm` proves.
+    let ns = unsafe { &*ns.cast::<NSWindow>() };
+    let frame = NSRect::new(
+        NSPoint::new(x, main_height - (y + height)),
+        NSSize::new(width, height),
+    );
+    ns.setFrame_display(frame, true);
+    let views = ns.contentView()?.subviews();
+    let Some(web) = views
+        .iter()
+        .find(|view| view.isKindOfClass(class!(WKWebView)))
+    else {
+        return Some(false);
+    };
+    web.setAutoresizingMask(NSAutoresizingMaskOptions::ViewNotSizable);
+    let held = NSRect::new(
+        NSPoint::new(from.0, height - from.1 - page.1),
+        NSSize::new(page.0, page.1),
+    );
+    if web.frame() != held {
+        web.setFrame(held);
+    }
+    Some(true)
 }
 
 /// The camera cutout of the screen at this place (logical points, y down
@@ -170,11 +213,9 @@ pub fn add_menu_bar_item(app: &AppHandle, lang: &str) -> tauri::Result<()> {
         .show_menu_on_left_click(true)
         // Menu events are app-wide: the ids say which menu they came from.
         .on_menu_event(|app, event| match event.id().as_ref() {
-            "menu-bar-settings" => crate::windows::spawn_open_settings(app.clone()),
-            // About, the cursor in the box (#250).
-            "menu-bar-suggestion" => {
-                crate::windows::spawn_open_settings_at(app.clone(), "suggestion")
-            }
+            "menu-bar-settings" => crate::windows::call_settings(app, None),
+            // The cursor in the box (#250).
+            "menu-bar-suggestion" => crate::windows::call_settings(app, Some("suggestion")),
             "menu-bar-quit" => {
                 // The way out must not hang on a stuck teardown.
                 std::thread::spawn(|| {
@@ -287,12 +328,16 @@ pub fn island_draws(app: &AppHandle) -> tokio::sync::oneshot::Receiver<bool> {
                     }
                 }
             });
-            let default_configuration: *mut AnyObject = std::ptr::null_mut();
-            // SAFETY: as above.
+            // SAFETY: as above; WebKit copies the configuration.
             unsafe {
+                // Only what the window shows: the page is wider than it (`page_origin`).
+                let seen: NSRect = msg_send![view, visibleRect];
+                let configuration: Retained<AnyObject> =
+                    msg_send![class!(WKSnapshotConfiguration), new];
+                let _: () = msg_send![&*configuration, setRect: seen];
                 let _: () = msg_send![
                     view,
-                    takeSnapshotWithConfiguration: default_configuration,
+                    takeSnapshotWithConfiguration: &*configuration,
                     completionHandler: &*done
                 ];
             }

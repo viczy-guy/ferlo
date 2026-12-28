@@ -286,7 +286,8 @@ impl ApprovalQueue {
             .and_then(|i| i.get("dangerouslyDisableSandbox"))
             .and_then(Value::as_bool)
             == Some(true);
-        let always_rule = if questions.is_empty() && !unsandboxed {
+        // What the protection says to ask about is asked every time: no rule for it.
+        let always_rule = if questions.is_empty() && !unsandboxed && ev.protection.is_none() {
             rule_for(&tool_name, &detail)
         } else {
             None
@@ -418,7 +419,7 @@ fn outside_project(ev: &HookEvent, tool_name: &str) -> bool {
 /// case is set aside. Only a path surely elsewhere counts: never a relative
 /// one, nor a verbatim one of Windows (`\\?\`), written apart from the
 /// rest. A link is not followed: one inside that leads out is not seen.
-fn outside(path: &Path, folder: &Path) -> bool {
+pub(crate) fn outside(path: &Path, folder: &Path) -> bool {
     let sure = |p: &Path| {
         p.is_absolute()
             && !matches!(p.components().next(), Some(Component::Prefix(prefix)) if prefix.kind().is_verbatim())
@@ -427,7 +428,7 @@ fn outside(path: &Path, folder: &Path) -> bool {
 }
 
 /// A path's parts, `.` and `..` followed; `..` stops at the root.
-fn lexical(path: &Path) -> Vec<String> {
+pub(crate) fn lexical(path: &Path) -> Vec<String> {
     let name = |part: &std::ffi::OsStr| {
         let name = part.to_string_lossy();
         if cfg!(any(target_os = "macos", windows)) {
@@ -879,6 +880,27 @@ mod tests {
             "r3".into(),
             2
         )));
+    }
+
+    #[test]
+    fn what_the_protection_asks_about_is_asked_every_time() {
+        let mut q = ApprovalQueue::new();
+        q.register(&bash_event("terraform plan"), "r1".into(), 0);
+        assert!(q.take_always("r1").is_some());
+        let marked = |mark: &str| {
+            HookEvent::parse(&format!(
+                r#"{{"hook_event_name":"PermissionRequest","session_id":"s1","tool_name":"Bash","tool_input":{{"command":"terraform apply"}},"cortex_protection":"{mark}"}}"#
+            ))
+            .unwrap()
+        };
+        let Registered::Card(card) = q.register(&marked("ask"), "r2".into(), 1) else {
+            panic!("an Always rule answered what the protection asks about");
+        };
+        assert!(card.always_rule.is_none());
+        assert!(matches!(
+            q.register(&marked("other"), "r3".into(), 2),
+            Registered::AutoAllow
+        ));
     }
 
     fn always_then(first: &str, second: &str) -> Registered {

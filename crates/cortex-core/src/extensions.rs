@@ -352,11 +352,11 @@ mod tests {
 
     #[test]
     fn a_skill_says_its_name_and_what_for_in_its_front_matter() {
-        let text = "---\nname: terragrunt-devops-mt\ndescription: \"Use esta skill para Terragrunt.\"\n---\n# Body";
+        let text = "---\nname: terragrunt-devops\ndescription: \"Use esta skill para Terragrunt.\"\n---\n# Body";
         assert_eq!(
             skill_front_matter(text),
             Some(Item {
-                name: "terragrunt-devops-mt".into(),
+                name: "terragrunt-devops".into(),
                 about: "Use esta skill para Terragrunt.".into()
             })
         );

@@ -43,6 +43,9 @@ export async function writeCrash(): Promise<void> {
   if (crash && draft("broken", t("suggest.crashed", new Date(crash.at_ms).toLocaleString(), crash.version, crash.place))) await api.crashSeen();
 }
 
+/** Tests' "Give a suggestion" (27/12): started about one of what is coming. */
+export const writeIdea = (about: string): boolean => draft("idea", about);
+
 export function suggestionPart(page: HTMLElement): void {
   page.append(pageTitle(t("nav.suggestion"), t("page.suggestion")), suggestionSection());
 }

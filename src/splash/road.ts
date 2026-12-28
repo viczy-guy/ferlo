@@ -167,8 +167,8 @@ export function road(mascot: Mascot | null, dawn = false): Road {
   const root = el("div", dawn ? "road dawn" : "road");
   const car = el("div", "car");
   car.append(el("div", "beam"), el("i", "whoosh"), el("i", "whoosh"), el("i", "whoosh"));
-  // The user's mascot, any of them; "No mascot" drives as the Sticker, as the opening's.
-  const driver = momentMascot("road", mascot && mascot !== "none" ? mascot : "sticker", [0.5, 0]);
+  // The user's mascot, any of them; "No mascot" drives as the cube, as the opening's.
+  const driver = momentMascot("road", mascot && mascot !== "none" ? mascot : "cube", [0.5, 0]);
   const seat = el("div", "drv");
   seat.append(driver);
   const chassis = el("div", "chassis");

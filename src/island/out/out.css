@@ -1,0 +1,63 @@
+/* Out of the island (19/12): who tells it comes out under it, says it in a
+   bubble of its color, and goes back once it is said. */
+.out-balloon {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 520px;
+  padding: 6px 12px 10px;
+  cursor: pointer;
+  --out: var(--tone-blue);
+}
+.out-card { max-width: none; padding: 4px 0 10px; cursor: auto; }
+.island[data-position^="bottom"] .out-balloon { padding: 10px 12px 6px; }
+.island[data-position^="bottom"] .out-card { padding: 10px 0 4px; }
+.out-balloon:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; border-radius: 14px; }
+.out-card > .panel { flex: 1; min-width: 0; max-height: 440px; padding: 0; }
+.closed--grown:has(> .out-card) { width: max(486px, var(--pill-w, 0px)); }
+/* Not now (20/12): the card back into the island, still waiting. */
+.out-x--card { flex: none; align-self: flex-start; margin: 2px 0 0 -6px; }
+.out-who { display: grid; place-items: center; flex: none; width: 40px; height: 40px; }
+/* The mascot is the island's own, drawn bigger out here. */
+.out-who > .mascot { scale: 1.6; }
+.out-bubble {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid color-mix(in srgb, var(--out) 45%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--out) 14%, var(--notch));
+}
+/* Its tail, toward who says it. */
+.out-bubble::before {
+  position: absolute;
+  top: 14px;
+  left: -7px;
+  width: 12px;
+  height: 12px;
+  border: inherit;
+  border-width: 0 0 1px 1px;
+  background: inherit;
+  content: "";
+  rotate: 45deg;
+}
+.out-balloon:hover > .out-bubble { border-color: color-mix(in srgb, var(--out) 70%, transparent); }
+.out-more { color: var(--text-dim); font-size: var(--text-xs); font-weight: 600; }
+.out-x { display: grid; place-items: center; width: 20px; height: 20px; margin: -2px -4px -2px 0; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--text-dim); font-size: var(--text-md); line-height: 1; }
+.out-x:hover, .out-x:focus-visible { background: var(--fill-faint); color: var(--text); }
+.mascot-gap { display: inline-block; flex: none; width: var(--gap-w); height: 1px; }
+@media (prefers-reduced-motion: no-preference) {
+  .out-balloon--new > .out-who { animation: out-drop 0.55s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+  .out-balloon--new > :is(.out-bubble, .panel) { animation: out-says 0.35s 0.2s cubic-bezier(0.3, 1.4, 0.5, 1) both; transform-origin: 0 20px; }
+  /* At the bottom the island is under it: it rises from there. */
+  .island[data-position^="bottom"] .out-balloon--new > .out-who { animation-name: out-rise; }
+  .mascot-back { display: inline-grid; animation: out-back 0.45s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+}
+@keyframes out-drop { from { opacity: 0; transform: translateY(-34px) scale(0.5); } 60% { transform: translateY(3px) scale(1.06); } }
+@keyframes out-rise { from { opacity: 0; transform: translateY(34px) scale(0.5); } 60% { transform: translateY(-3px) scale(1.06); } }
+@keyframes out-says { from { opacity: 0; transform: scale(0.7); } }
+@keyframes out-back { from { opacity: 0; transform: translateY(14px) scale(0.6); } }

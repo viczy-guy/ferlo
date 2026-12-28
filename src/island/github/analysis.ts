@@ -34,12 +34,15 @@ export function riskLine(url: string): string {
   return analysis ? `${t(`ana.risk.${analysis.risk}`)}: ${analysis.why}` : "";
 }
 
-/** The risk on a row, or that it is being read. */
-export function riskChip(url: string): HTMLElement | null {
+/** The risk on a row, or that it is being read; `short`, its level only ("low"), on a review's line. */
+export function riskChip(url: string, short = false): HTMLElement | null {
   const analysis = read(url);
-  if (analysis) return el("span", `pr-chip risk tone-${TONES[analysis.risk]}`, t(`ana.risk.${analysis.risk}`));
+  if (analysis) return el("span", `pr-chip risk tone-${TONES[analysis.risk]}`, t(short ? `ana.level.${analysis.risk}` : `ana.risk.${analysis.risk}`));
   return isOn() && views.get(url)?.state === "reading" ? el("span", "rev-where", t("ana.reading")) : null;
 }
+
+/** Why, in a few words, beside the risk on a review's line; none while it is read. */
+export const riskWhy = (url: string): string => read(url)?.why ?? "";
 
 /** The analysis in the open row; nothing while it is off. */
 export function analysisBox(url: string, redraw: () => void): HTMLElement[] {
@@ -59,7 +62,7 @@ export function analysisBox(url: string, redraw: () => void): HTMLElement[] {
   }
   const { risk, why, summary, points, talks_to_ai, read: readFiles, files } = view.analysis;
   const head = el("div", "ana-head");
-  head.append(el("span", undefined, t("ana.title")), el("span", `pr-chip risk tone-${TONES[risk]}`, t(`ana.risk.${risk}`)));
+  head.append(el("span", undefined, t("ana.title")), el("span", `pr-chip risk tone-${TONES[risk]}`, t(`ana.head.${risk}`)));
   box.append(head);
   if (talks_to_ai) box.append(el("p", "ana-ai", `⚠ ${t("ana.talksToAi")}`));
   box.append(el("p", undefined, summary), el("p", "ana-why", t("ana.why", why)));
@@ -79,8 +82,8 @@ export function analysisBox(url: string, redraw: () => void): HTMLElement[] {
     box.append(list);
   }
   const foot = el("div", "ana-foot");
-  foot.append(el("span", undefined, readFiles < files ? `${t("explain.note")} · ${t("ana.partly", readFiles, files)}` : t("explain.note")));
-  if (points.length > 1) {
+  foot.append(el("span", undefined, readFiles < files ? `${t("ana.note")} · ${t("ana.partly", readFiles, files)}` : t("ana.note")));
+  if (points.length > 0) {
     const more = keepFocus(button("btn-text", open ? t("ana.less") : t("ana.points", points.length), () => {
       if (open) whole.delete(url);
       else whole.add(url);

@@ -12,6 +12,9 @@ import { t } from "../i18n";
 
 const SVG = "http://www.w3.org/2000/svg";
 
+/** A flask: only in the test build. */
+export const FLASK = "M6.2 2.6h3.6M6.9 2.6v3.9L3.6 12a1.2 1.2 0 0 0 1 1.8h6.8a1.2 1.2 0 0 0 1-1.8L9.1 6.5V2.6M5.2 10h5.6";
+
 /** A stroked 16 × 16 outline, one path. */
 export function icon(path: string, className = "icon"): SVGSVGElement {
   const svg = document.createElementNS(SVG, "svg");
@@ -274,6 +277,18 @@ export function textArea(label: string, max: number, placeholder = ""): TextArea
   input.addEventListener("input", () => { count.textContent = `${input.value.length}/${max}`; });
   root.append(input, count);
   return { root, input, count };
+}
+
+/** A paste longer than the field takes is refused, not cut: half a key is no longer known for one. */
+export function wholePaste(input: HTMLInputElement | HTMLTextAreaElement, refused: () => void): void {
+  input.addEventListener("beforeinput", (event) => {
+    if (!(event instanceof InputEvent) || !["insertFromPaste", "insertFromDrop"].includes(event.inputType)) return;
+    const text = event.data ?? event.dataTransfer?.getData("text/plain") ?? "";
+    const over = (input.selectionEnd ?? 0) - (input.selectionStart ?? 0);
+    if (input.value.length - over + text.length <= input.maxLength) return;
+    event.preventDefault();
+    refused();
+  });
 }
 
 /** A search box: a magnifier and the field. */

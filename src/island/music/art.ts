@@ -8,8 +8,14 @@ import { picture, tintRoll } from "./roll";
 
 const MOVE_MS = 620;
 const WORDS_MS = 380;
+/** The words come after the cover starts, one after the other (21/12), with a little spring. */
+const WORDS_AFTER_MS = 120;
+const WORDS_EACH_MS = 60;
+const SPRING = "cubic-bezier(0.22, 1.25, 0.36, 1)";
 /** When the song on changed in sight: its name slides in. */
 let changedAt = -Infinity;
+/** The island just opened on Music: a song that changed meanwhile is just there, once. */
+let still = false;
 const calm = (): boolean => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const art = el("span", "music-art");
@@ -22,6 +28,7 @@ let coming: { layer: HTMLElement; old: HTMLElement | null; from: DOMRect | undef
 let flying: HTMLElement | null = null;
 
 export const artNode = (): HTMLElement => art;
+export const artOpened = (quiet: boolean): void => void (still = quiet);
 export const glowNode = (): HTMLElement => glow;
 
 /** `key`: the song; `from`: where its cover was in the list; `empty`: what shows with no cover. */
@@ -62,12 +69,15 @@ function fade(layer: HTMLElement, old: HTMLElement | null): void {
 export function artDrawn(root: ParentNode | null, away: boolean): void {
   const now = coming;
   coming = null;
+  const quiet = still && root?.contains(art) === true;
+  if (quiet) still = false;
   glow.style.setProperty("--beat", `${-Math.round(performance.now() % 600_000)}ms`);
-  if (now?.old) changedAt = performance.now();
+  if (quiet) changedAt = -Infinity;
+  else if (now?.old) changedAt = performance.now();
   slideWords(root, away);
   if (!now) return;
   const { layer, old, from } = now;
-  if (!old || !root?.contains(art) || away || calm()) return void old?.remove();
+  if (!old || !root?.contains(art) || away || calm() || quiet) return void old?.remove();
   const here = art.getBoundingClientRect();
   // The island may be drawn larger or smaller than it is laid out.
   const scale = here.width / art.offsetWidth || 1;
@@ -84,9 +94,9 @@ export function artDrawn(root: ParentNode | null, away: boolean): void {
 /** The island draws the words anew each time: they go on from where they were. */
 function slideWords(root: ParentNode | null, away: boolean): void {
   const since = performance.now() - changedAt;
-  if (!root || since > WORDS_MS + 150 || away || calm()) return;
+  if (!root || since > WORDS_AFTER_MS + WORDS_EACH_MS + WORDS_MS || away || calm()) return;
   for (const [i, line] of root.querySelectorAll(".music-card .music-words > *").entries()) {
-    const moving = line.animate([{ opacity: 0, transform: "translateY(10px)" }, {}], { duration: WORDS_MS, delay: i * 50, easing: "ease-out", fill: "backwards" });
+    const moving = line.animate([{ opacity: 0, transform: "translateY(10px)" }, {}], { duration: WORDS_MS, delay: WORDS_AFTER_MS + i * WORDS_EACH_MS, easing: SPRING, fill: "backwards" });
     moving.currentTime = since;
   }
 }

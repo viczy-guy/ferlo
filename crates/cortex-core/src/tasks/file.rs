@@ -80,6 +80,11 @@ pub fn write(tasks: &Tasks) -> String {
                 if step.done { 'x' } else { ' ' },
                 step.text
             );
+            // Quoted one level in: Obsidian shows it under its step.
+            for line in step.note.lines() {
+                out += format!("    > {line}").trim_end();
+                out.push('\n');
+            }
         }
         let meta = Meta {
             id: task.id.clone(),
@@ -93,6 +98,16 @@ pub fn write(tasks: &Tasks) -> String {
         out += &format!("  {META}{} %%\n", meta.replace("%%", "%\\u0025"));
     }
     out
+}
+
+/// Indented under a step (four spaces, or a tab and more): a quote there is the step's.
+fn deep(raw: &str) -> bool {
+    let lead: usize = raw
+        .chars()
+        .take_while(|c| [' ', '\t'].contains(c))
+        .map(|c| if c == '\t' { 4 } else { 1 })
+        .sum();
+    lead >= 4
 }
 
 /// "- [ ] text" or "- [x] text"; "-" is called off, any other mark is still to do.
@@ -154,6 +169,19 @@ fn title(all: &str, checked: bool) -> Task {
     task
 }
 
+/// The name its line gives back: signs at its end ("Relatório 📅 2030-01-01")
+/// would be read as its day, never shown as one. `dated`: its own day follows.
+pub fn name(text: &str, dated: bool) -> String {
+    let day = if dated { " 📅 2000-01-01" } else { "" };
+    let read = title(&format!("{text}{day}"), false);
+    // Signs alone are its name.
+    if dated && read.day.is_none() {
+        text.to_owned()
+    } else {
+        read.title
+    }
+}
+
 pub fn read(text: &str) -> Tasks {
     let mut tasks = Tasks::default();
     // Whether the lines indented come under a task.
@@ -171,9 +199,21 @@ pub fn read(text: &str) -> Tasks {
                     task.told = meta.told;
                     task.links = meta.links;
                 }
+            } else if let Some(note) = line
+                .strip_prefix('>')
+                .filter(|_| deep(raw))
+                .and_then(|note| Some((note, task.steps.last_mut()?)))
+            {
+                let (note, step) = note;
+                let note = note.strip_prefix(' ').unwrap_or(note);
+                if !step.note.is_empty() || !note.is_empty() {
+                    step.note += note;
+                    step.note.push('\n');
+                }
             } else if let Some((done, text)) = checkbox(line) {
                 let text = text.to_owned();
-                task.steps.push(Step { text, done });
+                let note = String::new();
+                task.steps.push(Step { text, done, note });
             } else if !line.is_empty() {
                 let note = line.strip_prefix('>').unwrap_or(line);
                 let note = note.strip_prefix(' ').unwrap_or(note);

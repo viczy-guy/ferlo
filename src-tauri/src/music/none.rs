@@ -3,6 +3,8 @@
 use std::sync::mpsc::Sender;
 use std::time::Duration;
 
+use cortex_core::music::Lets;
+
 use super::Msg;
 
 pub fn listen(_: Sender<Msg>) {}
@@ -11,6 +13,9 @@ pub fn installed() -> bool {
 }
 pub fn running() -> bool {
     false
+}
+pub fn lets() -> Lets {
+    Lets::WouldAsk
 }
 pub fn bytes() -> Option<u64> {
     None

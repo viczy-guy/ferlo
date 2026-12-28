@@ -37,7 +37,7 @@ const calm = (): boolean => window.matchMedia("(prefers-reduced-motion: reduce)"
 export const time = (ms: number): string => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 
 const box = el("div", "roll");
-const back = button("btn-neutral roll-back", "", () => {
+const back = button("music-chip roll-back", "", () => {
   homeUntil = Date.now() + 600;
   centre(true);
 });
@@ -51,8 +51,9 @@ let on = -1;
 let coming: MusicRoll | null = null;
 let before: Before | null = null;
 let changed = false;
-/** Its section was just opened: the songs come in one after the other. */
+/** Its section was just opened: the songs come in one after the other; `still`, with the island opening, they are just there. */
 let opened = true;
+let still = false;
 let scrolled = 0;
 let keys: Element | null = null;
 /** The one you clicked, until it plays. */
@@ -172,8 +173,9 @@ export function setRoll(now: MusicRoll): void {
   coming = now;
 }
 /** Its section opened. */
-export function rollOpened(): void {
+export function rollOpened(quiet: boolean): void {
   opened = true;
+  still = quiet;
   // One that did not come is asked for again.
   for (const [url, src] of covers) if (src === null) covers.delete(url);
 }
@@ -327,8 +329,8 @@ export function rollDrawn(root: ParentNode | null, away: boolean): void {
       if (was.anchor && rows.includes(was.anchor.row)) box.scrollTop += topOf(was.anchor.row) - was.anchor.top;
       if (Date.now() < homeUntil) centre(true);
     }
-    if (first && !away && !calm()) comeIn();
-    else if (moves && was) slide(was);
+    if (first && !still && !away && !calm()) comeIn();
+    else if (moves && was && !first) slide(was);
     changed = opened = false;
     before = null;
   } else {

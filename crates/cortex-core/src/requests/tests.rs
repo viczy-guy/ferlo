@@ -110,6 +110,51 @@ fn a_review_is_read_from_its_structured_answer() {
 }
 
 #[test]
+fn a_review_now_needs_a_done_claude_request_with_its_changes_still_held() {
+    let mut record = Record::new(ID.into(), Agent::ClaudeCode, "", "/w", "x", 0);
+    record.state = RunState::Done;
+    record.files.push("/w/a.rs".into());
+    assert!(!record.can_review_now(), "its changes are gone");
+    record.changes = "+a\n".into();
+    // The reviewer's switch is off: your click asks it.
+    assert!(record.can_review_now());
+    let review = |state, points: Vec<Point>, dismissed| Review {
+        state,
+        points,
+        error: None,
+        dismissed,
+    };
+    let point = Point {
+        file: "a.rs".into(),
+        line: None,
+        text: "x".into(),
+    };
+    record.review = Some(review(ReviewState::Running, vec![], false));
+    assert!(!record.can_review_now());
+    record.review = Some(review(ReviewState::Done, vec![point.clone()], false));
+    assert!(!record.can_review_now(), "its points still wait");
+    record.review = Some(review(ReviewState::Done, vec![point], true));
+    assert!(record.can_review_now());
+    record.review = Some(review(ReviewState::Failed, vec![], false));
+    assert!(record.can_review_now());
+    let codex = Record {
+        agent: Agent::Codex,
+        ..record.clone()
+    };
+    assert!(!codex.can_review_now());
+    let plan = Record {
+        mode: Some(Mode::Plan),
+        ..record.clone()
+    };
+    assert!(!plan.can_review_now());
+    let running = Record {
+        state: RunState::Running,
+        ..record
+    };
+    assert!(!running.can_review_now());
+}
+
+#[test]
 fn only_a_done_claude_request_that_changed_files_with_the_reviewer_on_is_reviewed() {
     let mut record = Record::new(ID.into(), Agent::ClaudeCode, "", "/w", "x", 0);
     record.reviewer = true;
@@ -206,6 +251,22 @@ fn a_model_or_an_effort_is_a_plain_name_never_a_flag() {
     for bad in ["--max", "High", "a\"b", &"x".repeat(17)] {
         assert!(!valid_effort(bad), "{bad}");
     }
+}
+
+#[test]
+fn a_model_chosen_for_new_conversations_wins_over_the_last_one_picked() {
+    let mut last = Last::default();
+    last.remember(Agent::ClaudeCode, "sonnet", Mode::Plan, "high");
+    last.remember(Agent::Codex, "gpt-6.2-sol", Mode::Edits, "");
+    let kept = last.clone().starting_with(None, None);
+    assert_eq!(kept, last);
+    let chosen = last.clone().starting_with(Some("opus"), Some(""));
+    assert_eq!(
+        (chosen.claude_model.as_str(), chosen.codex_model.as_str()),
+        ("opus", "")
+    );
+    assert_eq!(chosen.claude_mode, Some(Mode::Plan));
+    assert_eq!(chosen.claude_effort, "high");
 }
 
 #[test]
@@ -327,6 +388,8 @@ fn claude_runs_in_the_normal_mode_with_ferlos_hooks_and_no_questions() {
     assert_eq!(args[0], "-p");
     assert_eq!(at("--permission-mode"), Some("manual"));
     assert_eq!(at("--output-format"), Some("stream-json"));
+    // Its words and code as it writes them, for the open conversation.
+    assert!(args.iter().any(|a| a == "--include-partial-messages"));
     assert_eq!(at("--disallowedTools"), Some("AskUserQuestion"));
     assert_eq!(at("--settings"), Some("{\"hooks\":{}}"));
     assert_eq!(at("--session-id"), Some(ID));
@@ -419,20 +482,29 @@ fn codex_runs_in_its_own_sandbox_in_the_folder_reading_standard_input() {
 
 #[test]
 fn codexs_mcp_servers_are_each_turned_off_and_an_unreadable_list_refuses() {
-    let list = r#"[{"name":"codex_app","enabled":false},{"name":"cua_repl","enabled":true},{"name":"node_repl"}]"#;
-    let names = codex_mcp_servers(list).unwrap();
-    assert_eq!(names, ["codex_app", "cua_repl", "node_repl"]);
-    let args = codex_args("", Mode::Edits, "", "/w", Start::New(ID), &names);
+    let list = r#"[{"name":"codex_app","enabled":false,"transport":{"type":"stdio"}},{"name":"cua_repl","enabled":true,"transport":{"type":"stdio"}},{"name":"docs","transport":{"type":"streamable_http"}}]"#;
+    let servers = codex_mcp_servers(list).unwrap();
+    let names: Vec<&str> = servers.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names, ["codex_app", "cua_repl", "docs"]);
+    let args = codex_args("", Mode::Edits, "", "/w", Start::New(ID), &servers);
     for name in &names {
         assert!(
             args.contains(&format!("mcp_servers.{name}.enabled=false")),
             "{name}"
         );
     }
+    // A plugin's program is not in config.toml: it gets a command, so Codex still reads its settings.
+    assert!(args.contains(&r#"mcp_servers.cua_repl.command="false""#.to_owned()));
+    assert!(!args
+        .iter()
+        .any(|a| a.starts_with("mcp_servers.docs.command")));
     assert_eq!(codex_mcp_servers("[]"), Some(Vec::new()));
     assert_eq!(
         codex_mcp_servers(r#"{"servers":[{"name":"x"}]}"#),
-        Some(vec!["x".into()])
+        Some(vec![McpServer {
+            name: "x".into(),
+            stdio: false
+        }])
     );
     assert_eq!(codex_mcp_servers("not json"), None);
     assert_eq!(codex_mcp_servers(r#"[{"name":"bad name"}]"#), None);

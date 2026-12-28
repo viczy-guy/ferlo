@@ -1,6 +1,8 @@
-// What the search of the island's Settings finds (#311). Run by `npm run
-// check`; Node strips the types of the file it imports.
+// What the search of the island's Settings finds (#311), and that Ferlo can
+// change by asking every setting Rust lets the model pick (23/12). Run by
+// `npm run check`; Node strips the types of the file it imports.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import { find } from "../src/settings/find.ts";
 
@@ -25,4 +27,11 @@ assert.deepEqual(names("cor"), ["Cor principal", "Avisos e sons"]);
 assert.deepEqual(names("xyz"), []);
 assert.deepEqual(names("  "), []);
 assert.equal(names("a", 2).length, 2, "no more than asked for");
+
+const text = (path) => readFileSync(path, "utf8");
+const keysIn = (source, list, each) => [...source.slice(source.indexOf(list)).split(/^[\]}];/m)[0].matchAll(each)].map(([, key]) => key).sort();
+const inRust = keysIn(text("crates/cortex-core/src/talk/settings.rs"), "SETTINGS", /^ {4}\(?\s*"(\w+)",/gm);
+const inTalk = keysIn(text("src/island/talk/own.ts"), "const SETTINGS", /^ {2}(\w+): /gm);
+assert.ok(inRust.length >= 47, `only ${inRust.length} read from Rust's list`);
+assert.deepEqual(inTalk, inRust, "own.ts and cortex_core::talk::settings have the same settings");
 console.log("settings: ok");

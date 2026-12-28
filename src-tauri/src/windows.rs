@@ -1,21 +1,19 @@
-//! The windows besides the island: Settings, the opening (splash) and What's
-//! new, and when the island first shows.
+//! The window besides the island: the opening (splash) and What's new. And
+//! when the island first shows, or opens on a place asked for outside it.
 
 use tauri::{AppHandle, Emitter, Manager};
 
-use crate::{language, prefs, state, updates};
 #[cfg(target_os = "macos")]
 use crate::{macos, server};
+use crate::{state, updates};
 
-/// The places Settings can be opened at, besides where it was left: any of
-/// its parts (`SETTINGS_PAGES` in src/shared/ipc.ts), as What's new's "See
+/// The places Settings can be opened at from outside the island: any of
+/// its parts (`SettingsPage` in src/shared/ipc.ts), as What's new's "See
 /// where it is" (#265) and the menu-bar item's suggestion (#250) do.
-/// "problem": a suggestion with the failed update written in it (#265);
-/// "crash": with when and where Ferlo stopped by itself (#305).
-pub(crate) const SETTINGS_PLACES: [&str; 16] = [
+/// "problem": a suggestion with the failed update written in it (#265).
+pub(crate) const SETTINGS_PLACES: [&str; 17] = [
     "problem",
-    "crash",
-    "overview",
+    "you",
     "notices",
     "island",
     "look",
@@ -24,13 +22,15 @@ pub(crate) const SETTINGS_PLACES: [&str; 16] = [
     "about",
     "tasks",
     "agents",
+    "ai",
     "reviewer",
     "github",
     "cleanup",
     "music",
+    "notes",
     "suggestion",
 ];
-/// An open Settings window hears where to go.
+/// The island hears where in its Settings to open; `null`, where they were left.
 pub(crate) const SETTINGS_AT_EVENT: &str = "cortex://settings-at";
 /// The island hears which tab to open on (#265).
 pub(crate) const ISLAND_SHOW_EVENT: &str = "cortex://island-show";
@@ -50,83 +50,31 @@ pub(crate) fn island_show(app: AppHandle, tab: String) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+/// The island opens on its Settings, as a click would: from What's new and a
+/// failed update (#265).
 #[tauri::command]
-pub(crate) async fn open_settings(app: AppHandle, at: Option<String>) -> Result<(), String> {
+pub(crate) fn open_settings(app: AppHandle, at: Option<String>) -> Result<(), String> {
     if at
         .as_deref()
         .is_some_and(|at| !SETTINGS_PLACES.contains(&at))
     {
         return Err("Unknown place.".into());
     }
-    let open = app.get_webview_window("settings").is_some();
-    show_settings(app.clone(), at.as_deref()).await?;
-    if let Some(at) = at.filter(|_| open) {
-        let _ = app.emit_to("settings", SETTINGS_AT_EVENT, at);
+    if app.get_webview_window("island").is_none() {
+        return Err("No island.".into());
     }
-    Ok(())
+    app.emit_to("island", SETTINGS_AT_EVENT, at)
+        .map_err(|e| e.to_string())
 }
 
-/// Another language (#154): what Rust draws follows; the webviews hear it
-/// through the island preferences.
-pub fn show_language(app: &AppHandle, lang: &str) {
-    if let Some(window) = app.get_webview_window("settings") {
-        let _ = window.set_title(language::settings_title(lang));
+/// The same from the menu bar, or Ferlo opened again: whoever asks may not
+/// see the island, so it is made sure to be drawn (#115).
+#[cfg(target_os = "macos")]
+pub(crate) fn call_settings(app: &AppHandle, at: Option<&str>) {
+    if let Err(err) = open_settings(app.clone(), at.map(str::to_owned)) {
+        eprintln!("cortex: Settings did not open: {err}");
     }
-    #[cfg(target_os = "macos")]
-    macos::set_menu_bar_language(app, lang);
-}
-
-/// Open (or bring forward) the Settings window. Async on purpose: creating a
-/// window from a sync command deadlocks on Windows.
-pub(crate) async fn show_settings(app: AppHandle, at: Option<&str>) -> Result<(), String> {
-    if let Some(window) = app.get_webview_window("settings") {
-        window.unminimize().map_err(|e| e.to_string())?;
-        window.show().map_err(|e| e.to_string())?;
-        return window.set_focus().map_err(|e| e.to_string());
-    }
-    // A background (accessory) app cannot bring a window in front of the app
-    // the user is working in. Cortex is a regular app — Dock icon, Cmd-Tab —
-    // for as long as Settings is open, and goes back to the background after.
-    #[cfg(target_os = "macos")]
-    let _ = app.set_activation_policy(tauri::ActivationPolicy::Regular);
-
-    let builder = tauri::WebviewWindowBuilder::new(
-        &app,
-        "settings",
-        tauri::WebviewUrl::App(
-            match at {
-                Some(at) => format!("settings.html?at={at}"),
-                None => "settings.html".to_owned(),
-            }
-            .into(),
-        ),
-    )
-    .title(language::settings_title(language::current(&prefs::load())))
-    // A 220-point sidebar beside a 680-point page (#244).
-    .inner_size(880.0, 640.0)
-    .min_inner_size(720.0, 500.0)
-    .resizable(true)
-    .center()
-    .focused(true);
-    // The three buttons over the sidebar's glass, with no title bar of their
-    // own: the page's top strips drag the window (`data-tauri-drag-region`).
-    #[cfg(target_os = "macos")]
-    let builder = builder
-        .title_bar_style(tauri::TitleBarStyle::Overlay)
-        .hidden_title(true);
-    let window = builder.build().map_err(|e| e.to_string())?;
-
-    #[cfg(target_os = "macos")]
-    {
-        let handle = app.clone();
-        window.on_window_event(move |event| {
-            if matches!(event, tauri::WindowEvent::Destroyed) {
-                let _ = handle.set_activation_policy(tauri::ActivationPolicy::Accessory);
-            }
-        });
-    }
-
-    window.set_focus().map_err(|e| e.to_string())
+    check_island(app.clone(), std::time::Duration::ZERO);
 }
 
 /// Started by a recovery a few minutes ago: no opening screen, and no
@@ -226,28 +174,6 @@ fn check_island_unless(
             handle.cleanup_before_exit();
             tauri::process::restart(&env);
         });
-    });
-}
-
-/// Open Settings at a place (`SETTINGS_PLACES`), from Rust, outside a command:
-/// the menu bar's "Send a suggestion…", and the dev aid.
-#[cfg(any(target_os = "macos", debug_assertions))]
-pub(crate) fn spawn_open_settings_at(app: AppHandle, at: &str) {
-    let at = Some(at.to_owned());
-    tauri::async_runtime::spawn(async move {
-        if let Err(err) = open_settings(app, at).await {
-            eprintln!("cortex: settings window failed: {err}");
-        }
-    });
-}
-
-/// Open Settings from Rust, outside a command.
-#[cfg(any(target_os = "macos", debug_assertions))]
-pub(crate) fn spawn_open_settings(app: AppHandle) {
-    tauri::async_runtime::spawn(async move {
-        if let Err(err) = show_settings(app, None).await {
-            eprintln!("cortex: settings window failed: {err}");
-        }
     });
 }
 

@@ -50,6 +50,8 @@ let drawn = 0;
 let wantKeys = false;
 /** The conversation the one started goes on with (#262); none, your shell. */
 let resuming: TerminalResume | null = null;
+/** The conversation whose folder your shell is in (25/12); none, your home. */
+let at: TerminalResume | null = null;
 let redraw: () => void = () => {
   /* Set by the box. */
 };
@@ -57,8 +59,8 @@ let redraw: () => void = () => {
 export const terminalState = (): Status["state"] => status.state;
 export const terminalError = (): string => (status.state === "failed" ? status.error : "");
 
-/** Your click: the shell starts once the box is drawn; with `resume`, the agent going on with that conversation (#262). */
-export function startTerminal(onChange: () => void, resume: TerminalResume | null = null): void {
+/** Your click: the shell starts once the box is drawn; with `resume`, the agent going on with that conversation (#262); with `folderOf`, in that one's folder. */
+export function startTerminal(onChange: () => void, resume: TerminalResume | null = null, folderOf: TerminalResume | null = null): void {
   redraw = onChange;
   if (status.state === "starting" || status.state === "on") return;
   dispose();
@@ -66,6 +68,7 @@ export function startTerminal(onChange: () => void, resume: TerminalResume | nul
   early = [];
   drawn = 0;
   resuming = resume;
+  at = folderOf;
   status = { state: "starting", asked: false };
   if (lib) return;
   const mine = session;
@@ -81,6 +84,13 @@ export function startTerminal(onChange: () => void, resume: TerminalResume | nul
 
 /** The conversation the terminal goes on with, if that is what it runs. */
 export const terminalResuming = (): TerminalResume | null => resuming;
+/** The conversation in whose folder your shell started, if it did. */
+export const terminalAt = (): TerminalResume | null => (status.state === "off" ? null : at);
+
+/** Typed for you, to read and press Enter: Rust made it, one line with no end of its own. */
+export function typeInTerminal(text: string): void {
+  if (!/\p{Cc}/u.test(text)) send(text);
+}
 
 /** Your "End": the shell is hung up; the next click starts a new one. */
 export function endTerminal(): void {
@@ -117,7 +127,7 @@ export function terminalDrawn(takeFocus: boolean): void {
     const mine = session;
     api.terminalOpen(xterm.cols, xterm.rows, (message) => {
       if (mine === session) take(xterm, message);
-    }, resuming).then((id) => {
+    }, resuming, at).then((id) => {
       if (mine !== session) {
         void api.terminalClose(id).catch(() => { /* It ends with Ferlo. */ });
         return;
@@ -173,7 +183,7 @@ function open(node: HTMLElement, { Term, Fit }: NonNullable<typeof lib>): Termin
     cursorBlink: true,
     scrollback: 3000,
     theme: {
-      background: token("--surface-solid", "#111318"),
+      background: token("--terminal-bg", "#07080b"),
       foreground: token("--text", "#ebeef5"),
       cursor: token("--text", "#ebeef5"),
       // The brand color, a third opaque (`#rrggbb` + alpha).

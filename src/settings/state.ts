@@ -1,10 +1,9 @@
 /**
- * What Settings has loaded (#244), shared by its parts: the Overview, the
- * sidebar and the island's list read all of it, each part keeps its own up to
- * date and calls `changed()`. And how a part changes a setting (`apply`).
+ * What Settings has loaded (#244), shared by its parts: the list
+ * reads all of it, each part keeps its own up to date and calls `changed()`. And how a part changes a setting (`apply`).
  */
 
-import type { AlwaysRule, AutostartStatus, GithubStatus, HooksStatus, IslandPrefs, MusicSite, RequestsView, SettingsPage, UpdateStatus } from "../shared/ipc";
+import type { AlwaysRule, AutostartStatus, GithubStatus, HooksStatus, IslandPrefs, MusicSite, RequestsView, UpdateStatus } from "../shared/ipc";
 import { fromRust } from "../shared/i18n";
 import { saved, setText } from "../shared/ui/kit";
 
@@ -41,12 +40,12 @@ export const forget = (): void => {
   watchers = [];
 };
 
-let goTo: (id: SettingsPage) => void = () => undefined;
-/** The window's or the island's own: opens a part, in sight. */
-export const setGo = (go: (id: SettingsPage) => void): void => {
-  goTo = go;
+let tour: (() => void) | null = null;
+/** The island's own (22/12): its tour of what is new, again. */
+export const setTour = (start: () => void): void => {
+  tour = start;
 };
-export const go = (id: SettingsPage): void => goTo(id);
+export const tourHere = (): (() => void) | null => tour;
 
 let aside: () => () => void = () => () => undefined;
 /** The island steps aside for a question of the system, which it would cover; what it gives back brings it in again. */

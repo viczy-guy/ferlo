@@ -1,6 +1,6 @@
 /**
- * What both of Settings' places read and hear (#311): its window once, and
- * the island once its section is opened. Each part is told of its own.
+ * What Settings read and hear, once their section is opened (#311). Each part
+ * is told of its own.
  */
 
 import { getVersion } from "@tauri-apps/api/app";
@@ -22,7 +22,10 @@ import { showReviewer } from "./pages/reviewer";
 import { extensionsWaiting, loadExtensions } from "./pages/skills";
 import { drawCleanup } from "./pages/cleanup";
 import { drawMusic } from "./pages/music";
+import { drawNotes } from "./pages/notes";
 import { drawTasks } from "./pages/tasks";
+import { drawAi } from "./pages/ai";
+import { drawYou } from "./pages/you";
 import { changed, S } from "./state";
 
 /** Everything the island's preferences draw. */
@@ -31,6 +34,9 @@ function drawPrefs(): void {
   drawIsland();
   drawNotices();
   drawTasks();
+  drawAi();
+  drawYou();
+  drawNotes();
   drawCleanup();
   drawMusic();
   drawGeneral();
@@ -41,6 +47,8 @@ function showRequests(view: RequestsView): void {
   S.requests = view;
   drawAgentsFound();
   showReviewer();
+  // The agents' menus of models, for the one a new conversation starts with.
+  drawAi();
 }
 
 /**

@@ -1,24 +1,26 @@
 /**
  * Settings inside the island (#311): how things are on a line, a search that
- * leads to the very setting, and a card per subject. The pages are the same
- * as its window's (`src/settings/parts.ts`), built when the section first
- * opens. Unlike the other sections, it is one node kept across the island's
+ * leads to the very setting, and a card per subject. The pages
+ * (`src/settings/parts.ts`) are built when the section first opens. Unlike the other sections, it is one node kept across the island's
  * draws: what you are typing, picking or scrolling there is never cut short.
  */
 
 import { button, el } from "../../shared/dom";
 import { type Language, language, setLanguage, t } from "../../shared/i18n";
-import { api, type SettingsPage } from "../../shared/ipc";
+import { api, type Protection, type SettingsPage } from "../../shared/ipc";
+import { keepPace } from "../../shared/mascot-layers";
 import { dropMascots, lookAgain } from "../../shared/mascot-moments";
 import { icon, searchField } from "../../shared/ui/kit";
 import { find, type Line } from "../../settings/find";
 import { cameForward, drawAll, loadSettings } from "../../settings/load";
-import { focusSuggestion, writeCrash } from "../../settings/pages/suggestion";
+import { setAiFaces } from "../../settings/pages/ai";
+import { face as jiraFace } from "../jira/face";
+import { agentIcon } from "../notch";
+import { botFace } from "../notes/bot";
+import { focusSuggestion, writeCrash, writeProblem } from "../../settings/pages/suggestion";
 import { CARD_ICONS, cardOf, cardPage, CARDS, cardShown, type CardId, partsOf, toPart } from "../../settings/parts";
-import { forget, onChange, S, setAside, setGo } from "../../settings/state";
+import { forget, onChange, S, setAside } from "../../settings/state";
 
-/** The island's own cards: how things are is already the line on top. */
-const ISLAND_CARDS = CARDS.filter((card): card is Exclude<CardId, "overview"> => card !== "overview");
 /** Lines a search shows, at most. */
 const MOST = 12;
 /** As the `found` animation lasts in settings.css. */
@@ -29,12 +31,57 @@ interface Hooks {
   open: () => void;
   /** The island folds, for a question of the system to be seen; what it gives back opens it here again. */
   aside: () => () => void;
+  /** Agents › Security, where the protection lives (21/12). */
+  protection?: () => void;
 }
 let hooks: Hooks = { open: () => undefined, aside: () => () => undefined };
 export const setSettingsHooks = (with_: Hooks): void => {
   hooks = with_;
   setAside(with_.aside);
 };
+
+// Inteligência's rows with the faces the island has.
+setAiFaces({
+  bot: () => botFace(22),
+  jira: () => jiraFace(22),
+  reviewer: () => tile("reviewer"),
+  agent: (agent) => agentIcon(agent),
+});
+
+/** The protection's card (21/12): its page is Agents › Security. */
+const SHIELD = "M8 1.8l5 1.9v3.9c0 3.1-2.1 5.6-5 6.6-2.9-1-5-3.5-5-6.6V3.7z";
+/** "3 blocked · 4 ask", over every note's rules; `null` until read. */
+let guarded: { blocked: number; asks: number } | null = null;
+
+function protectionCard(): HTMLElement {
+  const card = button("set-card", "", () => hooks.protection?.());
+  card.dataset.card = "protection";
+  const face = el("span", "side-icon");
+  face.dataset.card = "protection";
+  face.append(icon(SHIELD));
+  const text = el("span", "set-words");
+  text.append(el("b", undefined, t("card.protection")), el("small", "set-guarded", t("card.protection.about")));
+  card.append(face, text);
+  return card;
+}
+
+const counted = (notes: Protection): { blocked: number; asks: number } => {
+  const levels = notes.notes.flatMap((note) => Object.values(note.rules));
+  return { blocked: levels.filter((l) => l === "block").length, asks: levels.filter((l) => l === "ask").length };
+};
+
+/** The protection read again: its card says what it holds back. */
+function readProtection(): void {
+  void api.protectionNotes().then((notes) => {
+    guarded = counted(notes);
+    drawGuarded();
+  }, () => { /* The card keeps what it is for. */ });
+}
+
+function drawGuarded(): void {
+  const small = built?.cards.querySelector(".set-guarded");
+  if (small) small.textContent = guarded ? t("card.protection.count", guarded.blocked, guarded.asks) : t("card.protection.about");
+}
 
 interface Built {
   host: HTMLElement;
@@ -71,12 +118,7 @@ function build(): Built {
   const head = el("div", "main-head");
   const words = el("div");
   words.append(el("h2", undefined, t("tabs.settings")), el("p", undefined, t("set.about")));
-  const failed = el("p", "set-failed");
-  failed.setAttribute("role", "alert");
-  const inWindow = button("btn-neutral set-window", t("set.window"), () => {
-    api.openSettings().then(() => { failed.textContent = ""; }, () => { failed.textContent = t("set.notOpen"); });
-  });
-  head.append(words, inWindow);
+  head.append(words);
   const status = el("div", "set-status");
   const { box, input } = searchField(t("nav.search"), draw);
   const field = el("div", "kit");
@@ -84,7 +126,7 @@ function build(): Built {
   const found = el("div", "set-found");
   found.setAttribute("role", "status");
   const cards = el("div", "set-cards");
-  cards.append(...ISLAND_CARDS.map((id) => {
+  cards.append(...CARDS.flatMap((id) => {
     const card = button("set-card", "", () => open(id));
     card.dataset.card = id;
     const name = el("b", undefined, t(`card.${id}`));
@@ -92,9 +134,10 @@ function build(): Built {
     const text = el("span", "set-words");
     text.append(name, el("small", undefined, t(`card.${id}.about`)));
     card.append(tile(id), text);
-    return card;
+    // Proteção after Inteligência, as the prototype lists them.
+    return id === "ai" && hooks.protection ? [card, protectionCard()] : [card];
   }));
-  list.append(head, failed, status, field, found, cards);
+  list.append(head, status, field, found, cards);
   // Enter opens the first line found; Esc empties the field, then lets the keys go.
   input.addEventListener("keydown", (event) => {
     if (event.isComposing) return;
@@ -110,7 +153,7 @@ function build(): Built {
   const page = el("div", "kit set-page");
   const back = button("btn-ghost set-back", `‹ ${t("tabs.settings")}`, () => void settingsEscape());
   page.append(back);
-  const pages = new Map<CardId, HTMLElement>(ISLAND_CARDS.map((id) => [id, cardPage(id)]));
+  const pages = new Map<CardId, HTMLElement>(CARDS.map((id) => [id, cardPage(id)]));
   page.append(...pages.values());
   // Esc in one of their fields lets the keys go: the next one goes back to the list.
   page.addEventListener("keydown", (event) => {
@@ -125,9 +168,10 @@ function build(): Built {
   host.addEventListener("change", (event) => { if (isPalette(event.target)) picking = false; });
   built = { host, above, list, status, search: input, cards, found, page, back, pages, language: language() };
   onChange(drawStatus);
-  setGo(go);
   draw();
   drawStatus();
+  drawGuarded();
+  readProtection();
   return built;
 }
 
@@ -185,7 +229,7 @@ function lines(): Setting[] {
       const [cardName, name] = [t(`card.${card}`), t(`nav.${id}`)];
       const place = cardName === name ? name : `${cardName} › ${name}`;
       const words = `${cardName} ${name} ${t(`nav.words.${id}`)}`;
-      all.push({ node: part, card, part: id, place: cardName === name && card !== "overview" ? t(`card.${card as (typeof ISLAND_CARDS)[number]}.about`) : cardName, title: name, about: words, around: "" });
+      all.push({ node: part, card, part: id, place: cardName === name ? t(`card.${card}.about`) : cardName, title: name, about: words, around: "" });
       const seen = new Set([name]);
       for (const title of part.querySelectorAll<HTMLElement>(".section-head h2, .row-title")) {
         const gone = title.closest("[hidden]");
@@ -232,10 +276,7 @@ export function settingsList(): void {
   if (from) built.cards.querySelector<HTMLElement>(`[data-card="${from}"]`)?.focus({ preventScroll: true });
 }
 
-function go(part: SettingsPage): void {
-  if (part === "overview") settingsList();
-  else open(cardOf(part), part);
-}
+const go = (part: SettingsPage): void => open(cardOf(part), part);
 
 /** How things are: what is missing is in amber, and each leads to its page. */
 function drawStatus(): void {
@@ -253,7 +294,9 @@ function drawStatus(): void {
   }
   if (version) {
     if (updates?.state === "ready") say("warn", t("set.updateReady", updates.version ?? ""), "general");
-    else say(updates?.state === "idle" ? "ok" : "off", updates?.state === "idle" ? t("side.upToDate", version) : `v${version}`, "general");
+    // Not answered on the first steps (#264): its switch is there.
+    else if (updates && updates.state !== "unsupported" && updates.enabled === null) say("warn", t("set.updatesAsk"), "general");
+    else say(updates?.state === "idle" ? "ok" : "off", updates?.state === "idle" ? t("set.upToDate", version) : `v${version}`, "general");
   }
   built.status.replaceChildren(...all);
 }
@@ -275,7 +318,14 @@ export function settingsNode(above: HTMLElement[]): HTMLElement {
   }
   built!.above.replaceChildren(...above);
   built!.above.hidden = above.length === 0;
+  // The island takes it to its new parents: its mascots and rings go on, not over.
+  keepPace(built!.host);
   return built!.host;
+}
+
+/** Back from "Minimize", up to half an hour later (27/12): the page it was on, not the cards. */
+export function settingsBack(): void {
+  touched = Date.now();
 }
 
 /** In the island again: where it was left, with what may have changed meanwhile. */
@@ -283,6 +333,7 @@ export function settingsShown(): void {
   if (!built) return;
   if (Date.now() - touched > KEPT_MS) settingsList();
   else built.host.scrollTop = top;
+  readProtection();
   if (shown) cardShown(shown);
   cameForward();
   lookAgain();
@@ -304,11 +355,13 @@ window.addEventListener("focus", () => void window.setTimeout(() => {
   if (document.hasFocus()) picking = false;
 }, 500));
 
-/** The island opens here, on a part; "crash": with how Ferlo stopped, written for you to read and send. */
-export async function settingsAt(place: SettingsPage | "crash"): Promise<void> {
+/** The island opens here, on a part, or where it was left (`null`); "crash" and "problem": with how Ferlo stopped or the update failed, written for you to read and send. */
+export async function settingsAt(place: SettingsPage | "crash" | "problem" | null): Promise<void> {
   settingsNode([]);
   hooks.open();
-  go(place === "crash" ? "suggestion" : place);
+  if (place === null) return;
+  go(place === "crash" || place === "problem" ? "suggestion" : place);
   if (place === "suggestion") focusSuggestion();
   if (place === "crash") await writeCrash();
+  if (place === "problem") await writeProblem();
 }

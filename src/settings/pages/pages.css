@@ -1,6 +1,6 @@
 /*
- * What only Settings' pages draw (#151, #244), over the pieces of kit.css:
- * in its window and, the same, in the island's section (#311). Like the
+ * What only Settings' pages draw (#151, #244), over the pieces of kit.css,
+ * in the island's section (#311). Like the
  * kit's, each rule holds only under `.kit`, so none reaches the island.
  */
 
@@ -25,24 +25,8 @@
 
 /* ---- The mascot at its moments (src/shared/mascot-moments.ts) ---------------- */
 /* A mascot that rests in white rests in the text's color on a window. */
-.mascot-plain :is(.m-host-brand, .m-host-hero, .m-host-about, .m-host-done) .m3d { color: var(--text); }
+.mascot-plain :is(.m-host-about, .m-host-done) .m3d { color: var(--text); }
 :where(.kit) .won { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px; }
-
-/* ---- Overview ------------------------------------------------------------ */
-:where(.kit) .hero { display: flex; align-items: center; gap: 16px; padding: 16px 16px 24px; border: 1px solid var(--border); border-radius: var(--radius-md); background: linear-gradient(120deg, color-mix(in srgb, var(--brand) 16%, var(--bg-card)), var(--bg-card) 60%); }
-:where(.kit) .hero-text { flex: 1; min-width: 0; }
-:where(.kit) .hero h2 { font-size: var(--text-lg); letter-spacing: -0.01em; }
-:where(.kit) .hero p { color: var(--text-2); font-size: var(--text-sm); }
-:where(.kit) .progress { height: 6px; margin-top: 12px; overflow: hidden; border-radius: var(--radius-full); background: var(--bg-inset); }
-:where(.kit) .progress i { display: block; height: 100%; border-radius: var(--radius-full); background: var(--accent); box-shadow: var(--glow); }
-:where(.kit) .check { display: grid; place-items: center; width: 20px; height: 20px; flex: none; border: 1.5px solid var(--border-strong); border-radius: 50%; color: transparent; font-size: var(--text-xs); font-weight: 800; }
-:where(.kit) .check.done { border-color: var(--ok); background: var(--ok); color: var(--bg-card-solid); }
-:where(.kit) .tiles { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
-:where(.kit) .tile-card { display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-card); box-shadow: var(--shadow-card); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-:where(.kit) .tile-card:hover { border-color: var(--border-strong); }
-:where(.kit) .tile-card > span { color: var(--text-2); font-size: var(--text-sm); }
-:where(.kit) .tile-card strong { font-weight: 600; overflow-wrap: anywhere; }
-:where(.kit) .tile-card .badge { align-self: flex-start; }
 
 /* ---- About ------------------------------------------------------------- */
 :where(.kit) .about { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 0 12px; text-align: center; }
@@ -54,6 +38,8 @@
 /* About → Send a suggestion (#250) */
 :where(.kit) .sug-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
 :where(.kit) .sug-label { color: var(--text-2); font-size: var(--text-sm); }
+:where(.kit) .you-foot { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
+:where(.kit) .you-foot > .error-line { flex: 1; margin: 0; }
 :where(.kit) .sug-foot { display: flex; justify-content: space-between; gap: 12px; margin-top: 4px; color: var(--text-2); font-size: var(--text-sm); }
 :where(.kit) .sug-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
@@ -121,6 +107,36 @@
 :where(.kit) .volume { width: 160px; accent-color: var(--accent); }
 :where(.kit) .volume-value { width: 36px; color: var(--text-2); font-size: var(--text-sm); font-variant-numeric: tabular-nums; text-align: right; }
 
+/* ---- The mascot's screen (23/12) ------- */
+:where(.kit) .studio-stage { position: relative; display: grid; place-items: center; height: 320px; overflow: hidden; background: radial-gradient(ellipse at 50% 88%, color-mix(in srgb, var(--cube-body) 24%, transparent), transparent 60%); }
+/* Its cube leans further toward the mouse than on the island. */
+:where(.kit) .studio-stage .m-host-studio { position: relative; margin-top: 56px; }
+:where(.kit) .studio-stage .m-host-studio .m-cube { --a: 2.2; }
+:where(.kit) .studio-floor { position: absolute; bottom: 30px; left: 50%; width: 190px; height: 24px; border-radius: 50%; background: radial-gradient(closest-side, var(--figure-shadow), transparent); translate: -50% 0; }
+:where(.kit) .studio-mini { position: absolute; top: 10px; left: 50%; z-index: 1; display: grid; justify-items: center; gap: 4px; translate: -50% 0; }
+:where(.kit) .studio-mini small, :where(.kit) .studio-name { color: var(--text-2); font-size: var(--text-xs); }
+:where(.kit) .studio-mini .pill { padding: 0 12px 0 8px; }
+:where(.kit) .studio-word { color: var(--snow); font-size: var(--text-xs); white-space: nowrap; }
+:where(.kit) .studio-name { position: absolute; right: 0; bottom: 8px; left: 0; margin: 0; text-align: center; }
+:where(.kit) .studio-stage .studio-arrow { position: absolute; top: 50%; z-index: 1; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border-radius: 50%; font-size: var(--text-lg); translate: 0 -50%; }
+:where(.kit) .studio-arrow.before { left: 16px; }
+:where(.kit) .studio-arrow.after { right: 16px; }
+:where(.kit) .studio-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; padding: 10px 12px; }
+:where(.kit) .studio-pane { padding: 4px 14px 14px; }
+:where(.kit) .studio-flat { text-align: center; }
+:where(.kit) .mascots.studio-hats .choice .preview { height: 64px; padding-top: 18px; }
+/* A flat drawing says its state in color, as on the island. */
+:where(.kit) .m-host[data-state="work"] .m3d:not(.m-cube) { color: var(--cube-work); }
+:where(.kit) .m-host[data-state="wait"] .m3d:not(.m-cube) { color: var(--cube-wait); }
+:where(.kit) .m-host[data-state="fail"] .m3d:not(.m-cube) { color: var(--cube-fail); }
+:where(.kit) .studio-flakes { position: absolute; inset: 0 20%; pointer-events: none; }
+:where(.kit) .studio-flakes i { position: absolute; width: 4px; height: 4px; border-radius: 1px; background: var(--snow); opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  :where(.kit) .studio-flakes i { animation: s-flake linear infinite; }
+}
+.hidden-page .studio-flakes i { animation-play-state: paused; }
+@keyframes s-flake { from { opacity: 0; transform: translateY(-20px); } 15% { opacity: 0.9; } to { opacity: 0; transform: translateY(190px); } }
+
 /* ---- Personalization: the gallery, and the closed island in each preview ------- */
 :where(.kit) .choices.mascots { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
 :where(.kit) .mascots .choice { align-items: center; padding: 12px 4px 8px; }
@@ -136,38 +152,3 @@
 :where(.kit) .pill { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; width: 112px; height: 28px; border-radius: 0 0 14px 14px; background: var(--notch); --mascot-hole: var(--notch); }
 :where(.kit) .pill.wide { width: auto; height: 32px; padding: 0 6px 0 8px; border-radius: 14px; }
 :where(.kit) .say { padding: 2px 8px; border-radius: 6px; background: var(--brand); color: var(--tag-text); font-size: var(--text-xs); font-weight: 700; white-space: nowrap; }
-:where(.kit) .agent-dot { display: grid; place-items: center; width: 14px; height: 14px; border-radius: 4px; color: var(--tag-text); font-size: 9px; font-weight: 800; }
-:where(.kit) .agent-claude { background: var(--agent-claude-code); }
-:where(.kit) .agent-codex { background: var(--agent-codex); }
-:where(.kit) .agent-gemini { background: var(--agent-gemini); }
-:where(.kit) .agent-term { background: var(--state-idle); }
-:where(.kit) .ring { position: relative; display: grid; place-items: center; width: 20px; height: 20px; }
-:where(.kit) .ring::before { content: ""; position: absolute; inset: 0; border: 2px solid var(--ring-track); border-top-color: var(--agent-claude-code); border-radius: 50%; }
-:where(.kit) .ring .agent-dot { width: 12px; height: 12px; }
-/* The light goes round the island's edge, under it: drawn inside its preview. */
-:where(.kit) .pills .preview { isolation: isolate; }
-:where(.kit) .pill.light::before { content: ""; position: absolute; inset: -2px; z-index: -1; border-radius: 0 0 16px 16px; background: conic-gradient(from var(--sweep, 0deg), transparent 0 70%, var(--agent-claude-code) 85%, transparent 100%); }
-:where(.kit) .work-dots { display: flex; gap: 3px; }
-:where(.kit) .work-dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--agent-claude-code); }
-:where(.kit) .work-dots i:nth-child(2) { background: var(--agent-codex); }
-:where(.kit) .box-prev { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-:where(.kit) .box-row { display: flex; gap: 4px; }
-:where(.kit) .box-field { display: flex; align-items: center; width: 96px; height: 14px; padding-left: 3px; border: 1px solid var(--border-strong); border-radius: 5px; background: var(--bg-card-solid); }
-:where(.kit) .fan { position: relative; width: 110px; height: 60px; }
-:where(.kit) .fan .pill { position: absolute; top: 0; left: 50%; width: 60px; height: 18px; translate: -50% 0; }
-:where(.kit) .fan .agent-dot { position: absolute; }
-:where(.kit) .fan .agent-claude { top: 24px; left: 18px; }
-:where(.kit) .fan .agent-codex { top: 36px; left: 48px; }
-:where(.kit) .fan .agent-gemini { top: 24px; left: 78px; }
-@property --sweep { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
-/* The previews move only while picked or pointed at: a still page costs nothing. */
-@media (prefers-reduced-motion: no-preference) {
-  :where(.kit) .choice:is([aria-checked="true"], :hover) .ring::before { animation: s-spin var(--spin) linear infinite; }
-  :where(.kit) .choice:is([aria-checked="true"], :hover) .pill.light::before { animation: s-sweep 2.2s linear infinite; }
-  :where(.kit) .choice:is([aria-checked="true"], :hover) .work-dots i { animation: s-bob 1.2s ease-in-out infinite; }
-  :where(.kit) .choice:is([aria-checked="true"], :hover) .work-dots i:nth-child(2) { animation-delay: 0.2s; }
-}
-.hidden-page .choice :is(.ring, .pill, .work-dots i)::before, .hidden-page .work-dots i { animation-play-state: paused; }
-@keyframes s-spin { to { rotate: 1turn; } }
-@keyframes s-sweep { to { --sweep: 360deg; } }
-@keyframes s-bob { 50% { translate: 0 -3px; } }

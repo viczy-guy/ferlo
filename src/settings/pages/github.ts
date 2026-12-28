@@ -15,7 +15,6 @@ let busy = false;
 /** Counts the status events: a read begun before one is older than it. */
 let revision = 0;
 let draw: () => void = () => undefined;
-let turnOn: () => void = () => undefined;
 
 export function githubLabel({ accounts, state, message }: GithubStatus): string {
   return {
@@ -68,7 +67,6 @@ export function githubPart(page: HTMLElement): void {
   won.append(wonLine);
 
   const shown = switchRow(t("github.showOnIsland"), t("github.note"), (on) => void changeGithub(() => api.githubSetEnabled(on), error, true));
-  turnOn = () => void changeGithub(() => api.githubSetEnabled(true), error, true);
   const cli = row(t("github.cli"));
   const cliBadge = badge("");
   const refresh = button("btn-ghost", t("github.refresh"), () => void changeGithub(api.githubRefresh, error));
@@ -200,5 +198,3 @@ export function githubEvent(shownChanged: boolean): void {
 
 export const drawGithub = (): void => draw();
 
-/** The Overview's "Sign in to GitHub" with GitHub off: turned on as by its switch, a failure said on its page. */
-export const turnOnGithub = (): void => turnOn();

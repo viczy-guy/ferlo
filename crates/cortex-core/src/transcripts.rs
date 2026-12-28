@@ -395,7 +395,8 @@ impl CodexScan {
             ("event_msg", kind @ ("user_message" | "agent_message")) => {
                 self.older = self.older.saturating_add(1);
                 if kind == "user_message" && self.older_first.is_none() {
-                    self.older_first = text(&payload.message).map(|w| words(&w, MAX_FIRST));
+                    self.older_first = text(&payload.message)
+                        .map(|w| words(crate::pull::without_note(&w), MAX_FIRST));
                 }
             }
             _ => {}
@@ -491,7 +492,7 @@ pub fn newest_first(mut all: Vec<Listed>, own: &HashSet<String>) -> Vec<Listed> 
 /// it (`<command-name>…</command-name>`, `<ide_opened_file>…`, a
 /// `<system-reminder>`); `None` when nothing is left.
 fn own_words(text: &str) -> Option<&str> {
-    let mut rest = text.trim();
+    let mut rest = crate::pull::without_note(text).trim();
     while let Some(name) = tag_of(rest) {
         // Never closed: one of its own, cut short.
         let at = rest.find(&format!("</{name}>"))?;
@@ -590,7 +591,7 @@ mod tests {
             ),
             said("2026-12-05T10:00:09.000Z", "Pronto."),
             json!({"type": "ai-title", "aiTitle": "Teste do checkout"}),
-            json!({"type": "pr-link", "prNumber": 252, "prRepository": "mt/loja", "prUrl": "https://github.com/mt/loja/pull/252"}),
+            json!({"type": "pr-link", "prNumber": 252, "prRepository": "acme/loja", "prUrl": "https://github.com/acme/loja/pull/252"}),
             json!({"type": "ai-title", "aiTitle": "Corrige o teste do checkout"}),
         ]);
         let listed = scan.listed(ID, 2).unwrap();
@@ -608,9 +609,9 @@ mod tests {
                 messages: 2,
                 helpers: 2,
                 pull: Some(Pull {
-                    repo: "mt/loja".into(),
+                    repo: "acme/loja".into(),
                     number: 252,
-                    url: "https://github.com/mt/loja/pull/252".into()
+                    url: "https://github.com/acme/loja/pull/252".into()
                 }),
                 first: "Corrige o teste do checkout".into(),
             }
@@ -792,6 +793,50 @@ mod tests {
             codex(&[meta("codex_vscode", json!("vscode"))]).listed(None),
             None
         );
+    }
+
+    #[test]
+    fn a_codex_exec_conversation_as_0_169_writes_it_is_listed() {
+        // Its lines as `codex exec` 0.169 writes them (22/12), the words made up.
+        const ID: &str = "01a29bda-a993-7122-b843-6fa9f2b12575";
+        let turn = json!({"turn_id": "t1", "root_turn_id": "t1"});
+        let scan = codex(&[
+            json!({"timestamp": "2026-12-22T03:45:53.549Z", "ordinal": 0, "type": "session_meta", "payload": {"account_scoped": true, "creator_user_id": "user-x", "creator_account_id": "acc-x", "session_id": ID, "id": ID, "timestamp": "2026-12-22T03:45:30.171Z", "cwd": "/Users/you/src/api", "runtime_workspace_roots": ["/Users/you/src/api"], "originator": "codex_exec", "cli_version": "0.169.0", "source": "exec", "thread_source": "user", "model_provider": "openai", "base_instructions": {"text": "You are Codex.", "provenance": {"type": "model", "model": "gpt-x"}}, "history_mode": "paginated", "context_window": 1}}),
+            json!({"timestamp": "2026-12-22T03:45:53.554Z", "ordinal": 1, "type": "event_msg", "payload": {"type": "task_started", "turn_attribution": turn, "turn_id": "t1", "started_at": 1, "model_context_window": 1, "collaboration_mode_kind": "default"}}),
+            json!({"timestamp": "2026-12-22T03:45:58.410Z", "ordinal": 2, "type": "response_item", "payload": {"type": "additional_tools", "id": "a", "role": "developer", "tools": [{"type": "namespace", "name": "n", "tools": []}]}, "metadata": {"history_sequence": 1, "mcp_attribution": {"status": "none"}}}),
+            json!({"timestamp": "2026-12-22T03:45:58.422Z", "ordinal": 3, "type": "response_item", "payload": {"type": "message", "id": "m", "role": "user", "content": [{"type": "input_text", "text": "<environment_context>…"}]}, "metadata": {"history_sequence": 2}}),
+            json!({"timestamp": "2026-12-22T03:45:58.468Z", "ordinal": 4, "type": "world_state", "payload": {"full": true, "state": {"agents_md": {"text": "x"}}}}),
+            json!({"timestamp": "2026-12-22T03:45:58.512Z", "ordinal": 5, "type": "turn_context", "payload": {"turn_id": "t1", "cwd": "/Users/you/src/api", "approval_policy": "never"}}),
+            json!({"timestamp": "2026-12-22T03:45:58.513Z", "ordinal": 6, "type": "event_msg", "payload": {"type": "thread_settings_applied", "thread_id": ID, "thread_settings": {"cwd": "/Users/you/src/api"}}}),
+            json!({"timestamp": "2026-12-22T03:45:58.805Z", "ordinal": 7, "type": "event_msg", "payload": {"type": "item_completed", "thread_id": ID, "turn_id": "t1", "item": {"type": "UserMessage", "id": "u", "content": [{"type": "text", "text": "Oi, tudo bem?", "text_elements": []}]}, "started_at_ms": 1, "completed_at_ms": 2}}),
+            json!({"timestamp": "2026-12-22T03:46:01.747Z", "ordinal": 8, "type": "event_msg", "payload": {"type": "item_completed", "thread_id": ID, "turn_id": "t1", "item": {"type": "AgentMessage", "id": "g", "content": [{"type": "Text", "text": "Tudo."}], "phase": "final_answer"}, "content_token_count": 3}}),
+            json!({"timestamp": "2026-12-22T03:46:01.912Z", "ordinal": 9, "type": "token_usage_record", "payload": {"thread_id": ID, "turn_id": "t1", "session_id": ID, "usage": {"input_tokens": 1}}}),
+            json!({"timestamp": "2026-12-22T03:46:02.023Z", "ordinal": 10, "type": "event_msg", "payload": {"type": "task_complete", "turn_id": "t1", "last_agent_message": "Tudo.", "duration_ms": 8}}),
+        ]);
+        let listed = scan.listed(None).unwrap();
+        assert_eq!(
+            (
+                listed.id.as_str(),
+                listed.folder.as_str(),
+                listed.origin,
+                listed.messages,
+                listed.first.as_str()
+            ),
+            (
+                ID,
+                "/Users/you/src/api",
+                Origin::Terminal,
+                2,
+                "Oi, tudo bem?"
+            )
+        );
+        assert_eq!(
+            (listed.started.as_str(), listed.updated.as_str()),
+            ("2026-12-22T03:45:30.171Z", "2026-12-22T03:46:02.023Z")
+        );
+        // The island asked it: so the list says.
+        let own = HashSet::from([ID.to_owned()]);
+        assert_eq!(newest_first(vec![listed], &own)[0].origin, Origin::Island);
     }
 
     #[test]

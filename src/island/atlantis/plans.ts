@@ -161,13 +161,6 @@ export function alerts(plan: Plan): { hot: boolean; text: string; partial?: true
   });
 }
 
-/** "+3 ~1": the counts that are not zero, on a notice's line or a project's. */
-export function planChips(plan: Pick<Plan, PlanOp>): HTMLElement {
-  const chips = el("span", "plan-chips plan-chips--mini");
-  for (const op of CHIPS) if (plan[op] > 0) chips.append(el("span", `plan-chip plan-chip--${op} on`, `${SIGNS[op]}${plan[op]}`));
-  return chips;
-}
-
 const keys = <T extends object>(o: T): (keyof T)[] => Object.keys(o) as (keyof T)[];
 
 /**
@@ -199,6 +192,13 @@ export function appliedLine(plan: Plan): HTMLElement {
 
 /** One alert, in its weight: red, amber, or plain words when nothing is wrong. */
 export const alertLine = ({ hot, calm, text }: ReturnType<typeof alerts>[number]): HTMLElement => el("div", `plan-alert${hot ? " plan-alert--hot" : calm ? " plan-alert--calm" : ""}`, text);
+
+/** In red, whatever else is folded: what puts data or production at risk, else that something is destroyed or replaced at all. */
+export function hotLines(plan: Plan): HTMLElement[] {
+  const hot = alerts(plan).filter((a) => a.hot);
+  if (hot.length > 0) return hot.map(alertLine);
+  return plan.destroy + plan.replace > 0 ? [alertLine({ hot: true, text: `${planSay("plan_destroys", plan)}.` })] : [];
+}
 
 /** A plan's summary (#161), inside its Atlantis card (#173): the sentence, the alerts and the Resumo of the pull request at `url`. */
 export function planSummary(plan: Plan, url: string, only?: (project: string) => HTMLElement | null): HTMLElement[] {

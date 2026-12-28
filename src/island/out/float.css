@@ -1,0 +1,140 @@
+/* Over the desktop (21/12): who tells something, out of the small island at
+   the top, its balloon, the mascot's own lines and the mini player. Placed
+   from the window's center (float.ts); the window holds them. */
+.float { position: fixed; inset: 0; pointer-events: none; --tone: var(--mascot-rest, var(--mascot)); --mascot-hole: var(--notch); }
+.float > * { position: absolute; pointer-events: auto; }
+
+/* Who tells it, under the island, bigger. */
+.fl-buddy, .fl-critter { z-index: 3; transform-origin: 50% 0; }
+.fl-buddy { display: grid; place-items: center; cursor: pointer; }
+.fl-buddy--out { transform: scale(1.55); }
+/* Out, it does not breathe; it takes red or amber only for what it tells itself. */
+.fl-buddy--out .m3d.breathe .m-float { animation: none; }
+.fl-buddy--red { --tone: var(--tone-red); --mascot-body: var(--mascot-ink); }
+.fl-buddy--amber { --tone: var(--tone-amber); --mascot-body: var(--mascot-ink); }
+.fl-critter { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; background: none; cursor: pointer; transform: scale(1.55); }
+.fl-critter:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 6px; }
+.fl-critter > :first-child { display: block; }
+/* Done, waiting for you, failed: on the critter, as on the sidebar. */
+/* Past its feet: its face, how it feels, stays in sight. */
+.fl-badge { position: absolute; right: -5px; bottom: -6px; min-width: 9px; height: 9px; padding: 0 1px; border-radius: 5px; box-shadow: 0 0 0 1.5px var(--ink-950); color: var(--black); font: 800 7px / 9px var(--font); text-align: center; }
+/* The balloon draws its own badge: the face's stays hidden. */
+.fl-critter :is(.av-badge, .av-dots) { display: none; }
+.fl-critter--done .fl-badge { background: var(--tone-green); }
+.fl-critter--wait .fl-badge { background: var(--tone-amber); }
+.fl-critter--fail .fl-badge { background: var(--tone-red); }
+
+/* Its balloon: solid, in its color's border, the tail toward who tells it. */
+.fl-balloon {
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 250px;
+  max-width: 330px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--bt, var(--border-strong)) 70%, transparent);
+  border-radius: 14px;
+  background: var(--ink-950);
+  box-shadow: 0 14px 34px color-mix(in srgb, var(--black) 45%, transparent);
+  color: var(--text);
+  font-size: 12.5px;
+  transform-origin: 0 22px;
+}
+.fl-balloon::before { content: ""; position: absolute; top: 16px; left: -7px; width: 12px; height: 12px; border: inherit; border-width: 0 0 1px 1px; background: inherit; rotate: 45deg; }
+.fl-head { display: flex; align-items: center; gap: 8px; }
+.fl-balloon--opens { cursor: pointer; }
+.fl-title { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.fl-more { flex: none; margin-left: auto; color: var(--text-dim); font-size: 11px; }
+.btn.fl-x { align-self: flex-start; flex: none; width: 22px; height: 22px; margin: -4px -6px -4px auto; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--text-faint); font: 16px / 1 var(--font); }
+.fl-more + .btn.fl-x { margin-left: 0; }
+.btn.fl-x:is(:hover, :focus-visible) { background: var(--fill-hover); color: var(--text); filter: none; }
+.fl-sub { color: var(--text-dim); overflow-wrap: anywhere; }
+.fl-sub--asks { color: var(--text); }
+/* However much it says, its buttons stay in the window. */
+:is(.fl-sub, .fl-title > .say-text > small) { max-height: 90px; overflow-y: auto; }
+/* A tool's name comes from outside, as long as it likes. */
+.fl-title:not(:has(> .say-text)) { align-items: safe center; max-height: 72px; overflow-y: auto; }
+/* A phrase's words as the pill had them: the sentence, its place under it. */
+.fl-title > .say-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fl-title > .say-text > small { color: var(--text-dim); font-size: 12px; font-weight: 400; }
+/* The PR's card inside the balloon: its line and its picker, no card of its own. */
+.fl-ask { display: flex; flex-direction: column; gap: 6px; padding: 0; border: 0; background: none; box-shadow: none; }
+.fl-ask > .card-head { display: none; }
+.fl-btns { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }
+/* How it went, in its color, and where: beside the button, no line of its own. */
+.fl-btns:has(> .fl-foot) { flex-wrap: nowrap; }
+.fl-foot { display: flex; flex: 1; gap: 4px; min-width: 0; margin-right: 6px; font-size: 12px; white-space: nowrap; }
+.fl-foot > b { flex: none; max-width: 100%; overflow: hidden; color: var(--bt); font-weight: 600; text-overflow: ellipsis; }
+.fl-foot > small { min-width: 0; overflow: hidden; color: var(--text-dim); font-size: inherit; text-overflow: ellipsis; }
+.fl-foot > b + small::before { content: "· "; }
+/* Several at once: each by its name, a click on it opens it. */
+.fl-rows { display: flex; flex-direction: column; gap: 1px; margin: 0 -6px; }
+.btn.fl-row { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border: 0; border-radius: 7px; background: none; color: var(--text); font: 500 12px var(--font); text-align: left; }
+.btn.fl-row:is(:hover, :focus-visible) { background: var(--fill-hover); filter: none; }
+.fl-row > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fl-row > small { flex: none; color: var(--text-dim); font-size: 11px; }
+.fl-row :is(.av-badge, .av-dots) { display: none; }
+.btn.fl-btn { padding: 4px 11px; }
+
+/* The mascot's own line, under it. */
+.fl-speak {
+  z-index: 4;
+  max-width: 250px;
+  padding: 5px 10px;
+  border: 1px solid color-mix(in srgb, var(--brand) 50%, transparent);
+  border-radius: 10px;
+  background: var(--ink-950);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--black) 40%, transparent);
+  color: var(--text);
+  font-size: 12px;
+  transform-origin: 18px 0;
+  pointer-events: none;
+}
+.fl-speak::before { content: ""; position: absolute; top: -6px; left: 14px; width: 10px; height: 10px; border: inherit; border-width: 1px 0 0 1px; background: inherit; rotate: 45deg; }
+.fl-speak--ok { border-color: color-mix(in srgb, var(--tone-green) 60%, transparent); }
+.fl-speak--ok > b { color: var(--tone-green); }
+
+/* The mini player, under the cover. */
+.fl-mini {
+  z-index: 5;
+  width: 206px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--ink-950);
+  box-shadow: 0 14px 34px color-mix(in srgb, var(--black) 50%, transparent);
+  font-size: 12px;
+  transform-origin: 50% 0;
+}
+/* The gap up to the cover belongs to it: the pointer crossing it does not let it go. */
+.fl-mini::before { content: ""; position: absolute; inset: -9px 0 auto; height: 9px; }
+
+/* Over the mascot out: "!" "?" or confetti. */
+.fl-fx { position: absolute; left: 50%; top: -11px; translate: -50% 0; font: 800 9px / 1 var(--font); pointer-events: none; white-space: nowrap; }
+.fl-fx--warn { color: var(--tone-amber); }
+.fl-fx--bad { color: var(--tone-red); }
+.fl-fx--ask { color: var(--tone-blue); }
+.fl-fx--confetti { top: 8px; }
+/* The cube carries its own "!" and smoke (mascot.css, 22/12). */
+.fl-buddy:has(> .m-cube) :is(.fl-fx--warn, .fl-fx--bad) { display: none; }
+.fl-fx--confetti > i { position: absolute; width: 3px; height: 4px; border-radius: 1px; background: var(--c); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .fl-balloon { animation: fl-say 0.32s 0.22s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+  .fl-speak { animation: fl-say 0.3s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+  .fl-mini:not(.fl-still) { animation: fl-say 0.26s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+  .fl-bye { animation: fl-bye 0.22s ease both; }
+  .fl-critter > :first-child { animation: fl-hop 0.5s 0.5s ease; }
+  .fl-fx > b { display: inline-block; animation: fl-pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+  .fl-fx--confetti > i { animation: fl-confetti 1s cubic-bezier(0.2, 0.7, 0.4, 1) both; }
+}
+.fl-fx--confetti > i { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .fl-fx--confetti { display: none; } }
+@keyframes fl-say { from { opacity: 0; transform: scale(0.7); } }
+@keyframes fl-bye { to { opacity: 0; transform: scale(0.85); } }
+@keyframes fl-hop { 40% { transform: translateY(-3px); } }
+@keyframes fl-pop { from { opacity: 0; transform: translateY(4px) scale(0.3); } }
+@keyframes fl-confetti { from { opacity: 1; transform: none; } to { opacity: 0; transform: translate(var(--x), var(--y)) rotate(var(--r)); } }

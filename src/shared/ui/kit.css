@@ -18,7 +18,6 @@
 :where(.kit) .section-head > .btn:last-child { margin-left: auto; }
 :where(.kit) .section-foot { padding: 0 4px; color: var(--text-2); font-size: var(--text-sm); line-height: 1.45; }
 :where(.kit) .group { overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-card); box-shadow: var(--shadow-card); }
-:where(.kit) .group.soon { border-style: dashed; background: none; box-shadow: none; }
 /* A control too wide for the line goes under the text, never squeezes it. */
 :where(.kit) .row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 48px; padding: 8px 16px; }
 /* A line between rows seen: a hidden first row leaves no line at the top. */

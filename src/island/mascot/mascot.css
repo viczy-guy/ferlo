@@ -18,14 +18,18 @@
   0%, 100% { transform: translateY(0); }
   45% { transform: translateY(-3px); }
 }
-/* Agents at work (working.css) wiggle and shake with these. */
+/* The JiraBot shakes with it when it failed. */
 @keyframes shake { 25% { transform: translateX(-1.6px); } 75% { transform: translateX(1.6px); } }
-@keyframes wiggle { 25% { transform: rotate(-9deg); } 75% { transform: rotate(9deg); } }
 @media (prefers-reduced-motion: reduce) {
   .bounce { animation: none; }
 }
-/* Nobody looking (#51): nothing of the mascot moves, even with the mouse left near. */
-.island--away .mascot * { animation: none !important; }
+/* The cube (22/12): bigger beside "Ferlo" in the open island, as in the prototype. Its smoke, sparks, rings and "!"
+   where it is drawn bigger, even at the small size; never in the closed island, which they would run out of. */
+.side-head > .m3d.m-cube { scale: 1.35; }
+:is(.side-head, .out-who, .fl-buddy--out) > .m3d.m-cube { --cq-extra: block; }
+:is(.notch, .side-pill) .m3d.m-cube { --cq-extra: none; }
+/* Nobody looking (#51): nothing of the mascot moves, even with the mouse left near, nor out over the desktop (float.ts). */
+:is(.island--away, .island--away ~ .float) .mascot * { animation: none !important; }
 
 .brand-dot {
   width: 9px;

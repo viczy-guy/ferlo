@@ -13,4 +13,6 @@ name = "cortex-hook"
 path = "src/main.rs"
 
 [dependencies]
+# Ferlo's own crate, for the protection's notes (#14): no dependency beyond the workspace's.
+cortex-core = { path = "../cortex-core" }
 serde_json = { workspace = true }

@@ -130,6 +130,26 @@ pub(crate) fn run_in_empty_folder(
     ran
 }
 
+/// The same with files attached (23/12): they go inside the message, so it
+/// still has no tool to open any.
+pub(crate) fn run_with_files(
+    app: &AppHandle,
+    key: &str,
+    claude: &std::path::Path,
+    args: &[String],
+    prompt: &str,
+    files: &[cortex_core::attach::Loaded],
+    wait: Duration,
+) -> Result<(String, String), String> {
+    if files.is_empty() {
+        return run_in_empty_folder(app, key, claude, args, prompt, wait);
+    }
+    let nonce = format!("{:032x}", requests::random_u128());
+    let (args, input) = cortex_core::attach::streamed(args, prompt, files, &nonce);
+    let (output, said) = run_in_empty_folder(app, key, claude, &args, &input, wait)?;
+    Ok((cortex_core::attach::answer_line(&output).to_owned(), said))
+}
+
 /// A new one, yours only; whoever asked for it removes it.
 pub(crate) fn empty_folder() -> Result<std::path::PathBuf, String> {
     let folder = std::env::temp_dir().join(format!("ferlo-read-{:032x}", requests::random_u128()));

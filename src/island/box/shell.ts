@@ -8,8 +8,9 @@
 import { button, el } from "../../shared/dom";
 import { t } from "../../shared/i18n";
 import type { TerminalResume } from "../../shared/ipc";
+import { keepFocus } from "../history/history";
 import { agentName } from "../notch";
-import { blurTerminal, endTerminal, startTerminal, terminalDrawn, terminalError, terminalFocused, terminalHost, terminalResuming, terminalState } from "./terminal";
+import { blurTerminal, endTerminal, startTerminal, terminalAt, terminalDrawn, terminalError, terminalFocused, terminalHost, terminalResuming, terminalState } from "./terminal";
 
 let hooks: { redraw: () => void; open: () => void; talk: (resume: TerminalResume) => void } = {
   redraw: () => { /* Set by the island. */ },
@@ -26,6 +27,15 @@ export const shellLive = (): boolean => ["starting", "on"].includes(terminalStat
 /** The keys go to the shell once drawn: its section was just opened, or it had them when the island redrew. */
 let wantKeys = false;
 
+/** The box at its taller size (21/12). */
+let big = false;
+/** A conversation to go on with while a shell runs: the Terminal asks first (21/12). */
+let waiting: { resume: TerminalResume; title: string } | null = null;
+/** The title of the conversation going on in it. */
+let resumedTitle = "";
+/** The question just came: the keys go to it, not to the shell. */
+let askFresh = false;
+
 /** The section opened by a click: a shell running takes the keys. */
 export function shellOpened(): void {
   wantKeys = true;
@@ -33,16 +43,54 @@ export function shellOpened(): void {
 
 /** A click on the terminal's own icon or button: the click that starts your shell, unless one runs. */
 export function openShell(): void {
-  if (!shellLive()) startTerminal(hooks.redraw);
+  if (!shellLive()) {
+    // A shell of your own now: the conversation it asked about is no longer.
+    waiting = null;
+    startTerminal(hooks.redraw);
+  }
   hooks.open();
 }
 
-/** "Continue" in a conversation's history (#262): the agent goes on with it there. `false` while a shell runs: ending it is yours to say. */
-export function continueInTerminal(resume: TerminalResume): boolean {
-  if (shellLive()) return false;
-  startTerminal(hooks.redraw, resume);
+/**
+ * "Continue" in a conversation's history (#262): the agent goes on with it
+ * there. While a shell runs, the Terminal opens asking whether to end it:
+ * ending it is yours to say.
+ */
+export function continueInTerminal(resume: TerminalResume, title = ""): void {
+  if (shellLive()) {
+    waiting = { resume, title };
+    askFresh = true;
+  } else go(resume, title);
   hooks.open();
-  return true;
+}
+
+function go(resume: TerminalResume, title: string): void {
+  waiting = null;
+  resumedTitle = title;
+  startTerminal(hooks.redraw, resume);
+}
+
+/** "The island's terminal is in use. End it and go on with “…” there?" */
+function asking(): HTMLElement[] {
+  const now = waiting;
+  if (!now) return [];
+  const node = el("div", "box-confirm term-ask");
+  node.setAttribute("role", "group");
+  const question = now.title ? t("ask.term.busy", now.title) : t("ask.term.busyNone");
+  node.setAttribute("aria-label", question);
+  const row = el("div", "box-buttons");
+  row.append(keepFocus(button("btn-neutral", t("ask.term.keep"), () => {
+    waiting = null;
+    wantKeys = true;
+    hooks.redraw();
+  }), "term keep"), keepFocus(button("btn-allow", t("ask.term.swap"), () => {
+    endTerminal();
+    wantKeys = true;
+    go(now.resume, now.title);
+    hooks.redraw();
+  }), "term swap"));
+  node.append(el("p", undefined, question), row);
+  return [node];
 }
 
 export function shellItems(): HTMLElement[] {
@@ -52,34 +100,60 @@ export function shellItems(): HTMLElement[] {
   const words = el("div");
   words.append(
     el("h2", undefined, t("tabs.terminal")),
-    el("p", undefined, now === "ended" ? t("ask.term.ended") : resumed ? t("ask.term.resumed", agentName(resumed.agent === "claude" ? "claude-code" : "codex")) : t("ask.term.what")),
+    el("p", undefined, now === "ended" ? t("ask.term.ended") : resumed ? resumedLine(resumed) : t(terminalAt() ? "ask.term.there" : "ask.term.what")),
   );
   const head = el("div", "main-head");
   head.append(words);
   const start = (): void => {
     wantKeys = true;
+    waiting = null;
     startTerminal(hooks.redraw);
     hooks.redraw();
   };
   if (now === "off" || now === "failed") {
     return [
       head,
+      ...asking(),
       ...(now === "failed" ? [el("div", "ask-error", failure(terminalError()))] : []),
       el("p", "tab-none", t("ask.term.hint")),
       button("btn-allow term-open", t("ask.term.open"), start),
     ];
   }
-  head.append(now === "ended"
-    ? button("btn-neutral", t("ask.term.again"), start)
+  const size = keepFocus(button("btn-neutral", t(big ? "ask.term.smaller" : "ask.term.bigger"), () => {
+    big = !big;
+    hooks.redraw();
+  }), "term size");
+  size.setAttribute("aria-pressed", String(big));
+  const buttons = el("div", "term-buttons");
+  buttons.append(size, now === "ended"
+    ? button("btn-allow", t("ask.term.again"), start)
     : button("btn-neutral", t("ask.term.end"), () => {
       endTerminal();
       hooks.redraw();
     }));
-  return [head, ...(resumed ? [button("main-back", `‹ ${t("ask.term.talk")}`, () => hooks.talk(resumed))] : []), terminalHost()];
+  head.append(buttons);
+  const host = terminalHost();
+  host.classList.toggle("ask-term--big", big);
+  return [head, ...asking(), host, ...(resumed ? [button("main-back", `‹ ${t("ask.term.talk")}`, () => hooks.talk(resumed))] : [])];
+}
+
+/** "Claude Code · continuing “…”", or the conversation without its title. */
+function resumedLine(resumed: TerminalResume): string {
+  const name = agentName(resumed.agent === "claude" ? "claude-code" : "codex");
+  return resumedTitle ? t("ask.term.resumedTitle", name, resumedTitle) : t("ask.term.resumed", name);
 }
 
 /** Once the island drew; the keys go after a redraw's own (`keepFocus`), so the sidebar's line clicked does not keep them. */
 export function shellDrawn(shown: boolean): void {
+  // The question stands: the keys go to it, never to the shell behind it.
+  if (shown && waiting) {
+    const keys = askFresh || wantKeys;
+    askFresh = false;
+    wantKeys = false;
+    blurTerminal();
+    if (keys) queueMicrotask(() => document.querySelector<HTMLElement>(".term-ask .btn-allow")?.focus());
+    return;
+  }
   const keys = wantKeys && shellLive();
   wantKeys = false;
   if (!shown) blurTerminal();

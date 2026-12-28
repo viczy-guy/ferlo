@@ -7,11 +7,10 @@
 import { button, el } from "../../shared/dom";
 import { fromRust, t } from "../../shared/i18n";
 import { api, type IslandPrefs, type MusicAsk, type MusicChoice, type MusicSite, type MusicTrack, type MusicView, REPEATS, type RollSong } from "../../shared/ipc";
-import { segmented, switchRow } from "../../shared/ui/kit";
 import { memory } from "../cleanup/cleanup";
 import { keepFocus } from "../history/history";
 import { sectionIcon } from "../side/side";
-import { artDrawn, artNode, artTo, glowNode } from "./art";
+import { artDrawn, artNode, artOpened, artTo, glowNode } from "./art";
 import { artBefore, picture, rollBack, rollDrawn, rollLeft, rollNode, rollOpened, rollTo, setRoll, smallCover, time, whenCoverComes } from "./roll";
 
 type Choices = Pick<IslandPrefs, "music" | "music_bars" | "music_window" | "music_closes">;
@@ -31,8 +30,6 @@ const TOLD_MS = 1200;
 /** Why the last one asked did not go. */
 let failed: string | null = null;
 let timer: number | undefined;
-/** Paused longer than this, it leaves the peek. */
-const PAUSED_MS = 10 * 60 * 1000;
 
 /** `seen`: its section is in sight, where another song may be of another list. */
 export function setMusic(now: MusicView, seen = false): void {
@@ -60,19 +57,29 @@ export function setMusicPrefs({ music, music_bars, music_window, music_closes }:
   return JSON.stringify(choices) !== before;
 }
 
+/** What the catalog tells of it (27/12). */
+export const musicFacts = (): { installed: boolean; shown: boolean; access: MusicView["access"] } => ({ installed: view.installed, shown: choices.music, access: view.access });
 /** Its section is there: Spotify is on this Mac, and you did not hide it. */
 export const musicThere = (): boolean => view.installed && choices.music;
-const playing = (): boolean => musicThere() && view.now.playing;
 const said = (track: MusicTrack): string => [track.name, track.artist].filter(Boolean).join(" · ");
 
-/** What the closed island shows of it; "" when nothing plays. */
-export const musicKey = (): string => (playing() && choices.music_bars && view.now.track ? said(view.now.track) : "");
-/** Under the pointer, it has a line of its own. */
-export const musicSays = (): boolean => musicThere() && view.running && view.now.track !== null && (view.now.playing || Date.now() - view.now.at < PAUSED_MS);
+/** What the closed island shows of it; "" with no song on. */
+export const musicKey = (): string => (musicSays() && choices.music_bars && view.now.track ? `${view.now.playing} ${said(view.now.track)}` : "");
+/** The song that plays, in words; "" with none, or paused. */
+export const musicPlaying = (): string => (musicKey() && view.now.playing && view.now.track ? said(view.now.track) : "");
+/** What the open island shows of it beside its page: its line at the sidebar's foot (22/12). */
+export const musicFootKey = (): string => {
+  const { track, playing } = view.now;
+  return JSON.stringify([musicThere(), view.running, view.opening, view.access, playing, track?.id, track?.name, track?.artist, view.cover_of, view.cover?.length]);
+};
+/** A song is on, playing or paused, until Spotify closes: it is there to play again (22/12). */
+export const musicSays = (): boolean => musicThere() && view.running && view.now.track !== null;
 
-export function musicOpened(): void {
+/** `still`: the island opens on it, and the page is just there. */
+export function musicOpened(still: boolean): void {
   failed = null;
-  rollOpened();
+  rollOpened(still);
+  artOpened(still);
   void api.musicLook().catch(() => { /* It shows what it had. */ });
   readList(false);
 }
@@ -141,23 +148,36 @@ function control(sign: keyof typeof SIGNS, key: string, go?: () => void): HTMLEl
 }
 const toggle = (key: string, go?: () => void): HTMLElement => control(view.now.playing ? "pause" : "play", key, go);
 
-/** The album's cover, or a note on its color until there is one. */
+/** Each place's cover picture, by its side: one place each in a drawing. */
+const pictures = new Map<number, HTMLImageElement>();
+
+/**
+ * The album's cover, or a note on its color until there is one. Drawn again,
+ * the same picture comes back (22/12): a new one is decoded anew, a moment
+ * empty, at every redraw of the island.
+ */
 function cover(side: number): HTMLElement {
   const node = el("span", "music-cover sec-music");
   node.style.setProperty("--side", `${side}px`);
   node.setAttribute("aria-hidden", "true");
-  if (view.cover && view.now.track) node.append(picture(view.cover));
-  else node.append(sectionIcon("music"));
+  if (view.cover && view.now.track) {
+    let image = pictures.get(side);
+    if (image?.getAttribute("src") !== view.cover) {
+      image = picture(view.cover);
+      pictures.set(side, image);
+    }
+    node.append(image);
+  } else node.append(sectionIcon("music"));
   return node;
 }
 
-/** What it is doing, in two lines. */
-function words(): HTMLElement {
+/** What it is doing, in two lines; `where`, the artist says where it plays (the mini player's, 21/12). */
+function words(where = false): HTMLElement {
   const { track } = view.now;
   const node = el("span", "music-words");
   const [title, small] = view.opening ? [t("music.opening"), t("music.wait")]
     : !view.running ? ["Spotify", t("music.closed")]
-    : track ? [track.name, track.artist]
+    : track ? [track.name, where ? `${track.artist} · Spotify` : track.artist]
     : ["Spotify", t(view.access === "allowed" ? "music.nothing" : "music.unknown")];
   node.append(el("b", undefined, title), el("small", undefined, small));
   return node;
@@ -166,17 +186,17 @@ function words(): HTMLElement {
 /** Cover and words, a click away from its section, with the controls beside them. */
 function strip(name: string, side: number, go: () => void): HTMLElement {
   const node = el("div", name);
-  const see = keepFocus(button("music-go", "", go), `music ${name}`);
-  see.append(cover(side), words());
-  see.title = view.now.track ? said(view.now.track) : t("tabs.music");
-  see.setAttribute("aria-label", `${t("tabs.music")} · ${see.title}`);
-  node.append(see);
+  const seen = keepFocus(button("music-go", "", go), `music ${name}`);
+  seen.append(cover(side), words());
+  seen.title = view.now.track ? said(view.now.track) : t("tabs.music");
+  seen.setAttribute("aria-label", `${t("tabs.music")} · ${seen.title}`);
+  node.append(seen);
   if (!view.opening) node.append(toggle(name, go));
   if (view.running && view.now.track) node.append(control("next", name, go));
   return node;
 }
 
-/** At the sidebar's foot. */
+/** At the sidebar's foot, the only player of the open island: a click goes to Music (21/12, no small screen here). */
 export function musicFoot(shown: boolean, go: () => void): HTMLElement {
   const node = strip("music-foot", 26, go);
   if (shown) node.querySelector(".music-go")?.setAttribute("aria-current", "page");
@@ -186,16 +206,92 @@ export function musicFoot(shown: boolean, go: () => void): HTMLElement {
 /** Under the pointer, on the closed island. */
 export const musicRow = (go: () => void): HTMLElement => strip("music-row", 30, go);
 
-/** Three bars on the closed island while it plays. */
+/** On the small island: the cover while a song is on, with the bars on. */
+export const musicWingKey = (): string => {
+  const { track, playing } = view.now;
+  return musicSays() && choices.music_bars && track ? `${track.id || track.name}|${playing}|${view.cover ? view.cover_of : ""}` : "";
+};
+
+/** The small island's music: its cover, a click from its section; `peek`, the pointer came to it. */
+export function musicWing(go: () => void, peek: () => void): HTMLElement {
+  const node = keepFocus(button(`music-wing${view.now.playing ? "" : " music-wing--paused"}`, "", go), "music wing");
+  const bars = el("span", "music-bars");
+  bars.append(el("i"), el("i"), el("i"));
+  node.append(cover(18), bars);
+  node.title = view.now.track ? said(view.now.track) : t("tabs.music");
+  node.setAttribute("aria-label", `${t("tabs.music")} · ${node.title}`);
+  node.addEventListener("pointerenter", peek);
+  return node;
+}
+
+/** Under the small island's cover: the song, its controls, the volume and the way to its section. */
+export function musicMini(go: () => void): HTMLElement {
+  const node = el("div", "music-mini");
+  const { track } = view.now;
+  // The song itself is not a link (21/12): "Abrir a Música" under it is.
+  const head = el("div", "music-mini-head");
+  head.append(cover(34), words(true));
+  const buttons = el("div", "music-buttons");
+  // Where the song is (20/12): it moves by itself while it plays, with no timer.
+  const bar = track && track.ms > 0 ? el("div", "music-mini-bar") : null;
+  if (bar && track) {
+    const done = el("i");
+    const at = position();
+    done.style.setProperty("--from", `${(at / track.ms) * 100}%`);
+    if (view.now.playing) done.style.setProperty("--left", `${Math.max(0, track.ms - at)}ms`);
+    bar.setAttribute("aria-hidden", "true");
+    bar.append(done);
+  }
+  if (!view.opening) buttons.append(...(track ? [control("previous", "mini", go)] : []), toggle("mini", go), ...(track ? [control("next", "mini", go)] : []));
+  node.append(head, ...(bar ? [bar] : []), buttons);
+  if (unsaid() !== null) {
+    const level = el("span");
+    const row = el("div", `music-volume${unsaid() ? " music-unsaid" : ""}`);
+    row.append(speaker(), slider("mini volume", t("music.volume"), 100, view.volume ?? 0, (value) => [`${value}`, `${value}%`], level, (value) => ask({ do: "volume", level: value })), level);
+    // Under the pill, a press drags the island and a click opens it: on the volume it is the volume's.
+    for (const kind of ["pointerdown", "click"]) row.addEventListener(kind, (event) => event.stopPropagation());
+    node.append(row);
+  }
+  node.append(keepFocus(button("music-to", t("music.toSection"), go), "music mini section"));
+  return node;
+}
+
+/** The speaker beside the mini player's volume. */
+function speaker(): SVGSVGElement {
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("class", "music-speaker");
+  svg.setAttribute("aria-hidden", "true");
+  const body = document.createElementNS(SVG, "path");
+  body.setAttribute("d", "M2.5 6h2.5l3.5-3v10L5 10H2.5z");
+  const waves = document.createElementNS(SVG, "path");
+  waves.setAttribute("d", "M11 5.5a3.5 3.5 0 0 1 0 5M12.8 3.8a6 6 0 0 1 0 8.4");
+  waves.setAttribute("class", "music-speaker-waves");
+  svg.append(body, waves);
+  return svg;
+}
+
+/** Three bars on the closed island, still while it is paused. */
 export function musicBars(go: () => void): HTMLElement {
-  const node = button("music-bars sec-music", "", go);
+  const node = button(`music-bars sec-music${view.now.playing ? "" : " music-bars--paused"}`, "", go);
   node.append(el("i"), el("i"), el("i"));
-  node.title = musicKey();
+  node.title = view.now.track ? said(view.now.track) : t("tabs.music");
   node.setAttribute("aria-label", `${t("tabs.music")} · ${node.title}`);
   return node;
 }
 
 const title = (text: string): HTMLElement => el("div", "main-title", text);
+
+/**
+ * The volume, repeat and shuffle: `false` once Spotify said them; `true` when
+ * it is about to, their place kept so nothing jumps when they come (22/12);
+ * `null`, not there.
+ */
+function unsaid(): boolean | null {
+  if (!view.running) return null;
+  if (view.volume !== null && view.shuffle !== null) return false;
+  return view.access === "allowed" ? true : null;
+}
 
 /** Where the song is at this moment, as `Playing::position_at`. */
 function position(): number {
@@ -236,10 +332,16 @@ export function musicItems(connect: () => void): HTMLElement[] {
   const about = el("div");
   about.append(el("h2", undefined, t("tabs.music")), el("p", undefined, t("side.about.music")));
   top.append(about);
-  if (view.running) top.append(keepFocus(button("btn-neutral clean-again", t("music.window"), () => void api.musicApp("open").catch(() => { /* Nothing opened. */ })), "music window"));
+  // At the page's foot (21/12), a chip.
+  const window: HTMLElement[] = [];
+  if (view.running) {
+    const line = el("div");
+    line.append(keepFocus(button("music-chip", t("music.window"), () => void api.musicApp("open").catch(() => { /* Nothing opened. */ })), "music window"));
+    window.push(line);
+  }
   // First: the player's cover leaves from its place in the list.
   const coming = next(connect);
-  return [top, player(), ...allowance(), ...(failed ? [el("p", "clean-none tone-red", failed)] : []), ...coming, ...order(), ...house()];
+  return [top, player(), ...allowance(), ...(failed ? [el("p", "clean-none tone-red", failed)] : []), ...coming, ...order(), ...house(), ...window];
 }
 
 /** The small cover while the larger one is on its way; with none, the last song's stays until it comes. */
@@ -256,32 +358,40 @@ whenCoverComes(drawArt);
 function player(): HTMLElement {
   const node = el("div", "music-card");
   const side = el("div", "music-side");
-  const { track } = view.now;
-  const name = words();
-  if (track?.album) name.append(el("small", "music-album", track.album));
-  const buttons = el("div", "music-buttons");
-  if (!view.opening) buttons.append(...(track ? [control("previous", "card")] : []), toggle("card"), ...(track ? [control("next", "card")] : []));
-  side.append(name);
-  if (track && track.ms > 0) {
-    const at = el("span", "music-at");
-    const line = slider("place", t("music.place"), track.ms, position(), (ms) => [time(ms), t("music.of", time(ms), time(track.ms))], at, (ms) => ask({ do: "seek", ms }));
-    line.step = "1000";
-    line.classList.add("music-place");
-    // Before the Mac allowed it there is nothing to drag: it only shows.
-    line.disabled = view.access !== "allowed";
-    const row = el("div", "music-time");
-    row.append(at, line, el("span", undefined, time(track.ms)));
-    side.append(row);
-  }
-  side.append(buttons);
-  if (view.running && view.volume !== null) {
+  side.append(words(), ...place("place"), buttons("card"));
+  if (unsaid() !== null) {
     const level = el("span");
-    const row = el("div", "music-volume");
-    row.append(el("span", undefined, t("music.volume")), slider("volume", t("music.volume"), 100, view.volume, (value) => [`${value}%`, `${value}%`], level, (value) => ask({ do: "volume", level: value })), level);
+    const row = el("div", `music-volume${unsaid() ? " music-unsaid" : ""}`);
+    const icon = el("span", "music-speaker", "🔈");
+    icon.setAttribute("aria-hidden", "true");
+    row.append(icon, slider("volume", t("music.volume"), 100, view.volume ?? 0, (value) => [`${value}%`, `${value}%`], level, (value) => ask({ do: "volume", level: value })), level);
     side.append(row);
   }
   drawArt();
   node.append(glowNode(), artNode(), side);
+  return node;
+}
+
+/** Where the song is, a line you may drag; none without one. */
+function place(key: string): HTMLElement[] {
+  const { track } = view.now;
+  if (!track || track.ms <= 0) return [];
+  const at = el("span", "music-at");
+  const line = slider(key, t("music.place"), track.ms, position(), (ms) => [time(ms), t("music.of", time(ms), time(track.ms))], at, (ms) => ask({ do: "seek", ms }));
+  line.step = "1000";
+  line.classList.add("music-place");
+  // Before the Mac allowed it there is nothing to drag: it only shows.
+  line.disabled = view.access !== "allowed";
+  const row = el("div", "music-time");
+  row.append(at, line, el("span", undefined, time(track.ms)));
+  return [row];
+}
+
+/** Back, play or pause, and next; `go`, where the Mac's no is told. */
+function buttons(key: string, go?: () => void): HTMLElement {
+  const { track } = view.now;
+  const node = el("div", "music-buttons");
+  if (!view.opening) node.append(...(track ? [control("previous", key, go)] : []), toggle(key, go), ...(track ? [control("next", key, go)] : []));
   return node;
 }
 
@@ -299,22 +409,34 @@ function allowance(): HTMLElement[] {
   return [node, ...silent];
 }
 
-/** Repeat and shuffle, once Spotify said how they are. */
+/** Repeat and shuffle, once Spotify said how they are; their place kept until it does. */
 function order(): HTMLElement[] {
-  if (!view.running || view.shuffle === null) return [];
-  const rows = el("div", "kit clean-warn music-order");
-  const repeat = segmented(t("music.repeat"), REPEATS.map((mode) => [mode, t(`music.repeat.${mode}`)] as const), (mode) => ask({ do: "repeat", mode }));
-  repeat.set(view.repeat);
-  for (const [i, node] of repeat.el.querySelectorAll("button").entries()) keepFocus(node, `music repeat ${i}`);
-  const line = el("div", "row");
-  const about = el("div", "row-text");
-  about.append(el("div", "row-title", t("music.repeat")), el("div", "row-desc", t(`music.repeat.${view.repeat}Note`)));
-  line.append(about, repeat.el);
-  const shuffle = switchRow(t("music.shuffle"), "", (on) => ask({ do: "shuffle", on }));
-  shuffle.control.set(view.shuffle);
-  keepFocus(shuffle.control.el, "music shuffle");
-  rows.append(line, shuffle.root);
-  return [rows];
+  if (unsaid() === null) return [];
+  // Repeat (21/12): a chip each, the one on in green; what each does, on hover.
+  const line = el("div", `music-repeat${unsaid() ? " music-unsaid" : ""}`);
+  line.setAttribute("role", "group");
+  line.setAttribute("aria-label", t("music.repeat"));
+  line.append(el("b", undefined, t("music.repeat")), ...REPEATS.map((mode) => {
+    const on = view.repeat === mode;
+    const chip = keepFocus(button(`music-chip${on ? " on" : ""}`, t(`music.repeat.${mode}`), () => ask({ do: "repeat", mode })), `music repeat ${mode}`);
+    chip.setAttribute("aria-pressed", String(on));
+    chip.title = t(`music.repeat.${mode}Note`);
+    return chip;
+  }));
+  const shuffle = check("music shuffle", t("music.shuffle"), view.shuffle ?? false, (on) => ask({ do: "shuffle", on }));
+  shuffle.classList.toggle("music-unsaid", unsaid() === true);
+  return [line, shuffle];
+}
+
+/** A box to tick, with its words. */
+function check(key: string, text: string, on: boolean, flip: (on: boolean, box: HTMLInputElement) => void): HTMLElement {
+  const label = el("label", "music-check");
+  const box = keepFocus(el("input"), key);
+  box.type = "checkbox";
+  box.checked = on;
+  box.addEventListener("change", () => flip(box.checked, box));
+  label.append(box, el("span", undefined, text));
+  return label;
 }
 
 /** What played and what comes next (#315); before you signed in, the way to it. */
@@ -335,10 +457,11 @@ function next(connect: () => void): HTMLElement[] {
   const head = title("");
   const unread = list ? list.total - list.read : 0;
   const left = rollLeft();
-  const name = [t("music.roll.title"), list ? list.name ?? t(`music.site.${list.kind}`) : t("music.roll.spotify"), left ? t("music.roll.left", left + unread) : ""];
+  const name = [t("music.roll.title"), list ? list.name ?? t(`music.site.${list.kind}`) : t("music.roll.spotify")];
   head.classList.add("roll-head");
-  head.append(el("span", "music-list-name", name.filter(Boolean).join(" · ")), rollBack());
-  if (list) head.append(keepFocus(button("btn-neutral", t("music.site.see"), () => void api.musicApp("list").catch(() => { /* Nothing opened. */ })), "music list"));
+  // "mais 10" at the right; "última" once the list's last one plays.
+  const count = left === null ? "" : left + unread > 0 ? t("music.roll.left", left + unread) : t("music.roll.last");
+  head.append(el("span", "music-list-name", name.join(" · ")), rollBack(), el("span", "roll-left", count));
   const more = unread > 0 && !loading ? [keepFocus(button("btn-neutral music-more", t("music.site.more", unread), () => readList(true)), "music more")] : [];
   return [head, rollNode(), ...rest, ...more];
 }
@@ -387,16 +510,15 @@ function house(): HTMLElement[] {
   const line = el("div", "clean-row");
   line.append(el("b", "music-memory", !view.running ? t("music.closedZero") : view.bytes ? t("music.memory", memory(view.bytes)) : t("music.running")));
   if (view.running) line.append(keepFocus(button("btn-neutral", t("music.quit"), () => void api.musicApp("quit").catch(() => { /* Still open: it shows. */ })), "music quit"));
-  const rows = el("div", "kit clean-warn");
+  const rows = el("div", "music-checks");
   rows.append(choice("window", "music.hidden", !choices.music_window, true), choice("closes", "music.closes", choices.music_closes));
-  return [title(t("music.memoryTitle")), line, rows];
+  return [title(t("music.memoryTitle")), line, rows, el("p", "music-hint", t("music.who"))];
 }
 
 function choice(what: MusicChoice, text: "music.hidden" | "music.closes", is: boolean, flipped = false): HTMLElement {
-  const row = switchRow(t(text), t(`${text}Note`), (on) => void api.musicSet(what, on !== flipped).catch(() => row.control.set(!on)));
-  row.control.set(is);
-  keepFocus(row.control.el, `music ${what}`);
-  return row.root;
+  const node = check(`music ${what}`, t(text), is, (on, box) => void api.musicSet(what, on !== flipped).catch(() => void (box.checked = !on)));
+  node.title = t(`${text}Note`);
+  return node;
 }
 
 /** Drawn: the line goes on by itself while a song plays and somebody looks. */

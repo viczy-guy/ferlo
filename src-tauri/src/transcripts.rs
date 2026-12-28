@@ -8,7 +8,9 @@
 
 pub mod tidy;
 
-use cortex_core::transcripts::history::{resume_args, resume_command, History, HistoryScan};
+use cortex_core::transcripts::history::{
+    resume_args, resume_command, History, HistoryScan, MAX_WANTED,
+};
 use cortex_core::transcripts::tidy::conversation_key;
 use cortex_core::transcripts::{codex_titles, newest_first, Agent, ClaudeScan, CodexScan, Listed};
 use serde::Serialize;
@@ -35,6 +37,19 @@ const MARK: u64 = 64;
 #[derive(Default)]
 pub struct TranscriptsState {
     files: Mutex<Files>,
+    open: Mutex<Option<Open>>,
+}
+
+/// The conversation open in the island, read up to here: while its agent
+/// works it is looked at every second, and only what was added is read.
+struct Open {
+    agent: Agent,
+    id: String,
+    messages: u32,
+    path: PathBuf,
+    read: u64,
+    mark: Vec<u8>,
+    scan: HistoryScan,
 }
 
 /// What each file said, up to where it was read.
@@ -148,33 +163,94 @@ pub struct HistoryView {
     history: History,
     folder: String,
     command: Option<String>,
+    /// Up to where its file was read: given back, nothing new answers `None`.
+    read: u64,
 }
 
-/// Its last `messages` messages, read from its file only now.
+/// Its last `messages` messages, read from its file only now; `None` when
+/// it says nothing more than at `since`.
 #[tauri::command]
 pub async fn conversation_history(
     app: AppHandle,
     agent: Agent,
     id: String,
     messages: u32,
-) -> Result<HistoryView, String> {
+    since: Option<u64>,
+) -> Result<Option<HistoryView>, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let (path, folder) = found(&files(&app), agent, &id).ok_or(GONE)?;
-        let file = File::open(&path).map_err(|e| match e.kind() {
-            ErrorKind::NotFound => GONE.to_owned(),
-            _ => FAILED.to_owned(),
+        let state = app.state::<TranscriptsState>();
+        let mut open = state.open.lock().expect("transcripts poisoned");
+        let asked =
+            |o: &Open| o.agent == agent && o.id == id && o.messages == messages && o.path == path;
+        let known = open.take().filter(asked);
+        let (now, anew) = read_open(known, &path, || Open {
+            agent,
+            id: id.clone(),
+            messages,
+            path: path.clone(),
+            read: 0,
+            mark: Vec::new(),
+            scan: HistoryScan::new(messages),
         })?;
-        let mut scan = HistoryScan::new(messages);
-        let feed = match agent {
-            Agent::Claude => HistoryScan::feed_claude,
-            Agent::Codex => HistoryScan::feed_codex,
-        };
-        read_on(file, 0, MAX_LINE, |line| feed(&mut scan, line)).map_err(|_| FAILED)?;
-        Ok(HistoryView {
+        let now = open.insert(now);
+        if !anew && since == Some(now.read) {
+            return Ok(None);
+        }
+        Ok(Some(HistoryView {
             command: resume_command(agent, &folder, &id, cfg!(windows)),
-            history: scan.history(),
+            history: now.scan.history(),
             folder,
-        })
+            read: now.read,
+        }))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// The conversation read on to its file's end: from where `known` left it,
+/// or from its start (`true`) when there is none or the file was written anew.
+fn read_open(
+    known: Option<Open>,
+    path: &Path,
+    new: impl FnOnce() -> Open,
+) -> Result<(Open, bool), String> {
+    let file = File::open(path).map_err(|e| match e.kind() {
+        ErrorKind::NotFound => GONE.to_owned(),
+        _ => FAILED.to_owned(),
+    })?;
+    let known = known.filter(|o| mark(path, o.read).as_ref() == Some(&o.mark));
+    let anew = known.is_none();
+    let mut open = known.unwrap_or_else(new);
+    let feed = match open.agent {
+        Agent::Claude => HistoryScan::feed_claude,
+        Agent::Codex => HistoryScan::feed_codex,
+    };
+    let scan = &mut open.scan;
+    open.read = read_on(file, open.read, MAX_LINE, |line| feed(scan, line)).map_err(|_| FAILED)?;
+    open.mark = mark(path, open.read).unwrap_or_default();
+    Ok((open, anew))
+}
+
+/// An address its answers say, from your click on it: in the browser. Any
+/// other, no: the page cannot have Ferlo open what the conversation did not say.
+#[tauri::command]
+pub async fn conversation_link(
+    app: AppHandle,
+    agent: Agent,
+    id: String,
+    url: String,
+) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<TranscriptsState>();
+        let open = state.open.lock().expect("transcripts poisoned");
+        let said = open
+            .as_ref()
+            .is_some_and(|o| o.agent == agent && o.id == id && o.scan.says(&url));
+        if !said || !cortex_core::notes::is_web_url(&url) {
+            return Err(FAILED.to_owned());
+        }
+        crate::github::open_in_browser(&url)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -196,6 +272,61 @@ pub async fn conversation_folder(app: AppHandle, agent: Agent, id: String) -> Re
     .map_err(|e| e.to_string())?
 }
 
+/// "Open in Cursor", "in the Claude app" (20/12): a conversation begun in
+/// another app goes on there, as Ferlo never writes in another app's
+/// conversation. `with` is `editor` (Cursor, else VS Code, on its folder) or
+/// `claude` (the Claude app). On macOS only: elsewhere, `unsupported`.
+#[tauri::command]
+pub async fn conversation_open_in(
+    app: AppHandle,
+    agent: Agent,
+    id: String,
+    with: String,
+) -> Result<(), String> {
+    // The Claude app holds only Claude Code's conversations.
+    if with != "editor" && (with != "claude" || agent != Agent::Claude) {
+        return Err(FAILED.into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let (_, folder) = found(&files(&app), agent, &id).ok_or(GONE)?;
+        if with == "claude" {
+            return open_app(&["Claude"], None);
+        }
+        let folder = crate::requests::folder_of(&folder).map_err(|_| NO_FOLDER)?;
+        open_app(&["Cursor", "Visual Studio Code"], Some(&folder))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// The first of `apps` the system finds opens, on `folder` if any; `no-app`
+/// when none is installed.
+#[cfg(target_os = "macos")]
+pub(crate) fn open_app(apps: &[&str], folder: Option<&str>) -> Result<(), String> {
+    for name in apps {
+        let mut command = std::process::Command::new("open");
+        command.args(["-a", name]);
+        if let Some(folder) = folder {
+            command.arg(folder);
+        }
+        let opened = command
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .is_ok_and(|status| status.success());
+        if opened {
+            return Ok(());
+        }
+    }
+    Err("no-app".into())
+}
+
+#[cfg(not(target_os = "macos"))]
+pub(crate) fn open_app(_apps: &[&str], _folder: Option<&str>) -> Result<(), String> {
+    Err("unsupported".into())
+}
+
 /// What continues conversation `id` in the island's terminal: the agent's
 /// arguments and the folder it ran in, as its file says (an existing one).
 pub(crate) struct Resume {
@@ -207,6 +338,63 @@ pub(crate) fn resume(app: &AppHandle, agent: Agent, id: &str) -> Result<Resume, 
     // Looked at on disk after the list is let go: a folder can be slow to answer.
     let found = found(&files(app), agent, id);
     resumed(found, agent, id)
+}
+
+/// All of it, as far as its file is kept.
+pub(crate) fn whole(app: &AppHandle, agent: Agent, id: &str) -> Result<History, String> {
+    let (path, _) = found(&files(app), agent, id).ok_or(GONE)?;
+    let (mut open, _) = read_open(None, &path, || Open {
+        agent,
+        id: id.to_owned(),
+        messages: MAX_WANTED,
+        path: path.clone(),
+        read: 0,
+        mark: Vec::new(),
+        scan: HistoryScan::new(MAX_WANTED),
+    })?;
+    Ok(open.scan.history())
+}
+
+/// Whether conversation `id`, begun outside Ferlo, may go on from it in
+/// `folder` (21/12): `None` when it is not one All read, there; else whether
+/// it stopped: its hooks not at work, or with none, its files (a helper's
+/// too) not written in the last minute.
+pub(crate) fn may_continue(app: &AppHandle, agent: Agent, id: &str, folder: &str) -> Option<bool> {
+    use cortex_core::session::SessionState;
+    // Only an id the CLI reads as one, never as an option.
+    resume_args(agent, id)?;
+    let (file, there) = found(&files(app), agent, id)?;
+    // As it ran there: the agent finds its conversation by that folder (in the request's own form).
+    if crate::requests::folder_of(&there).ok()? != folder {
+        return None;
+    }
+    let hooks = match agent {
+        Agent::Claude => "claude-code",
+        Agent::Codex => "codex",
+    };
+    let modified = std::fs::symlink_metadata(&file)
+        .ok()
+        .filter(|m| m.is_file())?
+        .modified()
+        .ok();
+    let at_work = app
+        .state::<crate::state::AppState>()
+        .snapshot()
+        .sessions
+        .iter()
+        .find(|session| session.key.session_id == id && session.key.agent.as_str() == hooks)
+        .map(|session| {
+            matches!(
+                session.state,
+                SessionState::Thinking | SessionState::Working | SessionState::WaitingApproval
+            )
+        });
+    let now = crate::state::now_ms();
+    Some(cortex_core::transcripts::tidy::may_go_on(
+        at_work,
+        tidy::written_ms(&file, modified, agent, now),
+        now,
+    ))
 }
 
 fn resumed(found: Option<(PathBuf, String)>, agent: Agent, id: &str) -> Result<Resume, String> {
@@ -283,7 +471,7 @@ pub(crate) fn reveal(folder: &str) -> Result<(), String> {
 }
 
 /// `CLAUDE_CONFIG_DIR`, else `~/.claude`.
-fn claude_home() -> Option<PathBuf> {
+pub(crate) fn claude_home() -> Option<PathBuf> {
     if let Some(home) = std::env::var_os("CLAUDE_CONFIG_DIR").filter(|h| !h.is_empty()) {
         return Some(PathBuf::from(home));
     }

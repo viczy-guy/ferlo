@@ -20,10 +20,10 @@ const commandOf = new Map(api.split(/\n {2}(?=\w+:)/).flatMap((part) => {
 const handled = code("src-tauri/src/lib.rs").split("generate_handler![")[1].split("])")[0];
 const listed = code("src-tauri/build.rs");
 
-for (const [window, capability] of [["island", "default"], ["settings", "settings"], ["splash", "splash"]]) {
+for (const [window, capability] of [["island", "default"], ["splash", "splash"]]) {
   const allowed = JSON.parse(read(`src-tauri/capabilities/${capability}.json`)).permissions;
-  // The island has Settings' pages inside (#311), not its window.
-  const files = [...sources(`src/${window}`), ...(window === "island" ? sources("src/settings").filter((file) => !file.endsWith("settings/main.ts")) : [])];
+  // The island has Settings' pages inside (#311).
+  const files = [...sources(`src/${window}`), ...(window === "island" ? sources("src/settings") : [])];
   const called = new Set(files.flatMap((file) => [...read(file).matchAll(/\bapi\??\.(\w+)/g)].map((match) => match[1])));
   // Each window calls Rust: none found means this reading broke, not that it is fine.
   assert.ok(called.size > 0, `no api call found in src/${window}`);

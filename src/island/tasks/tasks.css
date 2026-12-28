@@ -1,31 +1,48 @@
 /* ---- Tasks (#307): the list, the open task, the agenda and the reminder -- */
 
-:is(.task, .task-sheet, .task-block, .remind, .task-dots > i, .remind-clock, .stopped).tone-green { --row-tone: var(--tone-green); }
-:is(.task, .task-sheet, .task-block, .remind, .task-dots > i, .remind-clock, .stopped).tone-amber { --row-tone: var(--tone-amber); }
-:is(.task, .task-sheet, .task-block, .remind, .task-dots > i, .remind-clock, .stopped).tone-red { --row-tone: var(--tone-red); }
+:is(.task, .task-block, .remind, .task-dots > i, .remind-clock, .stopped).tone-green { --row-tone: var(--tone-green); }
+:is(.task, .task-block, .remind, .task-dots > i, .remind-clock, .stopped).tone-amber { --row-tone: var(--tone-amber); }
+:is(.task, .task-block, .remind, .task-dots > i, .remind-clock, .stopped).tone-red { --row-tone: var(--tone-red); }
 
-.btn.task-file { flex: none; }
-.task-new { display: flex; align-items: center; gap: 8px; }
-.task-new > .box-field { flex: 1; min-width: 0; padding: 7px 10px; font-size: var(--text-md); }
+/* "Ver no arquivo", as a chip (21/12). */
+.btn.task-file { flex: none; padding: 5px 11px; border: 1px solid var(--border-strong); border-radius: var(--radius-full); background: var(--surface-raised-solid); color: var(--text); font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+.task-new { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* The field, with ↵ in it. */
+.task-ask { display: flex; flex: 1 1 260px; align-items: center; gap: 8px; min-width: 0; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--surface-solid); transition: border-color var(--fast) ease, box-shadow var(--fast) ease; }
+.task-ask:focus-within { border-color: color-mix(in srgb, var(--brand) 60%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 12%, transparent); }
+.task-ask > .box-field { flex: 1; min-width: 0; padding: 10px 0; border: 0; outline: none; background: none; box-shadow: none; font-size: var(--text-md); }
+.task-ask > .box-field::-webkit-search-cancel-button { appearance: none; }
+.task-kbd { flex: none; padding: 0 4px; border: 1px solid var(--border-strong); border-radius: 5px; color: var(--text-dim); font: 600 10.5px var(--font-mono); }
+/* One of a few, in a frame: Lista | Agenda, and the open task's choices. */
+.convs-views.task-seg { display: inline-flex; flex: none; flex-wrap: wrap; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: var(--radius-full); background: var(--surface-raised-solid); }
+.task-seg > .convs-view { padding: 5px 14px; font-size: 12.5px; }
+.task-new > .task-seg > .convs-view { padding: 6px 11px; }
+.task-seg > .convs-view.on { background: color-mix(in srgb, var(--brand) 16%, transparent); color: var(--brand); }
 .task-error { margin: 0; }
 .remind + .main-head { margin-top: 6px; }
 .task-none { display: flex; flex-direction: column; gap: 4px; padding: 14px 4px; color: var(--text-dim); font-size: var(--text-sm); }
 .task-none b { color: var(--text); font-size: var(--text-md); }
 .task-none p { margin: 0; }
-.main-title--late { color: var(--tone-red); }
 
 .task-rows { display: flex; flex-direction: column; gap: 5px; }
 .task {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 0 10px;
-  border-radius: 10px;
+  gap: 10px;
+  padding: 0 11px 0 9px;
+  border: 1px solid var(--border);
+  border-left: 3px solid transparent;
+  border-radius: 12px;
   background: var(--fill-faint);
+  transition: background var(--base) ease;
 }
-.task:is(.tone-amber, .tone-red) { box-shadow: inset 3px 0 0 var(--row-tone); }
-.task:hover { background: var(--fill-hover); }
-.task--open { border-radius: 10px 10px 0 0; background: var(--fill-hover); }
+.task:is(.tone-amber, .tone-red) { border-left-color: var(--row-tone); }
+.task:hover { background: var(--bg-hover); }
+/* Open in the side panel (20/12): a ring in the brand's color (21/12). */
+.task--open { background: color-mix(in srgb, var(--brand) 8%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 45%, transparent); }
+/* Just written: a flash of the brand's color, not the outline elsewhere (21/12). */
+.task.lit.task--flash { animation: task-flash 1.2s ease var(--lit-since, 0s) both; }
+@keyframes task-flash { 0% { background: color-mix(in srgb, var(--brand) 22%, transparent); } }
 .btn.task-circle {
   display: grid;
   flex: none;
@@ -48,7 +65,7 @@
   flex-direction: column;
   gap: 1px;
   min-width: 0;
-  padding: 7px 0;
+  padding: 8px 0;
   border: 0;
   background: none;
   color: var(--text);
@@ -57,19 +74,19 @@
 }
 .btn.task-go:hover { filter: none; }
 .task-go > :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.task-go > b { font-weight: 600; }
-.task-go > small { color: var(--text-dim); font-size: var(--text-xs); }
-.task-go > small.late { color: var(--tone-red); }
-.task--done { color: var(--text-faint); }
+.task-go > b { font-size: var(--text-md); font-weight: 600; }
+.task-go > small { color: var(--text-dim); font-size: 11.5px; }
+.task-go > small > .late { color: var(--tone-red); }
+.task--done { color: var(--text-faint); opacity: 0.7; }
 .task--done .task-go { cursor: default; }
 .task--done :is(.task-go > b, span) { color: var(--text-faint); text-decoration: line-through; }
 .task-tag {
   flex: none;
   padding: 0 8px;
   border-radius: var(--radius-full);
-  background: color-mix(in srgb, var(--row-tone) 16%, transparent);
+  background: color-mix(in srgb, var(--row-tone) 13%, transparent);
   color: var(--row-tone);
-  font: 600 var(--text-xs) / 18px var(--font);
+  font: 700 10.5px / 18px var(--font);
 }
 .btn.task-chip {
   flex: none;
@@ -85,49 +102,44 @@
   white-space: nowrap;
 }
 .btn.task-chip:hover { border-color: var(--line-hover); color: var(--text); filter: none; }
-.btn.task-link { color: var(--brand); }
-.task .task-link { max-width: 120px; }
-/* In the urgency's place, under the pointer or the keys alone: the link beside it never moves. */
-.btn.task-later { display: none; flex: none; padding: 4px 8px; border: 0; background: none; color: var(--text-dim); font-size: var(--text-xs); font-weight: 500; }
-:is(.task:hover, .task:focus-within) > .task-later { display: block; }
-:is(.task:hover, .task:focus-within):has(> .task-later) > .task-tag { display: none; }
+.btn.task-link { color: var(--violet-300); }
+.task .task-link { max-width: 120px; border-color: color-mix(in srgb, var(--violet-400) 40%, transparent); }
+/* Beside the urgency, under the pointer or the keys alone: its room is kept, so nothing moves (21/12). */
+.btn.task-later { flex: none; padding: 4px 2px; border: 0; background: none; color: var(--text-dim); font-size: 11.5px; font-weight: 500; white-space: nowrap; opacity: 0; transition: opacity var(--fast) ease; }
+:is(.task:hover, .task:focus-within) > .task-later { opacity: 1; }
 .btn.task-later:hover { color: var(--text); filter: none; }
+/* The list narrow beside the panel: the urgency is its bar, the rest goes (21/12). */
+.main--beside .task > :is(.task-tag, .task-link, .task-later) { display: none; }
 .btn.task-x { flex: none; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--text-faint); font-size: 14px; }
 .btn.task-x:hover { background: var(--fill-hover); color: var(--text); filter: none; }
 .btn:is(.task-circle, .task-go, .task-chip, .task-later, .task-x, .task-day, .task-hour, .task-block):focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
 
-/* The open task, under its line. */
-.btn.task-fold { margin-left: -4px; }
-.task:hover > .task-fold { color: var(--text-dim); }
 .box-field.task-name { padding: 2px 0 4px; border-width: 0 0 1px; border-radius: 0; font-weight: 600; }
 :is(.task-name, .task-bare)::-webkit-search-cancel-button { appearance: none; }
 .box-field.task-bare { padding: 2px 0 2px 25px; border: 0; }
-.task-sheet {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: var(--fill-faint);
-  box-shadow: inset 0 0 0 1px var(--surface-border);
-}
-.task--open + .task-sheet { margin-top: -5px; border-radius: 0 0 10px 10px; }
-.task-sheet > .box-field { font-size: 12.5px; line-height: 1.45; }
-.task-sheet > .main-title { margin: 4px 0 -2px; }
 .task-step { display: flex; align-items: center; gap: 9px; font-size: 12.5px; }
 .task-step > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .task-step > .task-x { opacity: 0; }
 .task-step:is(:hover, :focus-within) > .task-x { opacity: 1; }
 .task-ties, .task-menu { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .task-menu { flex-basis: 100%; padding-top: 2px; }
-.task-tie { display: inline-flex; align-items: center; gap: 2px; }
-.task-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: var(--text-sm); }
-.task-choice > span { flex: none; width: 68px; color: var(--text-dim); }
-.task-choice > small { color: var(--text-faint); font-size: var(--text-xs); }
-.task-choice > .box-field { flex: 1; min-width: 0; }
-.task-choice .convs-view { padding: 3px 8px; }
-.task-foot { display: flex; align-items: center; gap: 10px; padding-top: 4px; border-top: 1px solid var(--surface-border); }
-.task-foot > span { flex: 1; min-width: 0; overflow: hidden; color: var(--text-dim); font-size: var(--text-xs); text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+/* What it is tied to, a chip with its × in it (21/12). */
+.task-tie { display: inline-flex; align-items: center; gap: 2px; padding-right: 3px; border: 1px solid var(--border-strong); border-radius: var(--radius-full); background: var(--surface-raised-solid); }
+.task-tie > .btn.task-chip { border: 0; color: var(--brand); font-size: 12px; font-weight: 600; }
+.task-tie > .btn.task-x { width: 18px; height: 18px; border-radius: 50%; }
+.panel-body > .task-ties > .btn.task-chip { padding: 4px 11px; border-color: var(--border-strong); background: var(--surface-raised-solid); color: var(--text); font-size: 12px; }
+/* When (21/12): in a frame, every choice in sight. */
+.task-when { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--fill-faint); }
+.task-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: var(--text-sm); }
+.task-choice > span { flex: none; width: 58px; color: var(--text-dim); }
+.task-choice > small { flex-basis: 100%; padding-left: 66px; color: var(--text-dim); font-size: 11.5px; }
+.task-choice > .task-seg { padding: 2px; }
+.task-choice .convs-view { padding: 3px 9px; font-size: 11.5px; }
+.task-choice .convs-view.on.tone-amber { background: color-mix(in srgb, var(--tone-amber) 16%, transparent); color: var(--tone-amber); }
+.task-choice .convs-view.on.tone-red { background: color-mix(in srgb, var(--tone-red) 18%, transparent); color: var(--tone-red); }
+.task-time { padding: 3px 7px; border: 1px solid var(--border-strong); border-radius: 8px; outline: none; background: var(--surface-raised-solid); color: var(--text); color-scheme: dark; font: var(--text-sm) var(--font); }
+.task-time:focus-visible { border-color: var(--brand); }
+.btn.task-delete { padding: 3px 9px; font-size: 11.5px; }
 .btn.task-delete:hover { color: var(--tone-red); }
 
 /* The agenda: seven days, then the hours of one. */
@@ -200,7 +212,6 @@
 .task-now::before { content: ""; position: absolute; top: -2px; left: -3px; width: 6px; height: 6px; border-radius: 50%; background: var(--tone-red); }
 
 /* On Home: today's, in short. */
-.main-title > .btn.task-all { padding: 0; color: var(--brand); font-size: var(--text-xs); letter-spacing: 0; text-transform: none; }
 
 /* The reminder, grown out of the pill. */
 .remind { box-shadow: var(--shadow-card), inset 0 0 0 1px color-mix(in srgb, var(--row-tone) 45%, transparent); }
@@ -211,3 +222,22 @@
 .remind-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 2px; }
 .remind-later { display: flex; align-items: center; gap: 5px; margin-left: auto; color: var(--text-dim); font-size: var(--text-sm); }
 .remind-acts .btn { padding: 5px 11px; }
+
+/* In the side panel (20/12): the name in its head, a big description, steps that open beside. */
+/* Its name, underlined while it can be changed (21/12); a step's, plain. */
+.side-panel .box-field.task-name { padding: 2px 0 5px; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; font-size: var(--text-lg); font-weight: 600; }
+.side-panel .box-field.task-name:focus { border-bottom-color: var(--brand); }
+.side-panel .box-field.task-name.task-name--step { padding: 0; border: 0; font-size: 14px; font-weight: 700; }
+.panel-body > .box-field { font-size: 12.5px; line-height: 1.5; }
+.box-field.task-note-big { min-height: 168px; resize: vertical; }
+.box-field.task-note-step { flex: 1 0 auto; min-height: 260px; }
+.panel-body > .main-title { margin: 4px 0 -2px; }
+.main-title > .task-hint { color: var(--text-faint); font-weight: 500; letter-spacing: 0; text-transform: none; }
+.btn.task-step-go { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; padding: 2px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.task-step-go > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.task-step-go:is(:hover, :focus-visible) { color: var(--brand); }
+.task-step-note { color: var(--text-dim); font-style: normal; }
+.task-step-arrow { margin-left: 6px; color: var(--text-faint); }
+.task-step.task--done .task-step-go { color: var(--text-dim); text-decoration: line-through; }
+.panel-foot > .task-keeps { flex: 1; min-width: 0; overflow: hidden; color: var(--text-dim); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+.panel-foot > .btn:is(.btn-allow, .btn-neutral) { padding: 3px 9px; font-size: 11.5px; }

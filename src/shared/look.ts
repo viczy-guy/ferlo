@@ -5,7 +5,8 @@
  * change.
  */
 
-import type { IslandPrefs, LookColor } from "./ipc";
+import type { Dress, IslandPrefs, LookColor } from "./ipc";
+import { wearHat } from "./mascot-cube";
 import { type Mascot, MASCOTS } from "./mascots";
 
 /** The mascots drawn in the brand's color (#193): they rest in it. The older ones rest in white. */
@@ -25,6 +26,15 @@ export const PALETTES: Record<LookColor, readonly string[]> = {
   bandana: ["#f5f6fa", "#fde047", "#a78bfa"],
 };
 
+/** The cube's own colors (the same values as `tokens.css`), and the ready-made ones of each piece. */
+export const DRESS_OWN = { body: "#b9c3fb", screen: "#161c33", eyes: "#f5f6fa" } as const;
+export const DRESS_PALETTES: Record<Exclude<keyof Dress, "hat">, readonly string[]> = {
+  body: ["#cfe8f6", "#a7f0d8", "#fbcfe8", "#fed7aa", "#4b5262"],
+  screen: ["#0b0d12", "#1f2937", "#3b0764", "#052e2b"],
+  eyes: ["#5eead4", "#fde047", "#f9a8d4", "#93c5fd"],
+  hat_color: ["#2563eb", "#dc2626", "#16a34a", "#fbbf24", "#8b5cf6", "#272b36"],
+};
+
 export function applyLook(prefs: IslandPrefs): void {
   // On the element that carries the theme (`[data-theme]`), whose tokens these replace.
   const style = document.body.style;
@@ -36,4 +46,12 @@ export function applyLook(prefs: IslandPrefs): void {
   else style.removeProperty("--mascot-rest");
   style.setProperty("--mascot-body", prefs.body_shown);
   style.setProperty("--mascot-bandana", prefs.color_bandana);
+  // The cube's: without a pick, `tokens.css` stands.
+  const { dress } = prefs;
+  const eyes = prefs.dress_eyes === null ? dress.eyes : `var(--${prefs.dress_eyes === "white" ? "white" : "ink-950"})`;
+  for (const [token, color] of [["--cube-body", dress.body], ["--cube-screen", dress.screen], ["--cube-screen-broken", dress.screen], ["--cube-eye", eyes], ["--cube-hat", dress.hat_color]] as const) {
+    if (color === null) style.removeProperty(token);
+    else style.setProperty(token, color);
+  }
+  wearHat(dress.hat);
 }

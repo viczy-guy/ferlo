@@ -11,6 +11,7 @@ pub(crate) mod folders;
 mod mac;
 pub(crate) mod watch;
 
+use cortex_core::cleanup::heavy::{self, Heavy};
 use cortex_core::cleanup::memory::Memory;
 use cortex_core::cleanup::places::Places;
 use cortex_core::cleanup::programs::App;
@@ -82,6 +83,14 @@ struct LeftRunning {
     bytes: u64,
 }
 
+/// One of who weighs, and the app to quit, when it may be.
+#[derive(Clone, Serialize)]
+struct Weighs {
+    #[serde(flatten)]
+    what: Heavy,
+    quit: Option<u32>,
+}
+
 #[derive(Clone, Serialize)]
 struct Downloads {
     count: usize,
@@ -101,6 +110,8 @@ pub struct View {
     memory: Option<Memory>,
     left: Vec<LeftRunning>,
     apps: Vec<App>,
+    /// Who weighs on the memory, the one that takes the most first (23/12).
+    heavy: Vec<Weighs>,
     folders: Vec<Folder>,
     /// Why no folder is listed: the ones you chose could not be read.
     unread: Option<String>,
@@ -206,6 +217,7 @@ fn look_at_programs(app: &AppHandle) {
         app,
         Seen {
             pressure: memory.map(|memory| memory.pressure),
+            swapping: memory.is_some_and(|memory| memory.swapping()),
             free: None,
             // None when the Mac did not say: they may all be there.
             left: (!programs.is_empty()).then_some(&found),
@@ -226,9 +238,22 @@ fn look_at_programs(app: &AppHandle) {
         })
         .collect();
     let apps = mac::opened(apps(&programs, &bytes, me));
+    let weighs = heavy::heavy(&programs, &bytes, &mac::idle())
+        .into_iter()
+        .take(heavy::TOLD)
+        .map(|what| {
+            let its = |one: &&App| Some(&one.bundle) == what.bundle.as_ref();
+            let quit = apps.iter().find(its).filter(|one| one.stays.is_none());
+            Weighs {
+                quit: quit.map(|one| one.pid),
+                what,
+            }
+        })
+        .collect();
     change(app, |view| {
         view.left = left;
         view.apps = apps;
+        view.heavy = weighs;
         view.memory = memory;
     });
 }
@@ -542,6 +567,48 @@ pub async fn cleanup_stop(app: AppHandle, pid: u32, name: String) -> Result<bool
         #[cfg(not(target_os = "macos"))]
         {
             let _ = (seen.since_ms, SAME_START_MS);
+            Err(UNKNOWN.to_owned())
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// End the tools' servers of old conversations, as shown on that line: the
+/// ones still there and still old, asked to end and never forced. Whether
+/// they did. The conversations go on.
+#[tauri::command]
+pub async fn cleanup_end_old(
+    app: AppHandle,
+    name: String,
+    from: Option<String>,
+) -> Result<bool, String> {
+    let shown = {
+        let state = app.state::<CleanupState>();
+        let inner = state.lock();
+        let mut all = inner.view.heavy.iter().map(|one| &one.what);
+        all.find(|one| one.kind == heavy::Kind::Old && one.name == name && one.from == from)
+            .cloned()
+    };
+    let shown = shown.ok_or(UNKNOWN)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        #[cfg(target_os = "macos")]
+        {
+            // The programs last: what ends is what was just seen.
+            let (bytes, idle) = (mac::memory_by_program(), mac::idle());
+            let programs = mac::programs();
+            if programs.is_empty() {
+                return Ok(false);
+            }
+            let now = heavy::heavy(&programs, &bytes, &idle);
+            let pids = heavy::to_end(&now, &shown);
+            let ended = pids.is_empty() || mac::end(&pids);
+            look_at_programs(&app);
+            Ok(ended)
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = (heavy::to_end(&[], &shown), app);
             Err(UNKNOWN.to_owned())
         }
     })

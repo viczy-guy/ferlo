@@ -42,20 +42,6 @@ export function agentWords(session: SessionView): { doing: string; trail: string
   return { doing, trail: session.prompt ? `“${session.prompt}”` : steps.length > 0 ? `↳ ${steps.join(" · ")}` : "" };
 }
 
-export function agentRow(session: SessionView, tag: HTMLElement, tone: string, ago: string, seen: () => void): HTMLElement {
-  const row = el("button", `rev-row agent-row tone-${tone}`);
-  row.type = "button";
-  const folder = session.cwd?.split(/[\\/]/).filter(Boolean).at(-1) ?? session.key.agent;
-  const { doing, trail } = agentWords(session);
-  row.append(tag, el("span", "rev-title", folder), el("span", "rev-age", ago), el("span", "rev-sub agent-doing", doing));
-  if (trail) row.append(el("span", "rev-sub agent-trail", trail));
-  row.addEventListener("click", (event) => {
-    event.stopPropagation();
-    seen();
-  });
-  return row;
-}
-
 /** What a tool asks to do, in words (#256); any other is "wants to use <tool>". */
 const WANTS = new Map<string, "card.wantsRun" | "card.wantsEdit" | "card.wantsWrite" | "card.wantsRead" | "card.wantsFetch">([
   ["Bash", "card.wantsRun"],
@@ -75,17 +61,34 @@ const WANTS = new Map<string, "card.wantsRun" | "card.wantsEdit" | "card.wantsWr
  */
 let moreOpen: string | null = null;
 
+/** Its folder, by name. */
+export const folderOf = (approval: PendingApproval): string | undefined => approval.folder?.split(/[\\/]/).filter(Boolean).at(-1);
+
+/** What runs, whole: a long one scrolls in its box, so the answers stay in view. */
+export function detailBox(approval: PendingApproval): HTMLElement | null {
+  if (!approval.detail) return null;
+  const detail = el("div", "detail");
+  detail.dataset.scroll = `detail:${approval.request_id}`;
+  // By the keyboard too: a long one is read whole before it is allowed.
+  detail.tabIndex = 0;
+  detail.setAttribute("role", "group");
+  detail.setAttribute("aria-label", t("card.detail"));
+  if (approval.tool_name === "Bash") detail.append(el("i", undefined, "$"));
+  detail.append(approval.detail);
+  return detail;
+}
+
 /** A card as a line: who wants what, and where. */
 export function cardLine(approval: PendingApproval): HTMLElement[] {
   const wants = WANTS.get(approval.tool_name);
   const asks = approval.questions.length > 0 ? t("island.asks") : wants ? t(wants) : t("card.wantsTool", approval.tool_name);
-  const folder = approval.folder?.split(/[\\/]/).filter(Boolean).at(-1);
   const words = el("span", "say-text");
-  words.append(el("b", undefined, `${agentName(approval.session.agent)} ${asks}`), el("small", undefined, [folder, approval.detail].filter(Boolean).join(" · ")));
+  words.append(el("b", undefined, `${agentName(approval.session.agent)} ${asks}`), el("small", undefined, [folderOf(approval), approval.detail].filter(Boolean).join(" · ")));
   return [agentIcon(approval.session.agent), words];
 }
 
-export function approvalCard(approval: PendingApproval, mascot: Mascot, rerender: () => void): HTMLElement {
+/** `name`, its conversation's: several may work in one folder. */
+export function approvalCard(approval: PendingApproval, mascot: Mascot, rerender: () => void, name = ""): HTMLElement {
   const id = approval.request_id;
   const card = el("div", "card approval permission");
   card.dataset.card = id;
@@ -107,18 +110,15 @@ export function approvalCard(approval: PendingApproval, mascot: Mascot, rerender
   card.append(head);
 
   const where = el("div", "card-where");
-  const folder = approval.folder?.split(/[\\/]/).filter(Boolean).at(-1);
+  const folder = folderOf(approval);
   if (folder) where.append(`${t(helper ? "card.inChatOf" : "card.inFolder")} `, el("code", undefined, folder), " · ");
+  if (name) where.append(`${name} · `);
   // Asked from the island (#86): it waits 9 minutes, and there is no terminal to answer in.
   where.append(approval.request ? el("span", "card-from", t("card.fromIsland")) : terminalLink(id));
   card.append(where);
 
-  if (approval.detail) {
-    const detail = el("div", "detail");
-    if (approval.tool_name === "Bash") detail.append(el("i", undefined, "$"));
-    detail.append(approval.detail);
-    card.append(detail);
-  }
+  const detail = detailBox(approval);
+  if (detail) card.append(detail);
   if (approval.diff.length > 0) {
     const diff = diffView(approval.diff);
     diff.dataset.scroll = `diff:${approval.request_id}`;
@@ -156,8 +156,12 @@ export function approvalCard(approval: PendingApproval, mascot: Mascot, rerender
     more.setAttribute("aria-expanded", String(open));
     actions.append(more);
   }
-  actions.append(button("btn-neutral card-deny", t("card.deny"), settled(id, () => void api.respond(id, "deny"))));
-  actions.append(button("btn-allow", t("card.allow"), settled(id, () => void api.respond(id, "allow"))));
+  // Their keys, as the Claude app shows them (21/12): ↵ and esc answer once the card was clicked (#256).
+  const deny = button("btn-neutral card-deny", t("card.deny"), settled(id, () => void api.respond(id, "deny")));
+  const allow = button("btn-allow", t("card.allow"), settled(id, () => void api.respond(id, "allow")));
+  deny.append(el("kbd", "card-key", "esc"));
+  allow.append(el("kbd", "card-key", "↵"));
+  actions.append(deny, allow);
   card.append(actions);
 
   return card;

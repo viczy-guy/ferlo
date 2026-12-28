@@ -87,8 +87,11 @@ pub fn side_width(width: f64) -> Option<u16> {
     (width != SIDE_WIDTH).then_some(width)
 }
 
+/// Beside the camera, at least a wing on each side: the page draws them as
+/// wide as the island's look asks (64 points, or the mascot's own in the
+/// small island).
 pub fn island_width(width: f64, cutout_width: Option<f64>, max_width: f64) -> f64 {
-    const CUTOUT_SIDE_WIDTH: f64 = 64.0;
+    const CUTOUT_SIDE_WIDTH: f64 = 28.0;
     cutout_width.map_or(width, |cutout| {
         width.max(cutout + 2.0 * CUTOUT_SIDE_WIDTH).min(max_width)
     })
@@ -126,9 +129,38 @@ pub fn island_origin(
     )
 }
 
+/// Where the island's page starts in its window (23/12). On macOS the page
+/// keeps one width, the window's most, and the window shows the part of it the
+/// island hangs in: a page that took the window's size drew itself a frame or
+/// two later, and what it showed jumped by half the change and came back.
+pub fn page_origin(position: &str, window: (f64, f64), page: (f64, f64)) -> (f64, f64) {
+    let (dx, dy) = (window.0 - page.0, window.1 - page.1);
+    match position {
+        "left" => (0.0, dy / 2.0),
+        "right" => (dx, dy / 2.0),
+        "bottom-left" => (0.0, dy),
+        "bottom-right" => (dx, dy),
+        _ => (dx / 2.0, 0.0),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Where the island hangs from, on the screen, whatever the window's size.
+    #[test]
+    fn the_page_stays_where_it_is_on_the_screen_as_the_window_changes_size() {
+        for position in POSITIONS {
+            let page = (1000.0, 700.0);
+            let place = |width: f64, height: f64| {
+                let (x, y) = island_origin(position, SCREEN, WORK, width, height, CENTER);
+                let (px, py) = page_origin(position, (width, height), page);
+                (x + px, y + py)
+            };
+            assert_eq!(place(360.0, 60.0), place(900.0, 640.0), "{position}");
+        }
+    }
 
     const SCREEN: Rect = Rect {
         x: -1200.0,
@@ -163,9 +195,9 @@ mod tests {
 
     #[test]
     fn a_cutout_leaves_room_on_both_sides_within_the_maximum_width() {
-        assert_eq!(island_width(90.0, Some(180.0), 460.0), 308.0);
+        assert_eq!(island_width(90.0, Some(180.0), 460.0), 236.0);
         assert_eq!(island_width(400.0, Some(180.0), 460.0), 400.0);
-        assert_eq!(island_width(90.0, Some(350.0), 460.0), 460.0);
+        assert_eq!(island_width(90.0, Some(420.0), 460.0), 460.0);
         assert_eq!(island_width(90.0, None, 460.0), 90.0);
     }
 

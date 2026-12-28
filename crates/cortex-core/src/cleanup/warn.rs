@@ -13,8 +13,10 @@ pub const DISK_UNDER: [u8; 3] = [10, 20, 50];
 const DISK_UNDER_GB: u8 = 20;
 const GB: u64 = 1_000_000_000;
 const MINUTE_MS: u64 = 60_000;
-/// The Mac says it lacks memory for this long without a break.
+/// The Mac says it lacks memory for this long without a break: in red, or in
+/// yellow with much of it on the disk (23/12).
 const SHORT_MS: u64 = 2 * MINUTE_MS;
+const YELLOW_MS: u64 = 5 * MINUTE_MS;
 /// Not looked at for this long (the computer slept): what was counted starts over.
 const GAP_MS: u64 = 3 * MINUTE_MS;
 /// Told again no sooner than this.
@@ -57,6 +59,8 @@ impl From<&Prefs> for Choices {
 #[derive(Default)]
 pub struct Seen<'a> {
     pub pressure: Option<Pressure>,
+    /// Much of the memory is on the disk (`Memory::swapping`).
+    pub swapping: bool,
     /// Bytes free on your disk.
     pub free: Option<u64>,
     pub left: Option<&'a [Left]>,
@@ -104,8 +108,10 @@ impl Watch {
             self.short_since = None;
             self.on.memory = false;
         } else if let Some(pressure) = seen.pressure {
-            // "High", the Activity Monitor's yellow, is how a busy Mac spends its day.
-            let short = pressure == Pressure::Critical;
+            // "High", the Activity Monitor's yellow, is how a busy Mac spends
+            // its day: alone it tells nothing.
+            let red = pressure == Pressure::Critical;
+            let short = red || pressure == Pressure::High && seen.swapping;
             // Or the clock went back.
             let slept = now_ms
                 .checked_sub(self.looked)
@@ -113,7 +119,8 @@ impl Watch {
             let since = self.short_since.filter(|_| !slept).unwrap_or(now_ms);
             self.looked = now_ms;
             self.short_since = short.then_some(since);
-            let long = short && now_ms.saturating_sub(since) >= SHORT_MS;
+            let enough = if red { SHORT_MS } else { YELLOW_MS };
+            let long = short && now_ms.saturating_sub(since) >= enough;
             if !short {
                 self.on.memory = false;
             } else if long && again(self.memory_told, now_ms, MEMORY_AGAIN_MS) {
@@ -226,6 +233,26 @@ mod tests {
             watch.look(&FACTORY, press(pressure), at(minute));
             assert!(!watch.on().memory);
         }
+    }
+
+    #[test]
+    fn yellow_with_much_of_it_on_the_disk_is_told_after_five_minutes_and_once_an_hour() {
+        let yellow = || Seen {
+            swapping: true,
+            ..press(Pressure::High)
+        };
+        let mut watch = Watch::default();
+        for minute in 0..=5 {
+            watch.look(&FACTORY, yellow(), at(minute));
+            assert_eq!(watch.on().memory, minute == 5, "minute {minute}");
+        }
+        watch.done(About::Memory, at(6));
+        for minute in 7..=66 {
+            watch.look(&FACTORY, yellow(), at(minute));
+            assert_eq!(watch.on().memory, minute == 66, "minute {minute}");
+        }
+        watch.look(&FACTORY, press(Pressure::High), at(67));
+        assert!(!watch.on().memory, "off the disk, it is over");
     }
 
     #[test]

@@ -31,7 +31,7 @@ writes come later (approving a pull request, #91; replying, #261; Atlantis,
    request, the account, where, the numbers and what is destroyed, by name;
    its button says the weight. A plan, which changes nothing, does not ask.
 2. **The place is fixed in Rust.** A suggestion goes only to
-   `viczy-guy/cortex` (`cortex_core::suggestion::REPO`). The page sends what
+   `viczy-guy/ferlo` (`cortex_core::suggestion::REPO`). The page sends what
    it is (one of three kinds), the text and the account; never a repository
    or an address. A review goes only to a pull request Rust read, in its
    last answer for that account, as asking it for its review: the page's

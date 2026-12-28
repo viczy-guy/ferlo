@@ -31,6 +31,9 @@ export function setTaskPrefs(prefs: Pick<IslandPrefs, "task_again" | "task_quiet
   atNight = prefs.task_quiet;
 }
 
+/** Minutes between an urgent one's rings, as Settings say. */
+export const againMinutes = (): number => again;
+
 /** The reminder whose card is up, or none. */
 export const reminderUp = (): SeenTask | null => dueTasks().find((task) => !folded.has(task.id)) ?? null;
 

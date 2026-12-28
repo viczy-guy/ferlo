@@ -161,6 +161,12 @@ pub(crate) fn spawn_once(
     vars: &[(&str, &str)],
 ) -> Result<std::process::Child, String> {
     let mut command = Command::new(program);
+    // Whatever repository Ferlo was started from is not this one's.
+    for (name, _) in std::env::vars_os() {
+        if name.to_string_lossy().starts_with("GIT_") {
+            command.env_remove(name);
+        }
+    }
     command
         .args(args)
         .current_dir(folder)
@@ -201,6 +207,21 @@ pub(crate) fn once_ended(app: &AppHandle, key: &str) -> bool {
     inner.closing
 }
 
+/// Asks it to end, with what it started, and ends it when it does not.
+pub(crate) fn stop_once(app: &AppHandle, key: &str) {
+    let pid = app.state::<RequestsState>().lock().once.get(key).copied();
+    let Some(pid) = pid else {
+        return;
+    };
+    kill_tree(pid, false);
+    // The whole group, even once its leader is gone, as `requests_stop` does.
+    #[cfg(unix)]
+    std::thread::spawn(move || {
+        std::thread::sleep(super::STOP_GRACE);
+        kill_tree(pid, true);
+    });
+}
+
 /// A reader found no answer: the CLI's own last words, when it said any.
 pub(crate) fn or_said(error: String, said: &str) -> String {
     if error != "no answer" {
@@ -215,17 +236,21 @@ pub(crate) fn or_said(error: String, said: &str) -> String {
 /// Where Claude Code is: as found when the box last opened, else looked up
 /// again (installed since, or moved).
 pub(crate) fn claude_path(app: &AppHandle) -> Option<PathBuf> {
+    agent_path_of(app, Agent::ClaudeCode)
+}
+
+/// The same for Codex (Ferlo's line, 23/12).
+pub(crate) fn codex_path(app: &AppHandle) -> Option<PathBuf> {
+    agent_path_of(app, Agent::Codex)
+}
+
+fn agent_path_of(app: &AppHandle, agent: Agent) -> Option<PathBuf> {
     let state = app.state::<RequestsState>();
-    let found = state
-        .lock()
-        .found
-        .get(&Agent::ClaudeCode)
-        .cloned()
-        .flatten();
+    let found = state.lock().found.get(&agent).cloned().flatten();
     if let Some(path) = found.filter(|p| is_executable(p)) {
         return Some(path);
     }
-    let path = find(Agent::ClaudeCode);
-    state.lock().found.insert(Agent::ClaudeCode, path.clone());
+    let path = find(agent);
+    state.lock().found.insert(agent, path.clone());
     path
 }

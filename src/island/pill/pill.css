@@ -57,6 +57,16 @@
 .turns-dots > i.on { background: var(--text); }
 
 .peek { display: flex; flex-direction: column; gap: 6px; }
+/* The small island's signs, under the pointer: who works and Atlantis running. */
+.peek-signs { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 6px 10px; }
+.peek-running { flex: 1; min-width: 0; overflow: hidden; color: var(--text-dim); font-size: var(--text-sm); text-overflow: ellipsis; white-space: nowrap; }
+/* The small island's peek (21/12): who runs, the line to Ferlo, "Ver tudo" in teal at the right. */
+.peek--small { gap: 8px; padding: 4px 0 0; }
+.peek--small > .peek-running { flex: none; padding: 0 2px; }
+.btn.peek-see { align-self: flex-end; padding: 2px 4px; border: 0; background: none; color: var(--brand); font-size: var(--text-sm); }
+.btn.peek-see:hover { filter: brightness(1.2); }
+.peek-keys { display: flex; align-items: center; gap: 6px; padding: 0 2px; color: var(--text-faint); font-size: 11px; }
+.peek-keys > .out-x { margin-left: auto; }
 .peek-row,
 .peek-all {
   display: flex;
@@ -84,7 +94,12 @@
 .peek-foot { display: flex; align-items: center; gap: 8px; }
 .peek-all { background: none; color: var(--text-dim); }
 .peek-all .peek-end { color: var(--text-dim); font-weight: 600; }
-.peek-none { margin: 0; padding: 6px 10px; color: var(--text-dim); font-size: var(--text-sm); }
+/* Talk to Ferlo (19/12): where "nothing waits" was, one line that sends what you write. */
+.peek-talk { display: flex; align-items: center; gap: 8px; padding: 2px 4px 2px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--fill-faint); }
+.peek-talk:focus-within { border-color: var(--brand); }
+.peek-talk > .box-field--line { flex: 1; min-width: 0; padding: 7px 0; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--text-sm); outline: none; }
+.peek-talk > .box-field--line::-webkit-search-cancel-button { display: none; }
+.peek-talk > .btn { flex: none; }
 
 /* Standing at a side, what it grew comes out of the pill's middle. */
 .side-grown {

@@ -1,5 +1,6 @@
 /** What the Jira bot's steps and changes are called (#309). */
 
+import { attachError } from "../attach/attach";
 import { t } from "../../shared/i18n";
 import type { JiraChange, JiraItem, JiraStep } from "../../shared/ipc";
 
@@ -51,7 +52,8 @@ export function errorWords(code: string): string {
     case "invalid": return t("jira.err.invalid");
     case "missing-agent": return t("ask.err.missing", "Claude Code");
     case "closing": return t("ask.err.closing");
+    case "closed": return t("chats.closed");
     case "": return t("jira.err.silent");
-    default: return code;
+    default: return attachError(code) ?? code;
   }
 }

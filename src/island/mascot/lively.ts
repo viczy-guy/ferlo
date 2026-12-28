@@ -10,8 +10,9 @@
  */
 
 import { api, type Gaze } from "../../shared/ipc";
+import { CUBE_STATES, type CubeState, cubeState, pickAct } from "../../shared/mascot-designs";
 import { onClick } from "../../shared/mascot-ladder";
-import { aim as aimAt, endReaction, type Layered, layeredMascot, type Move, play, REACTION_MS, showReaction, sulking } from "../../shared/mascot-layers";
+import { aim as aimAt, endReaction, fidget, keepPace, type Layered, layeredMascot, type Move, play, REACTION_MS, showReaction, still, sulking } from "../../shared/mascot-layers";
 import type { Mascot } from "../../shared/mascots";
 import { playSound } from "../../shared/sounds";
 
@@ -20,7 +21,9 @@ const NAP_MS = 10 * 60_000;
 const NAP_CHECK_MS = 30_000;
 const BLINK_MS = 120;
 
-type Mood = "happy" | "wide" | "dizzy" | "angry";
+/** Its faces; sad and curious since 21/12, for what it tells out of the island. */
+export type Mood = "happy" | "wide" | "dizzy" | "angry" | "sad" | "curious";
+const MOODS: readonly Mood[] = ["happy", "wide", "dizzy", "angry", "sad", "curious"];
 
 let mascotNow: Layered | null = null;
 let node: HTMLDivElement | null = null;
@@ -31,19 +34,25 @@ let lively = true;
 let awake = true;
 let napping = false;
 let mood: Mood | null = null;
+/** The face kept while it tells something out of the island (21/12): over any mood until it is back. */
+let held: Mood | null = null;
 let aim: [number, number] = [0, 0];
 /** An agent at work, shown by the mascot (#226): it reads, eyes down toward the dots beside it. */
 let reading = false;
 /** Toward the dots: beside the mascot, or under it at the side. */
 let read: [number, number] = [0.6, 1];
 const AHEAD: [number, number] = [0, 0];
-/** Where the eyes go now: reading, unless the mouse comes near; else the mouse. */
-const target = (): [number, number] => (reading && !near ? read : aim);
+/** Where the eyes go now: reading, unless the mouse comes near; at rest, ahead; else the mouse. */
+const target = (): [number, number] => (reading && !near ? read : resting ? AHEAD : aim);
 let near = false;
+/** The closed island rests (rest.ts): it blinks, and does nothing else. */
+let resting = false;
 let lastMove = Date.now();
 let lastBusy = Date.now();
 /** An agent at work, as of the last render. */
 let busyNow = false;
+/** The cube's state (22/12): it shows what goes on, lively or not. */
+let state: CubeState = "ok";
 /** Something new came while the screen was locked: the mascot wakes once it is unlocked. */
 let stirred = false;
 let clicks: number[] = [];
@@ -52,6 +61,7 @@ let moodTimer: number | undefined;
 let blinkTimer: number | undefined;
 let glanceTimer: number | undefined;
 let napTimer: number | undefined;
+let fidgetTimer: number | undefined;
 
 const rand = (low: number, high: number): number => low + Math.random() * (high - low);
 const live = (): boolean => lively && awake && node !== null;
@@ -64,22 +74,34 @@ export function livelyMascot(mascot: Mascot, width: number): HTMLDivElement | nu
     clicks = [];
     drawn = mascot;
     drawnWidth = width;
-    mascotNow = layeredMascot(mascot, { w: width, island: true, float: "near", floatPx: 1, turn: 0.8 }, "mascot");
+    // Upright and flat (21/12): it breathes, and only its eyes and eyebrows move.
+    mascotNow = layeredMascot(mascot, { w: width, island: true, moods: true }, "mascot breathe");
     node = mascotNow?.root ?? null;
     if (node) dress(node);
     paint();
     schedule();
   }
+  // The island takes it to its new parents now: what it plays goes on, not over.
+  if (node) keepPace(node);
   // Once it is in place: Rust measures the eyes' direction from here.
   if (node) queueMicrotask(report);
   return node;
 }
+
+/** The mouse resting on it this long pets it (21/12). */
+const PET_MS = 700;
 
 function dress(root: HTMLDivElement): void {
   // A jump is played once: left on, a redraw that moves the node would play it again.
   root.addEventListener("animationend", (event) => {
     if (event.target === root) root.classList.remove("bounce");
   });
+  let petTimer: number | undefined;
+  root.addEventListener("pointerenter", () => {
+    window.clearTimeout(petTimer);
+    petTimer = window.setTimeout(pet, PET_MS);
+  });
+  root.addEventListener("pointerleave", () => window.clearTimeout(petTimer));
 }
 
 // The window grows and shrinks after a render, and folds back without one:
@@ -108,6 +130,7 @@ export function setLively(on: boolean): void {
     napping = false;
     stirred = false;
     mood = null;
+    held = null;
     aim = [0, 0];
     near = false;
   } else origin = "";
@@ -136,7 +159,7 @@ export function onGaze(gaze: Gaze): void {
   if (unlocked) settle();
   node?.classList.toggle("near", near);
   if (napping && (near || busyNow || stirred)) wakeUp();
-  else if (!napping && mood !== "dizzy") look(...target());
+  else if (!napping && !resting && mood !== "dizzy") look(...target());
 }
 
 /** Back from a locked screen: what was cut short ends now. */
@@ -147,6 +170,20 @@ function settle(): void {
   paint();
   schedule();
 }
+
+/** The mouse near it, as Rust last told. */
+export const mouseNear = (): boolean => near;
+
+/** The island goes to rest, or wakes: the looks around and the little acts stop, or start again. */
+export function setResting(on: boolean): void {
+  resting = on;
+  if (!live()) return;
+  if (!napping && mood !== "dizzy") look(...target());
+  schedule();
+}
+
+/** The lively mascot, as the user set it: it also talks by itself now and then (20/12). */
+export const isLively = (): boolean => lively;
 
 /** An agent at work: no nap, and a napping mascot wakes. */
 export function setBusy(on: boolean): void {
@@ -164,6 +201,25 @@ export function stir(): void {
   else if (!awake) stirred = true;
 }
 
+/** The island's color and whether it shows an agent at work: the cube's state (22/12). */
+export function setState(tone: string, working: boolean): void {
+  const next = cubeState(tone, working);
+  if (next === state) return;
+  state = next;
+  paint();
+}
+
+/** It comes out beside the island to tell something (22/12): the cube jumps toward you; the others keep their own moves. */
+export function comeTalk(): void {
+  if (drawn !== "cube") return;
+  move("come");
+  // It talks smiling, as in the prototype, unless it already shows a face or something failed or waits.
+  if (live() && !mood && !held && state !== "fail" && state !== "wait") feel("happy", COME_MS);
+}
+
+/** The cube's coming to talk (mascot.css's cq-come). */
+const COME_MS = 3200;
+
 /** "Mascot at work" (#226): while an agent works, the eyes read; the mouse near still draws them. Not lively, they read too, and go back ahead. */
 export function setReading(on: boolean, under = false): void {
   const toward: [number, number] = under ? [0, 1] : [0.6, 1];
@@ -174,6 +230,37 @@ export function setReading(on: boolean, under = false): void {
   if (lively) {
     if (awake) look(...target());
   } else look(...(on ? read : AHEAD));
+}
+
+/** It placed itself somewhere else (out of the island and back): Rust measures the eyes' direction from there. */
+export function placed(): void {
+  queueMicrotask(report);
+}
+
+/**
+ * The face it keeps while it tells something out of the island (21/12), and a
+ * move: `null` gives the face back. Nothing while the screen is locked.
+ */
+export function hold(next: Mood | null, kind?: Move): void {
+  if (!node || (lively && !awake)) return;
+  if (next) stir();
+  held = lively ? next : null;
+  paint();
+  if (kind) move(kind);
+}
+
+/** A move of its own (the jump out of the island, the wave back); `null` stops the call. */
+export function moveNow(kind: Move | null): void {
+  if (!mascotNow) return;
+  if (kind === null) still(mascotNow);
+  else move(kind);
+}
+
+/** The mouse rested on it (21/12): happy, a hop. */
+export function pet(): void {
+  if (!live() || napping || held) return;
+  move("pip");
+  feel("happy", 1500);
 }
 
 /** A click on the island: happy; three quick ones, dizzy; going on, angry; asleep, startled (#254). */
@@ -232,6 +319,11 @@ function glance(): void {
 }
 
 function jump(): void {
+  // The island's: one jump that squashes and stretches (21/12).
+  if (mascotNow && !calm()) {
+    play(mascotNow, "jump");
+    return;
+  }
   // Reduce motion: no jump, and no class left on that would play one later.
   if (!node || calm()) return;
   node.classList.remove("bounce");
@@ -239,15 +331,16 @@ function jump(): void {
   node.classList.add("bounce");
 }
 
-/** Awake again; `hop` false when a startle plays its own. */
+/** Awake again, startled (21/12): wide eyes and a jump; `hop` false when a startle plays its own. */
 function wakeUp(hop = true): void {
   napping = false;
   stirred = false;
   lastMove = Date.now();
   paint();
-  blink();
-  window.setTimeout(blink, 300);
-  if (hop) jump();
+  if (hop) {
+    feel("wide", 900);
+    jump();
+  }
   schedule();
 }
 
@@ -267,10 +360,10 @@ function move(kind: Move): void {
   play(mascotNow, kind);
 }
 
-/** The face toward -1..1 each way: it slides while lively; otherwise, and with Reduce motion, only the eyes jump there. */
+/** The eyes toward -1..1 each way: on the island the drawing stays flat, only the eyes and eyebrows go (21/12). */
 function look(lx: number, ly: number): void {
   if (!mascotNow) return;
-  aimAt(mascotNow, lx, ly, { turn: lively && !calm(), mood: mood !== null });
+  aimAt(mascotNow, lx, ly, { turn: false, mood: (held ?? mood) !== null });
 }
 
 function blink(): void {
@@ -283,7 +376,9 @@ function blink(): void {
 function paint(): void {
   if (!node) return;
   const on = lively;
-  for (const name of ["happy", "wide", "dizzy", "angry"] as const) node.classList.toggle(name, on && mood === name);
+  const face = held ?? mood;
+  for (const name of MOODS) node.classList.toggle(name, on && face === name);
+  for (const name of CUBE_STATES) node.classList.toggle(`q-${name}`, name === state);
   node.classList.toggle("asleep", on && napping);
   node.classList.toggle("near", on && near);
   if (!on) node.classList.remove("blink");
@@ -297,10 +392,13 @@ function schedule(): void {
   window.clearTimeout(blinkTimer);
   window.clearTimeout(glanceTimer);
   window.clearTimeout(napTimer);
+  window.clearTimeout(fidgetTimer);
   if (!live() || napping) return;
   blinks();
-  glances();
   naps();
+  if (resting) return;
+  glances();
+  fidgets();
 }
 
 function blinks(): void {
@@ -320,6 +418,14 @@ function glances(): void {
     }
     glances();
   }, rand(5000, 10_000));
+}
+
+/** At rest, every 9 to 20 s, the cube does something of its own (22/12); the others keep to their blinks and glances. */
+function fidgets(): void {
+  fidgetTimer = window.setTimeout(() => {
+    if (live() && !napping && !mood && !held && !near && state === "ok" && mascotNow && !calm()) fidget(mascotNow, pickAct(Math.random()));
+    fidgets();
+  }, rand(9000, 20_000));
 }
 
 function naps(): void {

@@ -1,6 +1,7 @@
 # ADR 0008 — Jira and Confluence through Claude Code, changed only on your Allow
 
-- **Status:** accepted (2026-12-16)
+- **Status:** accepted (2026-12-16); points 3 and 5 amended 2026-12-23
+  (decision A1: it does anything there, deleting only on a red card)
 - **Issue:** #309
 
 ## Context
@@ -20,9 +21,10 @@ keeps no token.
    local MCP servers, an empty folder to work in, no session kept. Any other
    tool it asks for is refused.
 3. **Reading is free; a list says what reads.** The tools that only read are
-   named one by one (`READS`, in `cortex-core`). The ones that spend the
-   company's Rovo credits, and the one that runs any tool by its name, are
-   not in it.
+   named one by one (`READS`, in `cortex-core`), with the newer connector's
+   `discover` and `executeRead` (an operation Atlassian holds as only
+   reading). The ones that spend the company's Rovo credits are not in it,
+   and are refused.
 4. **A change is noted, shown, then made.** Claude Code asks the program that
    started it before it uses any tool out of that list
    (`--permission-prompt-tool stdio`), also where a company's own settings
@@ -30,11 +32,27 @@ keeps no token.
    keeps it; when the answer ends, one card shows them all. Only after Allow
    Ferlo lets each one through, once, **with its own copy of what the card
    showed**: what the model writes the second time is not what goes.
-5. **What the card cannot show is refused.** A field Ferlo does not know, an
-   edit of someone's comment, a comment only some would see, a move to a
-   state whose name was not read: not noted at all. There is no delete, and
-   no change to Confluence.
-6. **The conversation is in memory only.** Closing Ferlo forgets it.
+5. **What the card cannot show is refused.** A comment, a move, an edit or a
+   new card get a card of their own; any other change (another tool,
+   `executeWrite`, `executeDestructive`, or one of those with a field of more)
+   a card with its operation's name, its site and every input it sends,
+   each whole, and it goes only when asked again exactly as allowed. A move
+   to a state whose name was not read, a description or a page's text
+   outside the proposal, an `execute*` call standing for a tool Ferlo knows
+   or with its site inside its inputs, an operation with a credential in
+   it (masked, it could not be checked): not noted at all. An operation
+   whose name says it may lose something for good (delete, remove,
+   archive, purge, revoke, disable, close…) or that goes through
+   `executeDestructive` is red, says it cannot be undone, and its button
+   says "Allow for good". That the bot deletes only what the person asked
+   for in their own message is a rule of its prompt only: Ferlo cannot tell
+   who asked; the red card and Allow are what holds.
+6. **The conversations are kept on this computer** (amended 2026-12-23, the
+   maintainer's decision; before, in memory only): a file of Ferlo's own,
+   readable by your user alone, every text masked for credentials before it is
+   written, at most 30 conversations and 4 MB, each gone 30 days after its
+   last message unless starred (Settings: 7, 30, 90 or never). What waits for
+   Allow is not kept: a change never goes from a card drawn before a restart.
 
 ## Consequences
 

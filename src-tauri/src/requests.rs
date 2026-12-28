@@ -19,12 +19,14 @@ use cortex_core::requests::{
     self as core, Agent, Chat, ClaudeCatalog, Last, Mode, ModelInfo, Record, Review, ReviewState,
     Reviewer, RunState, Saved, Start, Update, MAX_CHATS, MAX_RUNNING, MAX_WAITING,
 };
+use cortex_core::transcripts::history::{Writing, WritingNow};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::state::{now_ms, AppState};
 
 mod catalogs;
+pub(crate) mod compose;
 mod locate;
 mod review;
 mod run;
@@ -60,8 +62,6 @@ const MAX_LINE: usize = 4 << 20;
 /// The saved file read at launch, at most: well above what the log can hold
 /// (#225), since a file cut short would lose the trusted folders too.
 const MAX_FILE: u64 = 16 << 20;
-/// A run is told about at most this often while it works; its end, always.
-const EMIT_EVERY: Duration = Duration::from_millis(250);
 /// Stopped, an agent gets this long to end before it is killed.
 #[cfg(unix)]
 const STOP_GRACE: Duration = Duration::from_secs(5);
@@ -105,7 +105,6 @@ struct Inner {
     /// came from.
     codex_models: Option<Vec<ModelInfo>>,
     claude_catalog: Option<(PathBuf, Option<ClaudeCatalog>)>,
-    last_emit: Option<Instant>,
     /// Ferlo is quitting: nothing new is taken in or started.
     closing: bool,
     /// The runs that answer once (the reviewers, "Explain"): their process,
@@ -117,6 +116,8 @@ struct Running {
     /// `None` while its process is being started.
     pid: Option<u32>,
     stopped: bool,
+    /// What it writes at this moment, for its conversation open in the island.
+    writing: Writing,
 }
 
 #[derive(Clone)]
@@ -130,6 +131,22 @@ struct Job {
     folder: String,
     prompt: String,
     resume: Option<String>,
+    /// Begun outside Ferlo: looked at again as it starts, it may run there again meanwhile.
+    outside: bool,
+    /// What you wrote, when it asks for a pull request: Ferlo makes it once this is over.
+    pull: Option<String>,
+    /// You spoke of a push yourself: then one by Codex is not held.
+    pushes: bool,
+    /// What was attached, each a picture or not.
+    files: Vec<(PathBuf, bool)>,
+}
+
+/// The transcripts' name for a request's agent.
+fn known(agent: Agent) -> cortex_core::transcripts::Agent {
+    match agent {
+        Agent::ClaudeCode => cortex_core::transcripts::Agent::Claude,
+        Agent::Codex => cortex_core::transcripts::Agent::Codex,
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -156,6 +173,8 @@ pub struct RequestsView {
     folders: Vec<String>,
     running: usize,
     reviewer: Reviewer,
+    /// The requests "Review now" can review (20/12): their changes are in memory only.
+    reviewable: Vec<String>,
 }
 
 impl RequestsState {
@@ -188,6 +207,25 @@ impl RequestsState {
         !inner.running.is_empty() || !inner.queue.is_empty()
     }
 
+    /// `then`, unless the agent is at work, or about to be, in the island's
+    /// conversation of that session: none starts while it runs.
+    pub(crate) fn unless_answering<T>(
+        &self,
+        agent: cortex_core::transcripts::Agent,
+        session: &str,
+        then: impl FnOnce() -> T,
+    ) -> Option<T> {
+        let inner = self.lock();
+        let saved = &inner.saved;
+        let answering = saved
+            .log
+            .iter()
+            .rev()
+            .find(|r| known(r.agent) == agent && r.session.as_deref() == Some(session))
+            .is_some_and(|r| saved.chat_busy(r.chat_id()));
+        (!answering).then(then)
+    }
+
     /// Everything of the island's a restart would cut, by id: its
     /// conversations, running or waiting their turn, the review of one that
     /// just ended (marked before its process starts) and "Explain". An update
@@ -215,6 +253,37 @@ impl RequestsState {
             )
             .chain(reviews.map(|r| r.id.clone()))
             .collect()
+    }
+
+    /// The files `record`'s conversation changed, from its folder, and what
+    /// was said in it last: for the pull request it asked for.
+    pub(crate) fn chat_said(&self, record: &Record) -> (Vec<String>, String) {
+        let inner = self.lock();
+        let chat: Vec<&Record> = inner
+            .saved
+            .log
+            .iter()
+            .filter(|r| r.chat_id() == record.chat_id())
+            .collect();
+        let files = chat
+            .iter()
+            .flat_map(|r| &r.files)
+            .filter_map(|f| {
+                let path = Path::new(f);
+                let own = path.strip_prefix(&record.folder).unwrap_or(path);
+                own.is_relative()
+                    .then(|| own.to_string_lossy().replace('\\', "/"))
+            })
+            .collect();
+        let mut said: Vec<String> = chat
+            .iter()
+            .rev()
+            .take(5)
+            .map(|r| format!("Person: {}", r.prompt))
+            .collect();
+        said.reverse();
+        said.push(format!("Agent: {}", record.answer));
+        (files, said.join("\n\n"))
     }
 
     pub(crate) fn reviewer(&self) -> Reviewer {
@@ -269,10 +338,23 @@ impl RequestsState {
                 .collect(),
             chats,
             agents,
-            last: inner.saved.last.clone(),
+            last: {
+                let prefs = crate::prefs::load();
+                inner.saved.last.clone().starting_with(
+                    prefs.new_claude_model.as_deref(),
+                    prefs.new_codex_model.as_deref(),
+                )
+            },
             folders: inner.saved.recent_folders(FOLDERS),
             running: inner.running.len(),
             reviewer: inner.saved.reviewer.clone(),
+            reviewable: inner
+                .saved
+                .log
+                .iter()
+                .filter(|r| r.can_review_now())
+                .map(|r| r.id.clone())
+                .collect(),
         }
     }
 }
@@ -340,7 +422,6 @@ fn persist(saved: &Saved) {
 
 fn emit_view(app: &AppHandle) {
     let state = app.state::<RequestsState>();
-    state.lock().last_emit = Some(Instant::now());
     let _ = app.emit(REQUESTS_EVENT, state.view());
 }
 
@@ -365,7 +446,8 @@ pub fn requests_view(app: AppHandle, state: State<'_, RequestsState>) -> Request
 
 /// Start a request (ADR 0006): only from the island's box, only in a folder
 /// you trusted, only with an agent Ferlo found, in a mode of its own (#219).
-/// Answers its id, or why not.
+/// Answers its id, or why not. `typed`: what you wrote of the prompt with
+/// your own hands, the only words that may ask for a pull request.
 #[tauri::command(async)]
 #[allow(clippy::too_many_arguments)]
 pub fn requests_start(
@@ -377,7 +459,9 @@ pub fn requests_start(
     ultracode: bool,
     folder: String,
     prompt: String,
+    typed: Option<String>,
     resume: Option<String>,
+    files: Option<Vec<cortex_core::attach::Attached>>,
 ) -> Result<String, String> {
     let agent = Agent::parse(&agent).ok_or(INVALID)?;
     if !core::valid_model(&model) || !core::valid_effort(&effort) || !mode.fits(agent) {
@@ -387,8 +471,23 @@ pub fn requests_start(
     let ultracode = ultracode && agent == Agent::ClaudeCode;
     let prompt = core::clean_prompt(&prompt).ok_or(INVALID)?;
     let folder = folder_of(&folder)?;
+    // Copies in Ferlo's own folder (23/12): the agent opens them itself.
+    let files = crate::attach::paths(&crate::attach::clean(files.unwrap_or_default()))?;
     let path = find(agent);
+    let guides = crate::guides::guides_list().ok();
     let state = app.state::<RequestsState>();
+    // One begun outside Ferlo (21/12): looked at before the log is held, its files can be slow.
+    let outside = match &resume {
+        Some(session) => {
+            let ours = state
+                .lock()
+                .saved
+                .chat_of_session(agent, &folder, session)
+                .is_some();
+            (!ours).then(|| crate::transcripts::may_continue(&app, known(agent), session, &folder))
+        }
+        None => None,
+    };
     let id = {
         let mut inner = state.lock();
         // Nor while an update installs: the restart would cut it unasked (#265).
@@ -402,35 +501,71 @@ pub fn requests_start(
         if inner.queue.len() >= MAX_WAITING {
             return Err(BUSY.into());
         }
+        // Its pull request is on its way: the agent would change the files that go.
+        let pulls = app.state::<crate::pull::PullState>();
+        if resume
+            .as_ref()
+            .is_some_and(|s| pulls.going(known(agent), s))
+        {
+            return Err(CHAT_BUSY.into());
+        }
         // Only a conversation this log started, with the same agent, there,
-        // and not while it still answers.
+        // and not while it still answers; or one begun outside Ferlo, read
+        // by All there, once it stopped (21/12): it becomes one of the log's.
         let chat = match &resume {
-            Some(session) => {
-                let chat = inner
-                    .saved
-                    .chat_of_session(agent, &folder, session)
-                    .ok_or(INVALID)?;
-                if inner.saved.chat_busy(&chat) {
-                    return Err(CHAT_BUSY.into());
+            Some(session) => match inner.saved.chat_of_session(agent, &folder, session) {
+                Some(chat) => {
+                    if inner.saved.chat_busy(&chat) {
+                        return Err(CHAT_BUSY.into());
+                    }
+                    Some(chat)
                 }
-                Some(chat)
-            }
+                // Looked at before the log was held: one sent meanwhile is in the log now.
+                None => match outside.flatten() {
+                    Some(true) => None,
+                    Some(false) => return Err(CHAT_BUSY.into()),
+                    None => return Err(INVALID.into()),
+                },
+            },
             None => None,
         };
         if path.is_none() {
             return Err(MISSING_AGENT.into());
         }
+        // One of your agents (23/12): its conversation goes with its own
+        // model, and in the plan mode when it only reads, whatever is picked.
+        let opened =
+            |record: &Record| (Some(&record.id) == chat.as_ref()).then(|| record.prompt.clone());
+        let first = inner.saved.log.iter().find_map(opened);
+        let first = first.as_deref().unwrap_or(&prompt);
+        let mut said = inner.saved.log.iter().rev();
+        let read = said
+            .find(|r| Some(r.chat_id()) == chat.as_deref())
+            .is_some_and(|r| r.only_reads);
+        let guides = guides.as_deref();
+        let (reads, own) = cortex_core::guides::own_way(first, agent.id(), guides, read);
+        let last = &mut inner.saved.last;
+        last.remember(agent, &model, mode, &effort);
+        last.folder = Some(folder.clone());
+        let mode = if reads { Mode::Plan } else { mode };
+        let (model, effort, ultracode) = match own {
+            Some(own) if own != model => (own, String::new(), false),
+            _ => (model, effort, ultracode),
+        };
         inner.found.insert(agent, path);
         let id = core::new_id(random_u128());
         let mut record = Record::new(id.clone(), agent, &model, &folder, &prompt, now_ms());
         record.reviewer = agent == Agent::ClaudeCode && inner.saved.reviewer.on;
         record.mode = Some(mode);
+        record.only_reads = reads;
+        // One begun elsewhere is the log's from now: a second message finds it busy, not stopped.
+        let outside = chat.is_none() && resume.is_some();
+        if outside {
+            record.session = resume.clone();
+        }
         record.chat = chat;
         inner.saved.log.push(record);
         inner.saved.trim();
-        let last = &mut inner.saved.last;
-        last.remember(agent, &model, mode, &effort);
-        last.folder = Some(folder.clone());
         inner.saved.note_folder(&folder);
         inner.queue.push_back(Job {
             id: id.clone(),
@@ -442,19 +577,23 @@ pub fn requests_start(
             folder,
             prompt,
             resume,
+            outside,
+            pushes: typed
+                .as_deref()
+                .is_some_and(cortex_core::pull::speaks_of_push),
+            pull: typed.filter(|t| cortex_core::pull::asks(t).is_some()),
+            files,
         });
         persist(&inner.saved);
         id
     };
-    pump(&app);
+    // Its turn taken now, its process started on a thread of its own: the
+    // island opens the conversation at once, not once Codex listed its MCP
+    // servers (seconds) and its process exists.
+    let jobs = take_turns(&state);
     emit_view(&app);
+    std::thread::spawn(move || start_taken(&app, jobs));
     Ok(id)
-}
-
-/// The mini reviewer's settings (Settings → Agents, and its switch in the box).
-#[tauri::command(async)]
-pub fn requests_reviewer(state: State<'_, RequestsState>) -> Reviewer {
-    state.reviewer()
 }
 
 /// Change the mini reviewer: kept as it may be (`Reviewer::clean`). Its
@@ -612,8 +751,19 @@ pub fn stop_all(app: &AppHandle) {
     let state = app.state::<RequestsState>();
     let mut inner = state.lock();
     inner.closing = true;
-    for pid in inner.once.values() {
+    // Git asked to end takes its lock away; killed, it would leave it there.
+    let (git, once): (Vec<_>, Vec<_>) = inner
+        .once
+        .iter()
+        .partition(|(key, _)| key.starts_with(crate::pull::RUN_KEY));
+    for (_, pid) in &git {
+        kill_tree(**pid, false);
+    }
+    for (_, pid) in once {
         kill_tree(*pid, true);
+    }
+    if !git.is_empty() {
+        std::thread::sleep(Duration::from_millis(300));
     }
     for running in inner.running.values_mut() {
         running.stopped = true;
@@ -679,6 +829,8 @@ pub fn dev_ask(app: &AppHandle) {
                 folder,
                 prompt.to_owned(),
                 None,
+                None,
+                None,
             )
         });
         eprintln!("cortex: dev ask: {started:?}");
@@ -741,6 +893,47 @@ mod tests {
         assert_eq!(state.live().len(), 2);
         state.lock().once.clear();
         assert!(state.live().is_empty());
+    }
+
+    #[test]
+    fn a_turn_freed_by_a_start_that_failed_goes_to_the_next_waiting() {
+        let state = RequestsState {
+            inner: Mutex::new(Inner::default()),
+        };
+        let job = |id: &str| Job {
+            id: id.into(),
+            agent: Agent::Codex,
+            model: String::new(),
+            mode: Mode::Edits,
+            effort: String::new(),
+            ultracode: false,
+            folder: "/tmp".into(),
+            prompt: "hi".into(),
+            resume: None,
+            pull: None,
+            pushes: false,
+            outside: false,
+            files: Vec::new(),
+        };
+        for id in ["r1", "r2", "r3", "r4"] {
+            let mut inner = state.lock();
+            let record = Record::new(id.into(), Agent::Codex, "", "/tmp", "hi", 1);
+            inner.saved.log.push(record);
+            inner.queue.push_back(job(id));
+        }
+        let ids = |jobs: Vec<Job>| jobs.into_iter().map(|j| j.id).collect::<Vec<_>>();
+        assert_eq!(ids(take_turns(&state)), ["r1", "r2", "r3"]);
+        assert!(take_turns(&state).is_empty());
+        assert!(matches!(state.lock().saved.log[3].state, RunState::Waiting));
+        // r1 could not start: `spawn` frees its turn, and the next round takes r4.
+        state.lock().running.remove("r1");
+        assert_eq!(ids(take_turns(&state)), ["r4"]);
+        assert!(matches!(state.lock().saved.log[3].state, RunState::Running));
+        // Ferlo quitting: nothing more is taken.
+        state.lock().running.remove("r2");
+        state.lock().closing = true;
+        state.lock().queue.push_back(job("r5"));
+        assert!(take_turns(&state).is_empty());
     }
 
     #[test]

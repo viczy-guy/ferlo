@@ -73,7 +73,7 @@ function personRow(who: { login: string; name?: string; bot: boolean }, why: str
 
 /** The button at the top of PRs. */
 export function whoButton(redraw: () => void): HTMLElement {
-  const node = keepFocus(button("btn-neutral who-open", t("who.title"), () => {
+  const node = keepFocus(button("who-open", `🔔 ${t("who.title")}`, () => {
     open = !open;
     if (!open) closed();
     redraw();

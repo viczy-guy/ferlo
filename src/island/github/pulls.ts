@@ -7,7 +7,7 @@
  * Rust.
  */
 
-import { button, el } from "../../shared/dom";
+import { button, copy, el } from "../../shared/dom";
 import { t } from "../../shared/i18n";
 import type { GithubNotice, PullRequest } from "../../shared/ipc";
 import { keepFocus } from "../history/history";
@@ -15,8 +15,9 @@ import { mergeIcon, prIcon, type Tone } from "../notch";
 import { approvers, type BoxActions, buttons, facts, noticeBox } from "../notices/boxes";
 import type { ViewNotice } from "../notices/notices";
 import { moment } from "../tasks/when";
-import { analysisBox, analysisOffer, riskChip } from "./analysis";
+import { analysisBox, analysisOffer, riskChip, riskWhy } from "./analysis";
 import { verdictButtons, verdictPanel } from "./approve";
+import { askButton, askedLine, askPanel } from "./ask";
 import { applyInFoot, belt, type BeltActions, goingNow, miniBelt } from "./belt";
 import { readyToMerge } from "./cares";
 import { mergedToday } from "./ended";
@@ -61,6 +62,12 @@ interface Row {
   foot: (top: { title: string }, more: HTMLElement[]) => HTMLElement;
   /** Another's: its "⋯" says whether they tell you (#308), and holds Done. */
   others?: true;
+  /** A review asked of you (21/12): one line, "#812 ana asks for your review", its risk and why, and × (Done); no repository line nor robots. */
+  line?: { title: string; why: string; x: HTMLElement | null };
+  /** Open, what stands instead of all it shows: Approve…'s question. */
+  only?: () => HTMLElement | null;
+  /** Yours: its "⋯", with Copy the link. */
+  mine?: true;
 }
 
 /** Its state, in words of its own color. */
@@ -73,32 +80,90 @@ function pullRow(row: Row, actions: PullActions): HTMLElement {
   const { pull } = row;
   const name = `${pull.repo}#${pull.number}`;
   const open = actions.shown === pull.url;
-  const group = el("article", `pr-group tone-${row.tone}${row.fresh ? " rev-row--new" : ""}${actions.lit(pull.url) ? " lit" : ""}`);
+  const group = el("article", `pr-group tone-${row.tone}${row.line ? " pr-group--line" : ""}${row.fresh ? " rev-row--new" : ""}${actions.lit(pull.url) ? " lit" : ""}`);
   group.dataset.url = pull.url;
   const head = keepFocus(button("pr-head", "", () => actions.toggle(pull.url)), `pr ${pull.url}`);
   head.className = "pr-head";
   head.title = `${name} ${pull.title}`;
   head.setAttribute("aria-expanded", String(open));
   const words = el("span", "pr-words");
-  const title = el("b", undefined, `#${pull.number} ${pull.title}`);
+  const title = el("b", undefined, row.line?.title ?? `#${pull.number} ${pull.title}`);
   const sub = el("small");
   if (row.fresh) sub.append(el("span", "rev-new", t("reviews.newTag")));
   const repo = pull.repo.split("/").at(-1) ?? pull.repo;
   sub.append(el("span", "rev-where", row.who ? `${repo} · ${row.who}` : repo));
-  words.append(title, sub);
+  words.append(title, ...(row.line ? [] : [sub]));
   head.append(row.sign, words);
+  const why = row.line?.why ? el("span", "pr-why", row.line.why) : null;
+  const end = row.line ? row.line.x : row.end;
   // What stands beside the button is part of what it says.
-  head.setAttribute("aria-label", [title, ...sub.children, row.chip, row.end].map((part) => part?.textContent).filter(Boolean).join(" · "));
-  const mini = open ? null : miniBelt(pull, name, () => actions.toggle(pull.url));
+  head.setAttribute("aria-label", [title, ...(row.line ? [] : sub.children), row.chip, why, row.line ? null : row.end].map((part) => part?.textContent).filter(Boolean).join(" · "));
+  const mini = open || row.line ? null : miniBelt(pull, name, () => actions.toggle(pull.url));
   const top = el("div", "pr-top");
-  top.append(head, ...[row.chip, mini].filter((part) => part != null), row.end);
+  top.append(head, ...[row.chip, mini, why, end].filter((part) => part != null));
   group.append(top);
-  if (open) {
+  const only = open ? row.only?.() : null;
+  if (only) group.append(only);
+  else if (open) {
     const said = actions.notices(pull.url).filter((n) => n.github && SAID.has(n.github.kind));
-    const who = row.others ? whoMenu(pull, name, doneButton(pull.url, actions), actions.redraw) : null;
+    const who = row.others ? whoMenu(pull, name, doneButton(pull.url, actions), actions.redraw) : row.mine ? ownMenu(pull, name, actions.redraw) : null;
     group.append(...row.body(), ...belt(pull, name, actions), ...said.map((n) => noticeBox(n, actions)), row.foot({ title: `${name} ${pull.title}` }, who ? [who.button] : []), ...(who?.panel ? [who.panel] : []));
   }
   return group;
+}
+
+/** A review's ticket (21/12): whoever asks, its title and its size. */
+function ticket(pull: PullRequest, sign: Element): HTMLElement {
+  const node = el("div", "pr-ticket");
+  const words = el("div", "pr-ticket-words");
+  words.append(el("b", undefined, pull.title), ...facts(pull));
+  node.append(sign, words);
+  return node;
+}
+
+/** "×" at a review's line: Done, only while something of it waits for you. */
+function doneX(pull: PullRequest, actions: PullActions): HTMLElement | null {
+  const done = actions.done(pull.url);
+  if (!done) return null;
+  const node = button("pr-x", "×", done);
+  node.className = "pr-x";
+  node.title = t("needs.done");
+  node.setAttribute("aria-label", `${t("needs.done")} · ${pull.repo}#${pull.number}`);
+  return node;
+}
+
+/** The own pull request whose "⋯" is open, and the one whose link was just copied. */
+let menu: string | null = null;
+let copied: string | null = null;
+
+/** Yours: "⋯" holds Copy the link. */
+function ownMenu(pull: PullRequest, name: string, redraw: () => void): { button: HTMLElement; panel: HTMLElement | null } {
+  const on = menu === pull.url;
+  const dots = keepFocus(button("btn-neutral", "⋯", () => {
+    menu = on ? null : pull.url;
+    copied = null;
+    redraw();
+  }), `own menu ${pull.url}`);
+  dots.title = t("who.more");
+  dots.setAttribute("aria-label", `${t("who.more")} · ${name}`);
+  dots.setAttribute("aria-expanded", String(on));
+  if (!on) return { button: dots, panel: null };
+  const panel = el("div", "who-menu");
+  const link = keepFocus(button("btn-neutral", t(copied === pull.url ? "prs.copied" : "prs.copyLink"), () => {
+    void copy(pull.url).then((done) => {
+      copied = done ? pull.url : null;
+      redraw();
+    });
+  }), `own copy ${pull.url}`);
+  panel.append(link);
+  return { button: dots, panel };
+}
+
+/** Yours, its main button, in green: the error, the merge (on GitHub: Ferlo never merges), or Apply…. */
+function ownMain(pull: PullRequest, actions: PullActions): HTMLElement[] {
+  if (pull.checks === "failing") return [button("btn-allow", `${t("box.seeError")} ↗`, () => actions.open(pull.url))];
+  if (readyToMerge(pull)) return [button("btn-allow", `${t("prs.merge")} ↗`, () => actions.open(pull.url))];
+  return applyInFoot(pull, actions);
 }
 
 /** "Done", only while something of it waits for you. */
@@ -116,16 +181,24 @@ export function reviewRows(rows: ReviewRow[], more: number, actions: PullActions
   else list.append(...analysisOffer());
   for (const { pull, fresh } of rows) {
     const login = actions.reviewer(pull.url);
+    const asker = (): Element => (pull.requested_by ? face(pull.requested_by, "box-face") : authorFace(pull));
+    const sign = asker();
+    sign.classList.add("box-face--small");
+    const who = pull.requested_by ?? pull.author;
     list.append(pullRow({
       pull,
       fresh,
-      tone: "gray",
-      sign: pull.requested_by ? face(pull.requested_by, "box-face") : authorFace(pull),
-      end: el("span", "rev-age", waited(pull.requested_at)),
-      who: pull.requested_by ?? pull.author ?? undefined,
-      chip: actions.shown === pull.url ? null : riskChip(pull.url),
-      body: () => [...facts(pull), ...analysisBox(pull.url, actions.redraw)],
-      foot: (top, who) => (login ? verdictPanel(pull, login) : null) ?? buttons(top, ...who, openButton(pull.url, "box.open", actions), ...(login ? verdictButtons(pull, login) : [])),
+      // Open, it is a card of its own.
+      tone: actions.shown === pull.url ? "blue" : "gray",
+      sign,
+      end: el("span"),
+      who: who ?? undefined,
+      chip: riskChip(pull.url, true),
+      line: { title: who ? `#${pull.number} ${t("box.review", who)}` : `#${pull.number} ${pull.title}`, why: riskWhy(pull.url), x: doneX(pull, actions) },
+      only: () => (login ? verdictPanel(pull, login) : null),
+      body: () => [ticket(pull, asker()), ...analysisBox(pull.url, actions.redraw)],
+      // "⋯" alone at the left; Open beside the verdicts.
+      foot: (top, who) => buttons(top, ...who, el("span", "box-gap"), openButton(pull.url, "box.open", actions), ...(login ? verdictButtons(pull, login).filter((node) => !node.classList.contains("box-gap")) : [])),
       others: true,
     }, actions));
   }
@@ -137,6 +210,13 @@ export function reviewRows(rows: ReviewRow[], more: number, actions: PullActions
 export function quietRows(pulls: PullRequest[], actions: PullActions): HTMLElement {
   const list = el("div", "rev-rows rev-quiet");
   for (const pull of pulls) {
+    // Only listed (21/12): a plain line, its author beside it; one that something was said on, or opened from elsewhere, stays a row.
+    if (actions.notices(pull.url).length === 0 && actions.shown !== pull.url) {
+      const line = el("div", "pr-quiet");
+      line.append(prIcon(), el("b", undefined, `#${pull.number} ${pull.title}`), ...(pull.author ? [el("span", "pr-why", pull.author_name ?? pull.author)] : []));
+      list.append(line);
+      continue;
+    }
     const login = actions.reviewer(pull.url);
     list.append(pullRow({
       pull,
@@ -176,12 +256,14 @@ export function ownRows(accounts: SummarizedAccount[], actions: PullActions): HT
         tone: tone === "red" || tone === "amber" ? tone : "gray",
         sign: prIcon(),
         end: says(tone, say),
-        who: accounts.length > 1 ? login : undefined,
+        who: accounts.length > 1 ? login : t("prs.you"),
         body: () => [
           ...facts(pull),
           ...(pull.approved_by?.length ? [approvers(pull.approved_by)] : []),
+          ...askedLine(pull),
         ],
-        foot: (top) => buttons(top, openButton(pull.url, pull.checks === "failing" ? "box.seeError" : "box.open", actions), ...doneButton(pull.url, actions), ...applyInFoot(pull, actions)),
+        foot: (top, more) => askPanel(pull) ?? buttons(top, ...more, el("span", "box-gap"), openButton(pull.url, "box.open", actions), ...doneButton(pull.url, actions), ...askButton(pull, login), ...ownMain(pull, actions)),
+        mine: true,
       }, actions));
     }
     more += Math.max(0, summary.mine_total - summary.mine.length);

@@ -51,6 +51,7 @@ fn look(app: &AppHandle, programs: bool) {
     };
     let seen = Seen {
         pressure: memory.map(|memory| memory.pressure),
+        swapping: memory.is_some_and(|memory| memory.swapping()),
         free: disk.map(|disk| disk.free),
         left: None,
     };

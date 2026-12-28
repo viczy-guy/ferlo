@@ -31,6 +31,8 @@ const APPLIED_WINDOW_MS: u64 = 60 * 60 * 1000;
 /// A pull request you approved is news for an hour after its merge (#260):
 /// no flood of old ones at the first check.
 const MERGED_WINDOW_MS: u64 = 60 * 60 * 1000;
+/// One of yours is news for an hour after it was opened (decision 64).
+const OPENED_WINDOW_MS: u64 = 60 * 60 * 1000;
 pub const MAX_RUNS: usize = 10;
 /// Failed actions older than this are not news.
 const RUNS_WINDOW_MS: u64 = 24 * 60 * 60 * 1000;
@@ -74,6 +76,8 @@ pub enum NoticeKind {
     Merged,
     /// …though its Atlantis plan was never applied.
     MergedUnapplied,
+    /// A pull request of yours was just opened: who reviews it? (decision 64)
+    Opened,
 }
 
 impl NoticeKind {
@@ -108,7 +112,7 @@ pub struct Notice {
     /// The same while the notice stands; a new failure or plan gets a new one.
     pub key: String,
     pub kind: NoticeKind,
-    /// Where it happened: "cortex #128 · checks".
+    /// Where it happened: "ferlo #128 · checks".
     pub detail: String,
     pub url: String,
     /// The pull request's number and short title, for the phrases that name
@@ -302,6 +306,19 @@ pub fn notices(summary: &GithubSummary) -> Vec<Notice> {
         notice.by = pull.merged_by.clone();
         notice.at = Some(at.clone());
         out.push(notice);
+    }
+    // Just opened, by a conversation of Ferlo's or not: who reviews it?
+    let recent_open = iso_utc(summary.fetched_at_ms.saturating_sub(OPENED_WINDOW_MS));
+    for pull in &summary.mine {
+        if pull
+            .created_at
+            .as_ref()
+            .is_some_and(|at| *at >= recent_open)
+        {
+            let mut notice = pr(NoticeKind::Opened, "opened", pull, pull.title.clone());
+            notice.at = pull.created_at.clone();
+            out.push(notice);
+        }
     }
     for pull in &summary.review_requests {
         let who = pull.author.as_deref().unwrap_or("review");
@@ -1141,10 +1158,10 @@ pub(crate) mod tests {
     #[test]
     fn each_kind_of_notice_comes_from_its_own_state() {
         let mut s = summary();
-        let mut failing = pull("viczy-guy/cortex", 128);
+        let mut failing = pull("viczy-guy/ferlo", 128);
         failing.checks = Checks::Failing;
         failing.review = Review::Approved;
-        let mut approved = pull("viczy-guy/cortex", 130);
+        let mut approved = pull("viczy-guy/ferlo", 130);
         approved.review = Review::Approved;
         approved.checks = Checks::Passing;
         approved.title = "Notices on the island, with a long title".into();
@@ -1152,15 +1169,15 @@ pub(crate) mod tests {
         draft.number = 131;
         draft.url.push('1');
         draft.draft = true;
-        let mut pending = pull("viczy-guy/cortex", 132);
+        let mut pending = pull("viczy-guy/ferlo", 132);
         pending.review = Review::Approved;
-        let mut destroys = pull("mt/infra", 482);
+        let mut destroys = pull("acme/infra", 482);
         destroys.plan = Some(plan(Stage::Planned, 0, 3));
         s.mine = vec![failing, approved, draft, pending];
         s.review_requests = vec![destroys];
         let run = |reference: &str| FailedRun {
             id: "27485366758".into(),
-            repo: "viczy-guy/cortex".into(),
+            repo: "viczy-guy/ferlo".into(),
             workflow: "CI".into(),
             reference: reference.into(),
             updated_at: "2026-11-23T16:38:01Z".into(),
@@ -1176,12 +1193,12 @@ pub(crate) mod tests {
             found,
             [
                 (NoticeKind::PlanDestroys, "infra #482 · pre-prod"),
-                (NoticeKind::Failed, "cortex #128 · checks"),
-                (NoticeKind::Action, "cortex · CI (main)"),
+                (NoticeKind::Failed, "ferlo #128 · checks"),
+                (NoticeKind::Action, "ferlo · CI (main)"),
                 (NoticeKind::Review, "infra #482 · pessoa-b"),
-                (NoticeKind::Approved, "cortex"),
-                (NoticeKind::Approved, "cortex"),
-                (NoticeKind::Approved, "cortex"),
+                (NoticeKind::Approved, "ferlo"),
+                (NoticeKind::Approved, "ferlo"),
+                (NoticeKind::Approved, "ferlo"),
             ]
         );
         // Approved and failing: both stand, so passing again announces nothing new.
@@ -1194,13 +1211,10 @@ pub(crate) mod tests {
             notices[6].number, 132,
             "checks still running: approved all the same"
         );
-        assert_eq!(
-            notices[2].url,
-            "https://github.com/viczy-guy/cortex/actions"
-        );
+        assert_eq!(notices[2].url, "https://github.com/viczy-guy/ferlo/actions");
         assert_eq!(
             notices[0].key,
-            "plan:https://github.com/mt/infra/pull/482:2026-11-25T10:00:00Z"
+            "plan:https://github.com/acme/infra/pull/482:2026-11-25T10:00:00Z"
         );
         assert!(
             notices[3].plan.is_none(),
@@ -1344,7 +1358,7 @@ pub(crate) mod tests {
     #[test]
     fn plans_are_read_again_only_when_the_pull_request_changed_and_never_starve() {
         let mut cache = PlanCache::new();
-        let mut pulls: Vec<PullRequest> = (1..=4).map(|n| pull("mt/infra", n)).collect();
+        let mut pulls: Vec<PullRequest> = (1..=4).map(|n| pull("acme/infra", n)).collect();
         for p in &mut pulls {
             p.updated_at = "t1".into();
             p.plan = Some(plan(Stage::Planned, 1, 0));
@@ -1465,38 +1479,38 @@ pub(crate) mod tests {
                 "ci_activity",
                 true,
                 "CI workflow run failed for main branch",
-                "viczy-guy/cortex"
+                "viczy-guy/ferlo"
             ),
             item(
                 "ci_activity",
                 true,
                 "Release workflow run failed for v0.3.2 tag",
-                "viczy-guy/cortex"
+                "viczy-guy/ferlo"
             ),
             // An older failure of the same workflow on the same branch: one notice.
             item(
                 "ci_activity",
                 true,
                 "CI workflow run failed for main branch",
-                "viczy-guy/cortex"
+                "viczy-guy/ferlo"
             ),
             item(
                 "ci_activity",
                 false,
                 "CI workflow run failed for main branch",
-                "viczy-guy/cortex"
+                "viczy-guy/ferlo"
             ),
             item(
                 "review_requested",
                 true,
                 "CI workflow run failed for main branch",
-                "viczy-guy/cortex"
+                "viczy-guy/ferlo"
             ),
             item(
                 "ci_activity",
                 true,
                 "CI workflow run succeeded for main branch",
-                "viczy-guy/cortex"
+                "viczy-guy/ferlo"
             ),
             item(
                 "ci_activity",
@@ -1572,8 +1586,8 @@ pub(crate) mod tests {
 
     #[test]
     fn repository_names_are_owner_and_name_only() {
-        assert!(is_repo_name("viczy-guy/cortex"));
-        assert!(is_repo_name("mt/infra.tf_v2"));
+        assert!(is_repo_name("viczy-guy/ferlo"));
+        assert!(is_repo_name("acme/infra.tf_v2"));
         for bad in [
             "cortex", "a/b/c", "../etc", "a/..", "a/", "/b", "a b/c", "a/b?x=1",
         ] {
@@ -2054,5 +2068,26 @@ pub(crate) mod tests {
         assert!(switches.iter().all(|name| is_notice_switch(name)));
         assert_eq!(NoticeKind::Review.switch(), None);
         assert!(!is_notice_switch("review") && !is_notice_switch(""));
+    }
+
+    #[test]
+    fn a_pull_request_of_yours_is_news_for_an_hour_after_it_was_opened() {
+        let now = 1_795_000_000_000;
+        let mut s = summary();
+        s.fetched_at_ms = now;
+        let mut new = pull("acme/infra", 275);
+        new.created_at = Some(iso_utc(now - 10 * 60 * 1000));
+        let mut old = pull("acme/infra", 270);
+        old.created_at = Some(iso_utc(now - 2 * 3600 * 1000));
+        let unknown = pull("acme/infra", 271);
+        s.mine = vec![new, old, unknown];
+        let opened: Vec<_> = notices(&s)
+            .into_iter()
+            .filter(|n| n.kind == NoticeKind::Opened)
+            .collect();
+        assert_eq!(opened.len(), 1);
+        assert_eq!(opened[0].number, 275);
+        assert!(opened[0].key.starts_with("opened:"));
+        assert_eq!(NoticeKind::Opened.switch(), None);
     }
 }

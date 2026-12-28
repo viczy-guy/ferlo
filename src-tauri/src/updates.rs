@@ -9,7 +9,7 @@ use std::{
     time::Duration,
 };
 use tauri::{AppHandle, Emitter, Manager, State};
-use tauri_plugin_updater::{Update, UpdaterExt};
+use tauri_plugin_updater::{Error, RemoteRelease, Update, UpdaterBuilder, UpdaterExt};
 use tokio::sync::Notify;
 
 pub const UPDATES_EVENT: &str = "cortex://updates";
@@ -37,6 +37,10 @@ const CHECK_AFTER_BAD_PACKAGE: Duration = Duration::from_secs(6 * 60 * 60);
 const CHECK_TIMEOUT: Duration = Duration::from_secs(60);
 /// A download that stalls must not hold the checker (and its buffer) forever.
 const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(15 * 60);
+/// The newest test version's manifest, on a release of its own whose tag never
+/// moves: `releases/latest` never names a pre-release (ADR 0004, 27/12).
+const TEST_MANIFEST: &str =
+    "https://github.com/viczy-guy/ferlo/releases/download/test-channel/latest.json";
 /// The largest package Cortex takes: the Linux AppImage is ~82 MB (#72).
 const MAX_PACKAGE_BYTES: u64 = 256 * 1024 * 1024;
 /// The verified package waits for the click here, in the data folder, not
@@ -47,6 +51,8 @@ const PACKAGE_FILE: &str = "update-package";
 pub struct UpdateStatus {
     /// `None` until the user answers the first-run question.
     pub enabled: Option<bool>,
+    /// The test versions too, not only the main ones.
+    pub testing: bool,
     /// "unsupported" | "off" | "idle" | "checking" | "downloading" | "ready" | "error"
     pub state: &'static str,
     /// The new version, while it downloads and once it is ready.
@@ -124,7 +130,7 @@ fn supported() -> bool {
 }
 
 impl UpdateState {
-    pub fn new(enabled: Option<bool>) -> Self {
+    pub fn new(enabled: Option<bool>, testing: bool) -> Self {
         let state = match (supported(), enabled) {
             (false, _) => "unsupported",
             (true, Some(true)) => "idle",
@@ -134,6 +140,7 @@ impl UpdateState {
             inner: Mutex::new(Inner {
                 status: UpdateStatus {
                     enabled,
+                    testing,
                     state,
                     version: None,
                     message: None,
@@ -183,6 +190,33 @@ pub fn updates_set_enabled(
 ) -> Result<(), String> {
     let mut inner = state.lock();
     prefs::update(|p| p.updates = Some(enabled))?;
+    inner.status.enabled = Some(enabled);
+    check_anew(&app, &state, inner);
+    Ok(())
+}
+
+/// Main or test versions, in Settings. Back to the main ones, a test version
+/// stays until a main one passes it: an older Ferlo would drop what it does
+/// not know from the files the newer one wrote.
+#[tauri::command]
+pub fn updates_set_testing(
+    app: AppHandle,
+    on: bool,
+    state: State<'_, UpdateState>,
+) -> Result<(), String> {
+    let mut inner = state.lock();
+    // Too late to stop it: its package may be the kind just refused.
+    if inner.installing {
+        return Err("An update is being installed.".into());
+    }
+    prefs::update(|p| p.test_builds = on)?;
+    inner.status.testing = on;
+    check_anew(&app, &state, inner);
+    Ok(())
+}
+
+/// What was found answered another choice: it goes, and the check runs again.
+fn check_anew(app: &AppHandle, state: &UpdateState, mut inner: MutexGuard<'_, Inner>) {
     inner.revision += 1;
     inner.ready = None;
     // A running install owns the file, and removes it once it is done.
@@ -191,16 +225,15 @@ pub fn updates_set_enabled(
     }
     inner.armed = None;
     let status = &mut inner.status;
-    status.enabled = Some(enabled);
     status.waiting = false;
     if status.state != "unsupported" {
-        status.state = if enabled { "idle" } else { "off" };
+        let on = status.enabled == Some(true);
+        status.state = if on { "idle" } else { "off" };
         status.version = None;
         status.message = None;
     }
-    inner.emit(&app);
+    inner.emit(app);
     state.wake.notify_one();
-    Ok(())
 }
 
 /// Never over a card: restarting would drop the agent's waiting request, or
@@ -234,7 +267,8 @@ pub async fn updates_start(
         runs: requests.live(),
         shells: crate::terminal::shells(&app),
     };
-    if !now && (requests.busy() || !accepted.shells.is_empty()) {
+    let pulls = app.state::<crate::pull::PullState>().busy();
+    if !now && (requests.busy() || pulls || !accepted.shells.is_empty()) {
         app.emit_to("island", UPDATE_ASK_EVENT, ())
             .map_err(|e| e.to_string())?;
         return Ok(());
@@ -495,10 +529,10 @@ pub async fn checker(app: AppHandle) {
                     inner.emit(&app);
                 }
             }
-            due.then_some((inner.revision, quiet))
+            due.then_some((inner.revision, quiet, inner.status.testing))
         };
-        if let Some((revision, quiet)) = due {
-            let result = fetch(&app, revision).await;
+        if let Some((revision, quiet, testing)) = due {
+            let result = fetch(&app, revision, testing).await;
             let mut inner = state.lock();
             if inner.revision == revision {
                 // `fetch` reports "downloading" once a newer version was found.
@@ -535,18 +569,69 @@ pub async fn checker(app: AppHandle) {
     }
 }
 
-/// The manifest request, then the package. `download` rejects a package
-/// whose signature does not match the public key compiled into the app; the
-/// verified package is saved to disk, and only its path is kept (#72).
-async fn fetch(app: &AppHandle, revision: u64) -> Result<Option<(Update, PathBuf)>, String> {
-    let updater = app.updater().map_err(|e| e.to_string())?;
-    let Some(update) = tokio::time::timeout(CHECK_TIMEOUT, updater.check())
+/// What this copy takes, the best first: the main version, and with `testing`
+/// a test one before it when that is newer still. A test channel that fails
+/// never hides a main version.
+async fn find(app: &AppHandle, testing: bool) -> Result<Vec<Update>, String> {
+    let main = app
+        .updater_builder()
+        .version_comparator(|current, release| takes_main(&release, &current.to_string()));
+    let main = check(main, false).await?;
+    if !testing {
+        return Ok(main.into_iter().collect());
+    }
+    let floor = main.as_ref().map(|update| update.version.clone());
+    let test = app
+        .updater_builder()
+        .endpoints(vec![TEST_MANIFEST.parse().map_err(|_| "bad address")?])
+        .map_err(|e| e.to_string())?
+        .version_comparator(move |current, release| {
+            takes_test(&release, &current.to_string(), floor.as_deref())
+        });
+    match check(test, true).await {
+        Err(err) if main.is_none() => Err(err),
+        test => Ok(test.ok().flatten().into_iter().chain(main).collect()),
+    }
+}
+
+/// One manifest request. With `may_lack`, no manifest there is no update:
+/// before the first test version there is none.
+async fn check(builder: UpdaterBuilder, may_lack: bool) -> Result<Option<Update>, String> {
+    let updater = builder.build().map_err(|e| e.to_string())?;
+    match tokio::time::timeout(CHECK_TIMEOUT, updater.check())
         .await
         .map_err(|_| "Update check took too long".to_string())?
-        .map_err(|e| format!("Update check failed: {e}"))?
-    else {
-        return Ok(None);
-    };
+    {
+        Err(Error::ReleaseNotFound) if may_lack => Ok(None),
+        result => result.map_err(|e| format!("Update check failed: {e}")),
+    }
+}
+
+/// The manifest request, then the package: the main version's, when the test
+/// one's is no good.
+async fn fetch(
+    app: &AppHandle,
+    revision: u64,
+    testing: bool,
+) -> Result<Option<(Update, PathBuf)>, String> {
+    let mut result = Ok(None);
+    for update in find(app, testing).await? {
+        result = download(app, revision, update).await;
+        if result.is_ok() {
+            break;
+        }
+    }
+    result
+}
+
+/// The package of an update found. The plugin's `download` rejects a package
+/// whose signature does not match the public key compiled into the app; the
+/// verified package is saved to disk, and only its path is kept (#72).
+async fn download(
+    app: &AppHandle,
+    revision: u64,
+    update: Update,
+) -> Result<Option<(Update, PathBuf)>, String> {
     {
         let state = app.state::<UpdateState>();
         let mut inner = state.lock();
@@ -591,6 +676,21 @@ async fn fetch(app: &AppHandle, revision: u64) -> Result<Option<(Update, PathBuf
         .and_then(|written| written.map_err(|e| e.to_string()))
         .map_err(|e| format!("Update {} not saved: {e}", update.version))?;
     Ok(Some((update, path)))
+}
+
+/// A test version published as the latest by mistake reaches nobody who did
+/// not ask for one.
+fn takes_main(release: &RemoteRelease, current: &str) -> bool {
+    release.version.pre.is_empty() && newer(release, current)
+}
+
+/// `main`: the main version found just before.
+fn takes_test(release: &RemoteRelease, current: &str, main: Option<&str>) -> bool {
+    newer(release, current) && main.is_none_or(|main| newer(release, main))
+}
+
+fn newer(release: &RemoteRelease, than: &str) -> bool {
+    than.parse().is_ok_and(|than| release.version > than)
 }
 
 fn package_path() -> Result<PathBuf, String> {
@@ -657,6 +757,40 @@ mod tests {
         std::env::temp_dir()
             .join(format!("cortex-update-{label}-{}", std::process::id()))
             .join(PACKAGE_FILE)
+    }
+
+    fn release(version: &str) -> RemoteRelease {
+        serde_json::from_value(serde_json::json!({
+            "version": version, "url": "https://example.com/ferlo", "signature": "s",
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn the_main_versions_never_bring_a_test_one() {
+        assert!(takes_main(&release("0.14.0"), "0.13.0"));
+        // From a test version, the main one that passes it, never an older one.
+        assert!(takes_main(&release("0.14.0"), "0.14.0-12"));
+        assert!(!takes_main(&release("0.13.0"), "0.14.0-1"));
+        assert!(!takes_main(&release("0.14.0"), "0.14.0"));
+        // Published as the latest by mistake.
+        assert!(!takes_main(&release("0.14.0-1"), "0.13.0"));
+    }
+
+    #[test]
+    fn a_tester_gets_the_newest_of_the_two() {
+        assert!(takes_test(&release("0.14.0-1"), "0.13.0", None));
+        assert!(takes_test(&release("0.14.0-10"), "0.14.0-9", None));
+        assert!(!takes_test(&release("0.14.0-9"), "0.14.0-10", None));
+        assert!(!takes_test(&release("0.14.0-9"), "0.14.0-9", None));
+        // The main one is out: the last test version is behind it.
+        assert!(!takes_test(
+            &release("0.14.0-9"),
+            "0.14.0-8",
+            Some("0.14.0")
+        ));
+        assert!(takes_test(&release("0.15.0-1"), "0.13.0", Some("0.14.0")));
+        assert!(!takes_test(&release("0.14.0-1"), "not a version", None));
     }
 
     #[test]

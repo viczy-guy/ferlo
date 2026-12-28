@@ -16,7 +16,7 @@ Atlantis, without leaving what you are doing.
 ---
 
 > **Status: early development, used every day on macOS.**
-> **[Download the latest release](https://github.com/viczy-guy/cortex/releases/latest)**:
+> **[Download the latest release](https://github.com/viczy-guy/ferlo/releases/latest)**:
 > tested by hand on macOS; the Windows and Linux installers are checked by CI
 > but not yet tried on real machines. Follow the [roadmap](docs/ROADMAP.md).
 
@@ -36,8 +36,7 @@ Atlantis, without leaving what you are doing.
 - **Atlantis.** Where a pull request's plan stands and what it changes, by
   project; Run plan, and Apply… after reading the exact comment it posts.
 - **Yours.** Twenty-one mascots with volume that follow the mouse and react to
-  a click, sounds you pick, English and Portuguese, a Settings window that
-  follows the system, dark or light.
+  a click, sounds you pick, English and Portuguese.
 
 ## Why
 
@@ -96,7 +95,7 @@ The code keeps the project's first name, Cortex: the crates, the relay
 Requirements: [Rust](https://rustup.rs) stable, Node 22.18+.
 
 ```bash
-git clone https://github.com/viczy-guy/cortex.git
+git clone https://github.com/viczy-guy/ferlo.git
 cd cortex
 npm ci
 npm run tauri dev
@@ -120,7 +119,7 @@ the island).
 
 ## Install
 
-Installers are attached to each [release](https://github.com/viczy-guy/cortex/releases),
+Installers are attached to each [release](https://github.com/viczy-guy/ferlo/releases),
 next to `SHA256SUMS.txt` — check the download against it:
 
 ```bash

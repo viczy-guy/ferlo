@@ -221,7 +221,7 @@ fn is_open(top: &Program, mark: Mark, by_pid: &HashMap<u32, &Program>) -> bool {
 }
 
 /// `pid` and all it started, itself first.
-fn under(pid: u32, children: &HashMap<u32, Vec<u32>>, all: &mut Vec<u32>) {
+pub(super) fn under(pid: u32, children: &HashMap<u32, Vec<u32>>, all: &mut Vec<u32>) {
     if all.contains(&pid) {
         return;
     }
@@ -231,7 +231,7 @@ fn under(pid: u32, children: &HashMap<u32, Vec<u32>>, all: &mut Vec<u32>) {
     }
 }
 
-fn file_name(path: &str) -> &str {
+pub(super) fn file_name(path: &str) -> &str {
     path.rsplit('/').next().unwrap_or(path)
 }
 
@@ -243,7 +243,7 @@ fn is_shell(path: &str) -> bool {
 /// What it is called: the program, or the script its interpreter runs, and,
 /// of the ones that run another by its name, the plain words after it ("npm
 /// run dev"). Nothing else of its arguments: they may hold a secret.
-fn name<'a>(args: &'a str, path: &'a str) -> String {
+pub(super) fn name<'a>(args: &'a str, path: &'a str) -> String {
     const ENDS: [&str; 6] = [".js", ".mjs", ".cjs", ".ts", ".py", ".sh"];
     const MAX_SPACES: usize = 8;
     const INTERPRETERS: [&str; 8] = [

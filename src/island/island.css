@@ -11,10 +11,15 @@
 @import "./side/rows.css";
 @import "./pill/pill.css";
 @import "./side/side.css";
+@import "./panel/panel.css";
 @import "./home/home.css";
 @import "./tasks/tasks.css";
 @import "./jira/jira.css";
+@import "./notes/notes.css";
+@import "./notes/health.css";
 @import "./cleanup/cleanup.css";
+@import "./catalog/catalog.css";
+@import "./security/security.css";
 @import "./music/music.css";
 @import "./updates/updates.css";
 @import "./atlantis/atlantis.css";
@@ -26,9 +31,18 @@
 @import "./conversations/reviewer.css";
 @import "./grip.css";
 @import "./working.css";
+@import "./critter/critter.css";
+@import "./out/out.css";
+@import "./out/float.css";
+@import "./talk/talk.css";
+@import "./attach/attach.css";
 @import "./helpers/helpers.css";
 @import "./history/history.css";
+@import "./code/code.css";
+@import "./code/pr.css";
+@import "./agents/agents.css";
 @import "./settings/settings.css";
-/* Settings' pages (#311), the same as its window's: each rule only under `.kit`. */
+@import "./tour/tour.css";
+/* Settings' pages (#311): each rule only under `.kit`. */
 @import "../shared/ui/kit.css";
 @import "../settings/pages/pages.css";

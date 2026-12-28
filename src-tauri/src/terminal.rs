@@ -1,5 +1,6 @@
 //! The terminal in the island's box (#86, ADR 0006, 13): your login shell in
-//! a pseudo-terminal, in your home folder, started only by your click; or,
+//! a pseudo-terminal, in your home folder or in the one of the conversation
+//! you clicked it beside, started only by your click; or,
 //! on your "Continue" in a conversation's history (#262), its agent's own
 //! CLI going on with it, in its folder. What reaches it is what the island
 //! writes (your keys, your paste, the terminal's replies to the shell); what
@@ -146,7 +147,8 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().expect("terminal mutex poisoned")
 }
 
-/// Your click on the terminal: your shell starts, sized to the box; or the
+/// Your click on the terminal: your shell starts, sized to the box, in the
+/// folder of conversation `at` when it was clicked beside one (25/12); or the
 /// agent that goes on with conversation `resume`. One at a time: a new one
 /// ends the one before. Off the runtime that serves the agents' socket.
 #[tauri::command]
@@ -156,8 +158,9 @@ pub async fn terminal_open(
     rows: u16,
     output: Channel<InvokeResponseBody>,
     resume: Option<Continue>,
+    at: Option<Continue>,
 ) -> Result<u64, String> {
-    tauri::async_runtime::spawn_blocking(move || open(&app, cols, rows, output, resume))
+    tauri::async_runtime::spawn_blocking(move || open(&app, cols, rows, output, resume, at))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -168,6 +171,7 @@ fn open(
     rows: u16,
     output: Channel<InvokeResponseBody>,
     resume: Option<Continue>,
+    at: Option<Continue>,
 ) -> Result<u64, String> {
     let state = app.state::<TerminalState>();
     let _one = lock(&state.opening);
@@ -178,9 +182,16 @@ fn open(
         return Err(CLOSING.into());
     }
     // What starts, found first: one that cannot start leaves the terminal shown as it was.
-    let command = match &resume {
-        Some(resume) => continuing(app, resume)?,
-        None => shell(),
+    let command = match (&resume, &at) {
+        (Some(resume), _) => continuing(app, resume)?,
+        (None, Some(at)) => {
+            let folder = crate::transcripts::resume(app, at.agent, &at.id)?.folder;
+            let mut command = shell();
+            command.cwd(&folder);
+            command.env("PWD", &folder);
+            command
+        }
+        (None, None) => shell(),
     };
     let old = lock(&state.shown).take();
     if let Some(old) = old {

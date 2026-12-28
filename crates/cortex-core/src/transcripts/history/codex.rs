@@ -13,6 +13,7 @@ impl HistoryScan {
         let Some(Lenient(Some(payload))) = line.payload else {
             return;
         };
+        self.now = line.timestamp.0.filter(|t| t.len() <= MAX_TIME);
         match (
             line.kind.as_str(),
             payload.kind.0.as_deref().unwrap_or_default(),
@@ -65,34 +66,49 @@ impl HistoryScan {
             "CommandExecution" => {
                 let (did, what) = codex_command(&item, folder.as_deref());
                 let ok = done(&item.status).map(|ok| ok && item.exit_code.unwrap_or(0) == 0);
+                let printed = item.aggregated_output.unwrap_or_default();
+                let body = match did {
+                    Did::Ran => Some(Body::ran(
+                        &script(item.command.as_deref().unwrap_or_default()),
+                        Some(&printed),
+                    )),
+                    _ => Body::seen(&printed),
+                };
                 let error = (ok == Some(false)).then(|| {
-                    let output = item.aggregated_output.map(|h| h.0).unwrap_or_default();
+                    let output = printed.text;
                     let code = item
                         .exit_code
                         .map(|c| format!("Exit code {c}\n"))
                         .unwrap_or_default();
-                    error_words(&format!("{code}{output}"))
+                    mask(&error_words(&format!("{code}{output}")))
                 });
-                self.push(tool(did, what, ok, error));
+                let at = self.push(tool(did, what, ok, error));
+                self.set_body(at, body);
             }
             "FileChange" => {
                 let ok = done(&item.status);
                 for (path, change) in item.changes.unwrap_or_default() {
                     let change = change.0.unwrap_or_default();
-                    let (did, added, removed) = match change.kind.0.as_deref() {
-                        Some("add") => (Did::Created, change.content.0, 0),
-                        Some("delete") => (Did::Deleted, 0, 0),
+                    let (did, added, removed, body) = match change.kind.0.as_deref() {
+                        Some("add") => (
+                            Did::Created,
+                            u32::try_from(change.content.count).unwrap_or(u32::MAX),
+                            0,
+                            Body::whole(&change.content, Keep::First),
+                        ),
+                        Some("delete") => (Did::Deleted, 0, 0, None),
                         _ => {
                             let diff = change.unified_diff.0.unwrap_or_default();
                             let (added, removed) = diff_counts(&diff);
-                            (Did::Edited, added, removed)
+                            (Did::Edited, added, removed, Body::diff(body::hunks(&diff)))
                         }
                     };
                     let mut entry = tool(did, shown(Some(path)), ok, None);
                     if let Entry::Tool(tool) = &mut entry {
                         (tool.added, tool.removed) = (added, removed);
                     }
-                    self.push(entry);
+                    let at = self.push(entry);
+                    self.set_body(at, body);
                 }
             }
             "McpToolCall" => {
@@ -156,12 +172,15 @@ fn codex_command(item: &CodexItem, folder: Option<&str>) -> (Did, String) {
             _ => {}
         }
     }
-    let argv = item.command.as_deref().unwrap_or_default();
-    let script = match argv {
+    let script = script(item.command.as_deref().unwrap_or_default());
+    (Did::Ran, mask(&first_line(&script)))
+}
+
+fn script(argv: &[String]) -> String {
+    match argv {
         [_, flag, script] if flag == "-lc" || flag == "-c" => script.clone(),
         _ => argv.join(" "),
-    };
-    (Did::Ran, first_line(&script))
+    }
 }
 
 fn diff_counts(diff: &str) -> (u32, u32) {
@@ -182,6 +201,8 @@ fn diff_counts(diff: &str) -> (u32, u32) {
 struct CodexLine {
     #[serde(rename = "type", default)]
     kind: String,
+    #[serde(default)]
+    timestamp: Text,
     #[serde(default)]
     payload: Option<Lenient<CodexPayload>>,
 }

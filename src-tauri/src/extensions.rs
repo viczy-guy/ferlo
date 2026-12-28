@@ -26,6 +26,9 @@ pub struct ExtensionsView {
     claude_pending: bool,
     codex: Extensions,
     codex_found: bool,
+    /// Your own helpers (20/12): each `.md` of Claude Code's `agents` folder,
+    /// its name and what for, from its front matter.
+    mine: Vec<core::Item>,
 }
 
 /// `ask`: ask Claude Code again if it has not answered (the page shown);
@@ -41,7 +44,32 @@ pub fn agents_extensions(app: AppHandle, ask: bool) -> ExtensionsView {
             .map(|home| codex_extensions(&home))
             .unwrap_or_default(),
         codex_found: known.codex_found,
+        mine: crate::transcripts::claude_home()
+            .map(|home| helpers(&home))
+            .unwrap_or_default(),
     }
+}
+
+/// The `.md` files in Claude Code's `agents` folder, plain files only, each
+/// read within [`MAX_SMALL`]: what their front matter says, sorted by name.
+fn helpers(claude: &Path) -> Vec<core::Item> {
+    let Ok(home) = std::fs::canonicalize(claude) else {
+        return Vec::new();
+    };
+    let dir = home.join("agents");
+    let Ok(entries) = std::fs::read_dir(&dir) else {
+        return Vec::new();
+    };
+    let mut out: Vec<core::Item> = entries
+        .take(MAX_SCAN)
+        .filter_map(Result::ok)
+        .map(|e| e.path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "md"))
+        .filter_map(|path| core::skill_front_matter(&read_small(&home, &path, MAX_SMALL)?))
+        .take(MAX_ITEMS)
+        .collect();
+    out.sort_by(|a, b| a.name.cmp(&b.name));
+    out
 }
 
 /// `CODEX_HOME`, else `~/.codex`.
@@ -166,6 +194,47 @@ fn read_small(home: &Path, path: &Path, max: u64) -> Option<String> {
 mod tests {
     use super::*;
     use cortex_core::extensions::Item;
+
+    #[test]
+    fn your_helpers_are_read_from_their_front_matter_and_links_are_not() {
+        let claude = std::env::temp_dir().join(format!("cortex-helpers-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&claude);
+        let agents = claude.join("agents");
+        std::fs::create_dir_all(&agents).unwrap();
+        std::fs::write(
+            agents.join("b.md"),
+            "---\nname: tester\ndescription: Runs the tests\n---\nbody",
+        )
+        .unwrap();
+        std::fs::write(
+            agents.join("a.md"),
+            "---\nname: auditor\ndescription: Reads only\n---\n",
+        )
+        .unwrap();
+        std::fs::write(agents.join("notes.txt"), "---\nname: no\n---\n").unwrap();
+        std::fs::write(agents.join("bare.md"), "no front matter").unwrap();
+        let outside =
+            std::env::temp_dir().join(format!("cortex-helpers-out-{}.md", std::process::id()));
+        std::fs::write(&outside, "---\nname: outside\n---\n").unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(&outside, agents.join("link.md")).unwrap();
+        let got = helpers(&claude);
+        assert_eq!(
+            got,
+            vec![
+                Item {
+                    name: "auditor".into(),
+                    about: "Reads only".into()
+                },
+                Item {
+                    name: "tester".into(),
+                    about: "Runs the tests".into()
+                },
+            ]
+        );
+        let _ = std::fs::remove_dir_all(&claude);
+        let _ = std::fs::remove_file(&outside);
+    }
 
     #[test]
     fn the_codex_skills_and_plugins_are_read_from_its_folder_and_links_are_not() {

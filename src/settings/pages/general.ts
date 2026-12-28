@@ -3,10 +3,11 @@
  * language (#154).
  */
 
-import { button } from "../../shared/dom";
+import { button, el } from "../../shared/dom";
 import { fromRust, type Language, t } from "../../shared/i18n";
-import { api, type AutostartStatus, type UpdateStatus } from "../../shared/ipc";
-import { badge, errorLine, group, pageTitle, row, saved, section, segmented, setBadge, setText, switchRow, type Tone } from "../../shared/ui/kit";
+import { api, type UpdateStatus } from "../../shared/ipc";
+import { badge, errorLine, FLASK, group, icon, pageTitle, row, saved, section, segmented, setBadge, setText, stackRow, switchRow, type Tone } from "../../shared/ui/kit";
+import { prerelease } from "../../splash/versions";
 import { apply, changed, S } from "../state";
 
 let draw: () => void = () => undefined;
@@ -14,10 +15,6 @@ let startupBusy = false;
 let languageBusy = false;
 /** The update check's first read failed and said so: gone once a status comes. */
 let updatesUnread = false;
-
-export function startupLabel({ available, enabled }: AutostartStatus): string {
-  return !available ? t("startup.unavailable") : enabled ? t("startup.on") : t("common.off");
-}
 
 export function updatesLabel({ state, version, message }: UpdateStatus): string {
   return {
@@ -45,13 +42,27 @@ export function generalPart(page: HTMLElement): void {
 
   const updatesError = errorLine();
   const updatesSwitch = switchRow(t("updates.switch"), t("updates.note"), (on) => void apply(() => api.updatesSetEnabled(on), updatesError, draw));
+  // Unanswered it looks off already: a click would turn it on, so No has a way of its own (ADR 0004).
+  const updatesNo = button("btn-ghost", t("common.no"), () => void apply(() => api.updatesSetEnabled(false), updatesError, draw));
+  updatesNo.setAttribute("aria-label", `${t("updates.switch")}: ${t("common.no")}`);
+  updatesSwitch.control.el.before(updatesNo);
+  const channels = segmented(t("updates.channel"), [[false, t("updates.channel.main")], [true, t("updates.channel.test")]] as const, (on) => void apply(() => api.updatesSetTesting(on), updatesError, draw));
+  const channel = row(t("updates.channel"), "", channels.el);
+  // What the test build adds, right where it was picked; the sidebar has the same.
+  const chips = el("div", "test-new");
+  for (const one of ["catalog", "sheets", "flows", "rooms"] as const) {
+    const chip = button("btn-neutral", t(`tabs.${one}`), () => window.dispatchEvent(new CustomEvent("ferlo:new", { detail: one })));
+    chip.prepend(icon(FLASK));
+    chips.append(chip);
+  }
+  const added = stackRow(el("div", "row-title", t("test.fresh")), chips);
   const version = row("");
   const versionBadge = badge("");
   // Over the island's conversations, the island asks first (#265).
   const restart = button("btn-primary", t("updates.restart"), () => void apply(() => api.updatesStart(), updatesError, draw));
   version.root.append(versionBadge, restart);
   const updates = section(t("block.updates"));
-  updates.append(group(updatesSwitch.root, version.root, updatesError));
+  updates.append(group(updatesSwitch.root, channel.root, added, version.root, updatesError));
 
   const languageError = errorLine();
   const languages = segmented<Language | null>(t("block.language"), [[null, t("language.system")], ["en", "English"], ["pt", "Português"]], (choice) => void setLanguageChoice(choice, languageError));
@@ -85,7 +96,13 @@ export function generalPart(page: HTMLElement): void {
       if (updatesUnread) setText(updatesError, "");
       updatesUnread = false;
       updatesSwitch.control.set(status.enabled === true);
-      version.title.textContent = S.version ? t("updates.version", S.version) : t("block.updates");
+      updatesNo.hidden = status.enabled !== null;
+      const test = S.version !== null && prerelease(S.version);
+      channel.root.hidden = false;
+      added.hidden = !status.testing;
+      channels.set(status.testing);
+      setText(channel.desc, t(status.testing ? "updates.channelTest" : test ? "updates.channelLeaving" : "updates.channelMain"));
+      version.title.textContent = S.version ? t(test ? "updates.versionTest" : "updates.version", S.version) : t("block.updates");
       // Up to date or off, the badge and the switch already say it.
       setText(version.desc, status.state === "idle" || status.state === "off" ? "" : updatesLabel(status));
       setBadge(versionBadge, ...updatesBadge(status));
@@ -93,6 +110,8 @@ export function generalPart(page: HTMLElement): void {
     } else if (S.updatesError) {
       version.root.hidden = true;
       updatesSwitch.root.hidden = true;
+      channel.root.hidden = true;
+      added.hidden = true;
       setText(updatesError, S.updatesError);
       updatesUnread = true;
     }
@@ -132,7 +151,7 @@ async function setStartup(enabled: boolean, error: HTMLElement): Promise<void> {
   changed();
 }
 
-/** English, Portuguese, or the system's; every window follows at once (Settings opens again in it). */
+/** English, Portuguese, or the system's; every window follows at once. */
 async function setLanguageChoice(choice: Language | null, error: HTMLElement): Promise<void> {
   if (languageBusy) return;
   languageBusy = true;

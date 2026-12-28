@@ -1,7 +1,8 @@
 /**
  * Tasks (#307): the field that reads a sentence, the list, the agenda, and a
- * task open in place. View helpers only: what a sentence means, when a task
- * is told and what a click does to it are Rust's.
+ * task open in the side panel, a step of it too (20/12). View helpers only:
+ * what a sentence means, when a task is told and what a click does to it are
+ * Rust's.
  */
 
 import { button, el } from "../../shared/dom";
@@ -9,9 +10,11 @@ import { t } from "../../shared/i18n";
 import { api, MEETING_LEADS, type Task, type TaskLink, type TaskWhen } from "../../shared/ipc";
 import { focusOnDraw, keepFocus } from "../history/history";
 import { dropField, fieldText, fillField, textField } from "../notices/field";
+import { panelSaved, sidePanel } from "../panel/panel";
+import { againMinutes } from "./reminder";
 import { changeTasks, nowHere, plain, type SeenTask, taskOf, tasksFailed, tasksNow } from "./store";
 import { columns, FIRST_HOUR, hourAt, LAST_HOUR } from "./when";
-import { dayWords, leadWords, metaWords, TONE, weekday } from "./words";
+import { dayWords, leadWords, metaWords, rowWords, TONE, weekday } from "./words";
 
 export interface TaskActions {
   redraw: () => void;
@@ -42,16 +45,19 @@ let layout: "list" | "agenda" = "list";
 let dayAt = 0;
 /** The task open, by its id, and what of it is. */
 let open: string | null = null;
-let more = false;
+/** The step of it open in the panel, by its place. */
+let stepAt: number | null = null;
 let linking = false;
 let allDone = false;
 /** The agenda's empty hour clicked: the field writes there. */
 let slot: { day: string; time: string } | null = null;
-/** Written in the open task, not saved yet. */
-let typed: { title?: string; note?: string } = {};
+/** Written in a step, with its name when the writing began (`from`): the file may move it meanwhile. */
+type StepTyped = { text?: string; note?: string; from: string };
+/** Written in the open task, not saved yet; a step's, by its place. */
+let typed: { title?: string; note?: string; steps?: Record<number, StepTyped> } = {};
 let saving: number | undefined;
 
-const FIELDS = ["name", "note", "step", "when"] as const;
+const FIELDS = ["name", "note", "step", "stepname", "stepnote"] as const;
 const field = (id: string, name: (typeof FIELDS)[number]): string => `task ${name} ${id}`;
 
 /** The last save, while it is on its way. */
@@ -65,14 +71,26 @@ async function save(changes?: (task: Task) => Partial<Task>): Promise<boolean> {
   const words = typed;
   typed = {};
   if (!task || (!changes && Object.keys(words).length === 0)) return flying ?? true;
-  // A name wiped out stays what it was.
-  const { title, ...rest } = words;
+  // A name wiped out stays what it was, a step's too.
+  const { title, steps: stepsTyped, ...rest } = words;
   const going: Promise<boolean> = changeTasks(() => {
     const now = plain(taskOf(task.id) ?? task);
-    return { do: "edit", task: { ...now, ...rest, ...(title?.trim() ? { title } : {}), ...changes?.(now) } };
+    const edits = new Map<number, StepTyped>();
+    for (const [place, was] of Object.entries(stepsTyped ?? {})) {
+      // By its place, unless the file moved it meanwhile and its name shows where; a name just saved is not found: its place.
+      const at = Number(place);
+      const moved = now.steps[at]?.text === was.from ? -1 : now.steps.findIndex((s) => s.text === was.from);
+      edits.set(moved >= 0 ? moved : at, was);
+    }
+    const steps = now.steps.map((step, at) => {
+      const was = edits.get(at);
+      return was ? { ...step, ...(was.note === undefined ? {} : { note: was.note }), ...(was.text?.trim() ? { text: was.text } : {}) } : step;
+    });
+    return { do: "edit", task: { ...now, ...rest, steps, ...(title?.trim() ? { title } : {}), ...changes?.({ ...now, steps }) } };
   }).then((kept) => {
     if (!kept && open === id) typed = { ...words, ...typed };
     if (flying === going) flying = null;
+    if (kept && Object.keys(typed).length === 0) panelSaved(true);
     return kept !== null;
   });
   flying = going;
@@ -84,7 +102,7 @@ function turnTo(id: string | null, actions: TaskActions): void {
   const turn = (): void => {
     if (open !== null) for (const name of FIELDS) dropField(field(open, name));
     open = id;
-    more = false;
+    stepAt = null;
     linking = false;
   };
   if (!flying && Object.keys(typed).length === 0) turn();
@@ -105,6 +123,13 @@ export function tasksClosed(): void {
 /** Esc: the open task closes; `false` when none is. */
 export function closeTask(actions: TaskActions): boolean {
   if (open === null) return false;
+  // A step open goes back to its task first.
+  if (stepAt !== null) {
+    focusOnDraw(`task step go ${open} ${stepAt}`);
+    stepAt = null;
+    actions.redraw();
+    return true;
+  }
   focusOnDraw(`task ${open}`);
   turnTo(null, actions);
   actions.redraw();
@@ -186,9 +211,11 @@ export function taskItems(actions: TaskActions): HTMLElement[] {
   const words = el("div");
   words.append(el("h2", undefined, t("tabs.tasks")), el("p", undefined, t(layout === "list" ? "tasks.aboutList" : "tasks.aboutAgenda")));
   const head = el("div", "main-head");
-  const file = button("btn-text task-file", t("tasks.file"), () => void api.tasksShowFile().catch(() => { /* No file yet, or no file manager. */ }));
+  const file = button("task-file", t("tasks.file"), showFile);
   head.append(words, file);
   const line = el("div", "task-new");
+  // The field, with ↵ in it (21/12).
+  const ask = el("div", "task-ask");
   const write = textField(NEW, {
     placeholder: slot ? t("tasks.newAt", slot.time) : t("tasks.new"),
     label: t("tasks.newLabel"),
@@ -203,7 +230,10 @@ export function taskItems(actions: TaskActions): HTMLElement[] {
       actions.redraw();
     },
   });
-  line.append(write);
+  const enter = el("span", "task-kbd", "↵");
+  enter.setAttribute("aria-hidden", "true");
+  ask.append(write, enter);
+  line.append(ask);
   if (slot) {
     const at = button("task-chip", `${dayWords(slot.day, nowHere())} · ${slot.time} ×`, () => {
       slot = null;
@@ -238,7 +268,7 @@ function list(actions: TaskActions): HTMLElement[] {
         actions.redraw();
       }));
     }
-    return [el("div", `main-title${when === "late" ? " main-title--late" : ""}`, `${t(`tasks.group.${when}`)} · ${group.length}`), rows];
+    return [el("div", "main-title", `${t(`tasks.group.${when}`)} · ${group.length}`), rows];
   });
 }
 
@@ -250,10 +280,11 @@ function circle(className: string, done: boolean, label: string, act: () => void
   return node;
 }
 
-/** A task's line: a click opens what it holds under it, and the next one closes it. `go`, where its click leads, when not to itself. */
+/** A task's line: a click opens it in the side panel, and the next one closes it. `go`, where its click leads, when not to itself. */
 export function taskRow(task: SeenTask, actions: TaskActions, go?: () => void): HTMLElement[] {
   const shown = !go && open === task.id && !task.done;
-  const row = el("div", `task tone-${TONE[task.priority]}${task.done ? " task--done" : ""}${shown ? " task--open" : ""}${actions.lit(task.id) ? " lit" : ""}`);
+  // Just written, it flashes (21/12): `lit` keeps time across redraws.
+  const row = el("div", `task tone-${TONE[task.priority]}${task.done ? " task--done" : ""}${shown ? " task--open" : ""}${actions.lit(task.id) ? " lit task--flash" : ""}`);
   row.append(circle("", task.done !== null, t("tasks.check", task.title), () => void setDone(task, task.done === null, actions), `task check ${task.id}`));
   const turn = (): void => {
     if (task.done) return;
@@ -263,28 +294,23 @@ export function taskRow(task: SeenTask, actions: TaskActions, go?: () => void): 
   const body = keepFocus(button("task-go", "", go ?? turn), `task ${task.id}`);
   body.append(el("b", undefined, task.title));
   row.append(body);
-  // The line's own click, said: the keys have the line.
-  const fold = button("task-x task-fold", shown ? "▴" : "▾", turn);
-  fold.title = t(shown ? "tasks.close" : "tasks.open");
-  fold.tabIndex = -1;
-  fold.setAttribute("aria-hidden", "true");
   if (!go && !task.done) body.setAttribute("aria-expanded", String(shown));
-  if (shown) {
-    row.append(fold);
-    return [row, sheet(task, actions)];
-  }
-  body.append(el("small", task.when === "late" ? "late" : undefined, metaWords(task, nowHere())));
+  // In icons (21/12); in words under the pointer. Late, only its day in red.
+  const now = nowHere();
+  const meta = el("small");
+  meta.title = metaWords(task, now);
+  rowWords(task, now).forEach((word, i) => meta.append(...(i > 0 ? [" · "] : []), i === 0 && task.when === "late" && task.day ? el("span", "late", word) : word));
+  body.append(meta);
   if (task.done) return [row];
   if (task.priority !== "normal") row.append(el("span", "task-tag", t(`tasks.priority.${task.priority}`)));
   const link = task.links[0];
+  // Its number alone: the line is the task's.
+  if (link && !go) row.append(chip(link, actions, link.kind === "note" ? link.label : link.label.split(" ")[0]));
   if (!go && task.when !== "tomorrow") {
     const later = button("task-later", t("tasks.toTomorrow"), () => void toTomorrow(task, actions));
     later.setAttribute("aria-label", `${t("tasks.toTomorrow")} · ${task.title}`);
     row.append(later);
   }
-  // Its number alone: the line is the task's.
-  if (link && !go) row.append(chip(link, actions, link.label.split(" ")[0]));
-  if (!go) row.append(fold);
   return [row];
 }
 
@@ -297,7 +323,8 @@ const chip = (link: TaskLink, actions: TaskActions, shown?: string): HTMLElement
 
 /** What you write is kept a moment after you stop; only a failure is drawn. */
 const written = (change: typeof typed, actions: TaskActions): void => {
-  typed = { ...typed, ...change };
+  typed = { ...typed, ...change, ...(change.steps ? { steps: { ...typed.steps, ...change.steps } } : {}) };
+  panelSaved(false);
   window.clearTimeout(saving);
   saving = window.setTimeout(() => void save().then((kept) => !kept && actions.redraw()), SAVE_MS);
 };
@@ -320,10 +347,19 @@ function named(task: SeenTask, actions: TaskActions): HTMLElement {
   return node;
 }
 
-/** The open task: what it is, its steps, what it is tied to, and when. */
+/** The task open, or a step of it, in the side panel; `null` with none. */
+export function taskPanel(actions: TaskActions): HTMLElement | null {
+  const task = open === null ? undefined : taskOf(open);
+  if (!task || task.done) return null;
+  const step = stepAt === null ? undefined : task.steps[stepAt];
+  return step && stepAt !== null ? stepSheet(task, stepAt, step, actions) : sheet(task, actions);
+}
+
+const unsaved = (): boolean => Object.keys(typed).length > 0;
+const showFile = (): void => void api.tasksShowFile().catch(() => { /* No file yet, or no file manager. */ });
+
+/** The open task: its description in a big field, then its steps, what it is tied to, and when. */
 function sheet(task: SeenTask, actions: TaskActions): HTMLElement {
-  const node = el("div", `task-sheet tone-${TONE[task.priority]}`);
-  node.dataset.task = task.id;
   const note = textField(field(task.id, "note"), {
     placeholder: t("tasks.notePlace"),
     label: t("tasks.note"),
@@ -333,19 +369,31 @@ function sheet(task: SeenTask, actions: TaskActions): HTMLElement {
     onSubmit: () => void save().then(actions.redraw),
     onEscape: () => note.blur(),
   });
-  if (note instanceof HTMLTextAreaElement) note.rows = Math.min(Math.max(note.value.split("\n").length + 1, 2), 8);
-  node.append(named(task, actions), note, el("div", "main-title", task.steps.length > 0 ? `${t("tasks.steps")} · ${task.steps.filter((s) => s.done).length}/${task.steps.length}` : t("tasks.steps")));
+  note.classList.add("task-note-big");
+  const steps = el("div", "main-title", task.steps.length > 0 ? `${t("tasks.steps")} · ${task.steps.filter((s) => s.done).length}/${task.steps.length}` : t("tasks.steps"));
+  if (task.steps.length > 0) steps.append(el("span", "task-hint", t("tasks.stepHint")));
+  const body: HTMLElement[] = [note, steps];
   const change = (changes: (now: Task) => Partial<Task>): void => void save(changes).then(actions.redraw);
   task.steps.forEach((step, i) => {
     const line = el("div", `task-step${step.done ? " task--done" : ""}`);
     const off = button("task-x", "×", () => change((now) => ({ steps: now.steps.filter((_, at) => at !== i) })));
     off.setAttribute("aria-label", t("tasks.stepOff", step.text));
+    // Its name opens it beside, in the panel, with its own description.
+    const name = keepFocus(button("task-step-go", "", () => {
+      stepAt = i;
+      focusOnDraw(field(task.id, "stepnote"));
+      actions.redraw();
+    }), `task step go ${task.id} ${i}`);
+    name.title = t("tasks.stepOpen");
+    name.append(el("span", undefined, step.text));
+    if (step.note.trim()) name.append(el("i", "task-step-note", "≡"));
+    name.append(el("span", "task-step-arrow", "›"));
     line.append(
       circle("task-circle--small", step.done, t("tasks.check", step.text), () => change((now) => ({ steps: now.steps.map((s, at) => (at === i ? { ...s, done: !step.done } : s)) })), `task step ${task.id} ${i}`),
-      el("span", undefined, step.text),
+      name,
       off,
     );
-    node.append(line);
+    body.push(line);
   });
   const step = textField(field(task.id, "step"), {
     placeholder: t("tasks.stepNew"),
@@ -357,21 +405,70 @@ function sheet(task: SeenTask, actions: TaskActions): HTMLElement {
       const text = step.value.trim();
       if (!text) return;
       fillField(field(task.id, "step"), "", 0);
-      change((now) => ({ steps: [...now.steps, { text, done: false }] }));
+      change((now) => ({ steps: [...now.steps, { text, done: false, note: "" }] }));
     },
     onEscape: () => step.blur(),
   });
   step.classList.add("task-bare");
-  node.append(step, el("div", "main-title", t("tasks.tied")), tied(task, actions, change), el("div", "main-title", t("tasks.whenTitle")), ...timing(task, actions, change), ...failure());
-  const foot = el("div", "task-foot");
-  const meta = button("btn-text", more ? t("tasks.less") : t("tasks.change"), () => {
-    more = !more;
+  body.push(step, el("div", "main-title", t("tasks.tied")), tied(task, actions, change), el("div", "main-title", t("tasks.whenTitle")), timing(task, change), ...failure());
+  return sidePanel({
+    key: `task ${task.id}`,
+    label: t("tasks.panel"),
+    title: named(task, actions),
+    where: `${t("tabs.tasks")} · ${t(`tasks.group.${task.when}`)}`,
+    saved: !unsaved(),
+    open: { label: t("tasks.file"), go: showFile },
+    close: () => void closeTask(actions),
+    body,
+    foot: [button("btn-neutral task-delete", t("tasks.delete"), () => void remove(task, actions)), el("span", "task-keeps", t("tasks.keepsFile"))],
+  }, actions.redraw);
+}
+
+/** A step open in the panel, in the place of its task: its name, its own description, and back. */
+function stepSheet(task: SeenTask, i: number, step: Task["steps"][number], actions: TaskActions): HTMLElement {
+  const back = (): void => {
+    stepAt = null;
+    focusOnDraw(`task step go ${task.id} ${i}`);
     actions.redraw();
+  };
+  const name = textField(field(task.id, "stepname"), {
+    placeholder: "",
+    label: t("tasks.stepName"),
+    max: 200,
+    line: true,
+    value: step.text,
+    onInput: () => written({ steps: { [i]: { ...typed.steps?.[i], from: typed.steps?.[i]?.from ?? step.text, text: name.value } } }, actions),
+    onSubmit: () => name.blur(),
+    onEscape: () => name.blur(),
   });
-  meta.setAttribute("aria-expanded", String(more));
-  foot.append(button("btn-text task-delete", t("tasks.delete"), () => void remove(task, actions)), el("span", undefined, metaWords({ ...task, steps: [], note: "" }, nowHere())), meta);
-  node.append(foot);
-  return node;
+  name.classList.add("task-name", "task-name--step");
+  const note = textField(field(task.id, "stepnote"), {
+    placeholder: t("tasks.stepNotePlace"),
+    label: t("tasks.stepNote"),
+    max: 4000,
+    value: step.note,
+    onInput: () => written({ steps: { [i]: { ...typed.steps?.[i], from: typed.steps?.[i]?.from ?? step.text, note: note.value } } }, actions),
+    onSubmit: () => void save().then(actions.redraw),
+    onEscape: back,
+  });
+  note.classList.add("task-note-big", "task-note-step");
+  const done = button(step.done ? "btn-neutral" : "btn-allow", t(step.done ? "tasks.stepUndo" : "tasks.stepDone"), () => void save((now) => ({ steps: now.steps.map((s, at) => (at === i ? { ...s, done: !step.done } : s)) })).then(actions.redraw));
+  return sidePanel({
+    key: `step ${task.id} ${i}`,
+    label: t("tasks.step"),
+    title: name,
+    where: t("tasks.stepOf", i + 1, task.steps.length, task.title),
+    saved: !unsaved(),
+    back,
+    open: { label: t("tasks.file"), go: showFile },
+    // × closes the whole panel; Esc, only the step.
+    close: () => {
+      stepAt = null;
+      closeTask(actions);
+    },
+    body: [note, ...failure()],
+    foot: [done, button("btn-neutral", `‹ ${t("tasks.backToTask")}`, back), el("span", "task-keeps", t("tasks.keeps"))],
+  }, actions.redraw);
 }
 
 function tied(task: SeenTask, actions: TaskActions, change: (changes: (now: Task) => Partial<Task>) => void): HTMLElement {
@@ -407,55 +504,71 @@ function tied(task: SeenTask, actions: TaskActions, change: (changes: (now: Task
 }
 
 /** One of a few, beside its name. */
-function choice<T extends string | number | null>(name: string, key: string, options: readonly (readonly [T, string])[], on: T | undefined, pick: (value: T) => void): HTMLElement {
+function choice<T extends string | number | null>(name: string, key: string, options: readonly (readonly [T, string])[], on: T | undefined, pick: (value: T) => void, tone?: (value: T) => string): HTMLElement {
   const node = el("div", "task-choice");
-  node.append(el("span", undefined, name), pills(name, key, options, on, pick));
+  node.append(el("span", undefined, name), pills(name, key, options, on, pick, tone));
   return node;
 }
 
-function pills<T extends string | number | null>(name: string, key: string, options: readonly (readonly [T, string])[], on: T | undefined, pick: (value: T) => void): HTMLElement {
-  const node = el("div", "convs-views");
+/** One of a few, side by side in a frame (21/12); `tone`, the color of one picked. */
+function pills<T extends string | number | null>(name: string, key: string, options: readonly (readonly [T, string])[], on: T | undefined, pick: (value: T) => void, tone?: (value: T) => string): HTMLElement {
+  const node = el("div", "convs-views task-seg");
   node.setAttribute("role", "group");
   node.setAttribute("aria-label", name);
   for (const [value, label] of options) {
-    const one = keepFocus(button(`convs-view${value === on ? " on" : ""}`, label, () => pick(value)), `task ${key} ${value}`);
+    const one = keepFocus(button(`convs-view${value === on ? " on" : ""}${tone ? ` tone-${tone(value)}` : ""}`, label, () => pick(value)), `task ${key} ${value}`);
     one.setAttribute("aria-pressed", String(value === on));
     node.append(one);
   }
   return node;
 }
 
-/** The urgency and the warning, in sight; the day, the hour and the repeat on a click. */
-function timing(task: SeenTask, actions: TaskActions, change: (changes: (now: Task) => Partial<Task>) => void): HTMLElement[] {
-  const urgency = choice(t("tasks.urgency"), "urgency", PRIORITIES.map((p) => [p, t(`tasks.priority.${p}`)] as const), task.priority, (priority) => change(() => ({ priority })));
-  urgency.append(el("small", undefined, t(`tasks.does.${task.priority}`)));
-  const leads = [...new Set([...MEETING_LEADS, task.lead])].sort((a, b) => a - b);
-  const items = [urgency];
-  if (task.time) items.push(choice(t("tasks.tell"), "lead", leads.map((lead) => [lead, leadWords(lead)] as const), task.lead, (lead) => change(() => ({ lead }))));
-  if (!more) return items;
+/** The hour's field: the same node across redraws, so what is typed in it stays; `set`, the open task's. */
+const hour: { id: string | null; node: HTMLInputElement | null; set: (time: string) => void } = { id: null, node: null, set: () => undefined };
+
+function hourField(task: SeenTask): HTMLInputElement {
+  let node = hour.node;
+  if (!node) {
+    node = document.createElement("input");
+    node.type = "time";
+    node.className = "task-time";
+    node.setAttribute("aria-label", t("tasks.hour"));
+    const field = node;
+    field.addEventListener("change", () => hour.set(field.value));
+    // Typing here moves nothing else on the island; Esc leaves it.
+    field.addEventListener("keydown", (event) => {
+      event.stopPropagation();
+      if (event.key === "Escape") field.blur();
+    });
+    hour.node = node;
+  }
+  const had = document.activeElement === node;
+  if (hour.id !== task.id || !had) node.value = task.time ?? "";
+  hour.id = task.id;
+  // Moved by the redraw, it keeps the keys.
+  if (had) queueMicrotask(() => node.isConnected && node.focus({ preventScroll: true }));
+  return node;
+}
+
+/** When, in a frame (21/12): the urgency and what it does, the day, the hour, the warning and the repeat, all in sight. */
+function timing(task: SeenTask, change: (changes: (now: Task) => Partial<Task>) => void): HTMLElement {
+  const box = el("div", "task-when");
+  const urgency = choice(t("tasks.urgency"), "urgency", PRIORITIES.map((p) => [p, t(`tasks.priority.${p}`)] as const), task.priority, (priority) => change(() => ({ priority })), (p) => TONE[p]);
+  urgency.append(el("small", undefined, task.priority === "urgent" ? t("tasks.does.urgent", againMinutes()) : t(`tasks.does.${task.priority}`)));
   const now = nowHere();
-  items.push(choice(t("tasks.day"), "day", tasksNow().agenda.map(({ day }, i) => [day, i < 2 ? dayWords(day, now) : weekday(day)] as const), task.day ?? undefined, (day) => change(() => ({ day }))));
-  const other = el("div", "task-choice");
-  const write = textField(field(task.id, "when"), {
-    placeholder: t("tasks.otherPlace"),
-    label: t("tasks.other"),
-    max: 100,
-    line: true,
-    onInput: () => undefined,
-    onSubmit: () => {
-      const text = write.value.trim();
-      if (!text) return;
-      void save().then((kept) => (kept ? changeTasks({ do: "when", id: task.id, text }) : null)).then((view) => {
-        if (view) fillField(field(task.id, "when"), "", 0);
-        actions.redraw();
-      });
-    },
-    onEscape: () => write.blur(),
-  });
-  other.append(el("span", undefined, t("tasks.other")), write);
-  items.push(other);
-  items.push(choice(t("tasks.repeats"), "repeat", REPEATS.map((repeat) => [repeat, repeat ? t(`tasks.repeat.${repeat}`) : t("tasks.repeat.no")] as const), task.repeat, (repeat) => change(() => ({ repeat }))));
-  return items;
+  // Seven days from today; a day further on stays in sight while it is the task's.
+  const days = tasksNow().agenda.map(({ day }, i) => [day, i === 0 ? t("tasks.today") : i === 1 ? t("tasks.tomorrow") : weekday(day)] as const);
+  if (task.day && !days.some(([day]) => day === task.day)) days.unshift([task.day, dayWords(task.day, now)]);
+  const day = choice(t("tasks.day"), "day", days, task.day ?? undefined, (picked) => change(() => ({ day: picked })));
+  const time = el("div", "task-choice");
+  // A time needs a day: none yet, today.
+  hour.set = (value) => change((was) => (value ? { time: value, day: was.day ?? now.slice(0, 10) } : { time: null }));
+  time.append(el("span", undefined, t("tasks.hour")), hourField(task));
+  box.append(urgency, day, time);
+  const leads = [...new Set([...MEETING_LEADS, task.lead])].sort((a, b) => a - b);
+  if (task.time) box.append(choice(t("tasks.tell"), "lead", leads.map((lead) => [lead, leadWords(lead)] as const), task.lead, (lead) => change(() => ({ lead }))));
+  box.append(choice(t("tasks.repeats"), "repeat", REPEATS.map((repeat) => [repeat, repeat ? t(`tasks.repeat.${repeat}`) : t("tasks.repeat.no")] as const), task.repeat, (repeat) => change(() => ({ repeat }))));
+  return box;
 }
 
 /** Seven days, then the hours of the one picked; an empty one is where the next task goes. */
@@ -519,9 +632,8 @@ function agenda(actions: TaskActions): HTMLElement[] {
     line.style.setProperty("--top", String(hourAt(now.slice(11))));
     hours.append(line);
   }
-  const chosen = timed.find(({ task }) => task.id === open)?.task;
   const loose = here.filter((task) => !task.time);
   const rows = el("div", "task-rows");
   for (const task of loose) rows.append(...taskRow(task, actions));
-  return [days, hours, ...(chosen ? [sheet(chosen, actions)] : []), ...(loose.length > 0 ? [el("div", "main-title", `${t("tasks.noHour")} · ${loose.length}`), rows] : [])];
+  return [days, hours, ...(loose.length > 0 ? [el("div", "main-title", `${t("tasks.noHour")} · ${loose.length}`), rows] : [])];
 }

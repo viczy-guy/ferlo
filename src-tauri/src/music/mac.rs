@@ -8,7 +8,7 @@ use std::sync::mpsc::Sender;
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
-use cortex_core::music::{site::is_key, Playing, Track, APP};
+use cortex_core::music::{site::is_key, Lets, Playing, Track, APP};
 use tauri_nspanel::objc2::rc::{autoreleasepool, Retained};
 use tauri_nspanel::objc2::runtime::{AnyObject, NSObject};
 use tauri_nspanel::objc2::{define_class, msg_send, sel, AnyThread, DefinedClass};
@@ -345,6 +345,78 @@ pub fn running() -> bool {
     autoreleasepool(|_| open_one().is_some())
 }
 
+/// An Apple event's address: packed to 2 bytes, as in the Mac's own `AEDataModel.h`.
+#[repr(C, packed(2))]
+struct AEDesc {
+    kind: u32,
+    data: *mut std::ffi::c_void,
+}
+
+#[link(name = "CoreServices", kind = "framework")]
+extern "C" {
+    fn AECreateDesc(kind: u32, data: *const u8, size: isize, desc: *mut AEDesc) -> i16;
+    fn AEDisposeDesc(desc: *mut AEDesc) -> i16;
+    fn AEDeterminePermissionToAutomateTarget(
+        target: *const AEDesc,
+        class: u32,
+        id: u32,
+        ask_if_needed: u8,
+    ) -> i32;
+}
+
+/// How long the Mac has to say whether it lets: it answers at once, or never (22/12).
+const LETS_WAIT: Duration = Duration::from_secs(2);
+/// One question of it has no answer yet: no other is asked meanwhile.
+static LETS_OUT: AtomicBool = AtomicBool::new(false);
+
+/// Whether the Mac lets Ferlo ask things of Spotify, asked of the Mac alone:
+/// it never asks you, and never opens Spotify. With no answer, your click finds out.
+pub fn lets() -> Lets {
+    within(LETS_WAIT, &LETS_OUT, asked_lets).unwrap_or(Lets::WouldAsk)
+}
+
+/// What `ask` says, on a thread of its own: one the system never answers
+/// holds that thread, not the music's. `None` too while an earlier one is out.
+fn within<T: Send + 'static>(
+    wait: Duration,
+    out: &'static AtomicBool,
+    ask: impl FnOnce() -> T + Send + 'static,
+) -> Option<T> {
+    if out.swap(true, Ordering::AcqRel) {
+        return None;
+    }
+    let (said, heard) = std::sync::mpsc::sync_channel(1);
+    std::thread::spawn(move || {
+        let answer = ask();
+        out.store(false, Ordering::Release);
+        let _ = said.send(answer);
+    });
+    heard.recv_timeout(wait).ok()
+}
+
+fn asked_lets() -> Lets {
+    let id = app_id().as_bytes();
+    let Ok(size) = isize::try_from(id.len()) else {
+        return Lets::WouldAsk;
+    };
+    let mut target = AEDesc {
+        kind: 0,
+        data: std::ptr::null_mut(),
+    };
+    // typeWildCard: whether every event may go, not only some.
+    let any = u32::from_be_bytes(*b"****");
+    // SAFETY: it copies `size` bytes of `id` into a descriptor of its own,
+    // disposed of once asked; `false`: no question to you.
+    unsafe {
+        if AECreateDesc(u32::from_be_bytes(*b"bund"), id.as_ptr(), size, &mut target) != 0 {
+            return Lets::WouldAsk;
+        }
+        let status = AEDeterminePermissionToAutomateTarget(&target, any, any, 0);
+        AEDisposeDesc(&mut target);
+        cortex_core::music::lets(status)
+    }
+}
+
 /// What it and its helpers use.
 pub fn bytes() -> Option<u64> {
     let bundle = autoreleasepool(|_| Some(open_one()?.bundleURL()?.path()?.to_string()))?;
@@ -462,6 +534,21 @@ pub fn forget() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_question_the_mac_never_answers_holds_nothing() {
+        static OUT: AtomicBool = AtomicBool::new(false);
+        let (answer, never) = std::sync::mpsc::channel::<u8>();
+        let short = Duration::from_millis(20);
+        assert_eq!(within(short, &OUT, move || never.recv().ok()), None);
+        // Still out: not asked again.
+        assert_eq!(within(short, &OUT, || Some(1)), None);
+        answer.send(2).unwrap();
+        while OUT.load(Ordering::Acquire) {
+            std::thread::yield_now();
+        }
+        assert_eq!(within(WAIT, &OUT, || Some(3)), Some(Some(3)));
+    }
 
     #[test]
     fn the_challenge_is_the_one_the_standard_gives_as_example() {

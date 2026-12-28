@@ -15,6 +15,10 @@
 .island.island--open[data-position="left"] { border-radius: 0 26px 26px 0; }
 .island.island--open[data-position="right"] { border-radius: 26px 0 0 26px; }
 .island.island--open[data-position^="bottom"] { border-radius: 26px 26px 0 0; }
+/* Easing narrower, a panel gone: its ease alone sets its width (23/12). Held at the new one, the island jumped there at once. */
+.island.island--open.island--morphing { max-width: none; }
+/* Open and staying open, the sidebar keeps to the island's edge while it eases, on any side of the screen. */
+.island.island--morphing.island--between { align-items: flex-start; }
 /* The same height on every section: only its middle scrolls. */
 .open-body { display: flex; height: var(--open-h, 576px); }
 .island--open.island--cutout .open-body { height: calc(var(--open-h, 576px) - var(--cutout-height)); }
@@ -25,9 +29,10 @@
   flex-direction: column;
   gap: 2px;
   padding: 2px 6px 2px 0;
-  overflow: hidden auto;
-  scrollbar-width: none;
+  overflow: hidden;
 }
+.side-scroll { display: flex; flex: 1 1 auto; flex-direction: column; gap: 2px; min-height: 0; overflow: hidden auto; scrollbar-width: none; }
+.side-scroll > * { flex: none; }
 .side-head {
   display: flex;
   align-items: center;
@@ -39,15 +44,45 @@
 }
 .side-head > :first-child { flex: none; cursor: pointer; }
 .side-name { display: flex; flex-direction: column; min-width: 0; }
+/* A suggestion, one click from anywhere. */
+.btn.side-idea { display: grid; flex: none; place-items: center; width: 30px; height: 30px; margin-left: auto; padding: 0; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--amber-300) 14%, transparent); color: var(--amber-300); }
+.btn.side-idea:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--amber-300) 28%, transparent); filter: none; }
+.side-idea > svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.side--compact .side-idea { display: none; }
 .side-name > b { font-size: 14px; }
-.side-name > small { display: flex; flex-wrap: wrap; gap: 0 6px; color: var(--text-dim); font-size: var(--text-xs); }
+/* His name opens his page, as his face does (23/12). */
+.btn.side-ferlo { align-self: flex-start; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--text); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.btn.side-ferlo:hover, .side-head.on .btn.side-ferlo { color: var(--brand); }
+/* One line, as "● 3 esperando você · 4 trabalhando" (21/12); cut at the end when narrow. */
+.side-name > small { overflow: hidden; color: var(--text-dim); font-size: var(--text-xs); text-overflow: ellipsis; white-space: nowrap; }
 .side-name .tone-amber { color: var(--tone-amber); }
 .side-name .tone-red { color: var(--tone-red); }
 .side-name .tone-blue { color: var(--tone-blue); }
 .side-name .tone-green { color: var(--tone-green); }
 
-.side-group { display: flex; flex-direction: column; gap: 2px; }
-.side-group[hidden] { display: none; }
+.side-list,
+.side-slot { display: flex; flex-direction: column; gap: 2px; }
+.side-title[hidden] { display: none; }
+/* Not `.side-row`: that is the island's own, at a side of the screen. */
+.side-fold-row { display: flex; align-items: center; }
+.side-fold-row > .side-item { flex: 1; min-width: 0; }
+.side-fold-row > .side-fold + .side-item { padding-left: 4px; }
+/* Before its icon (21/12). */
+.btn.side-fold { flex: none; width: 22px; height: 22px; margin-left: 1px; padding: 0; border: 0; border-radius: 6px; background: none; box-shadow: none; color: var(--text-dim); font: 13px / 22px var(--font); }
+.btn.side-fold:is(:hover, :focus-visible) { background: var(--fill-hover); color: var(--text); filter: none; }
+/* Folded while something runs: its head glows. */
+.side-slot--glow > .side-fold-row { border-radius: 10px; animation: side-glow 2.4s ease-in-out infinite; }
+@keyframes side-glow { 50% { background: color-mix(in srgb, var(--brand) 11%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 50%, transparent); } }
+/* Held and dragged (21/12): it lifts, the others open its room, a line says where it goes. */
+.sort-on { position: relative; -webkit-user-select: none; user-select: none; }
+.sort-on > .sort-moving { transition: transform 160ms ease; }
+.sorting { position: relative; z-index: 6; scale: 1.03; border-radius: 10px; background: var(--surface-raised-solid); box-shadow: var(--shadow-pop); cursor: grabbing; }
+.sort-line { position: absolute; z-index: 7; right: 6px; left: 6px; height: 2px; margin-top: -1px; border-radius: 1px; background: var(--brand); pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+  .sort-on > .sort-moving { transition: none; }
+  .sorting { scale: none; }
+  .side-slot--glow > .side-fold-row { animation: none; }
+}
 .side-title {
   margin: 12px 9px 4px;
   color: var(--text-faint);
@@ -57,17 +92,21 @@
   text-transform: uppercase;
   white-space: nowrap;
 }
-.side-space { flex: 1; }
 
 /* Each section's own color. */
 .sec-notices { --hue: var(--teal-300); }
 .sec-tasks { --hue: var(--emerald-400); }
+.sec-notes { --hue: var(--violet-400); }
 .sec-agents { --hue: var(--orange-300); }
 .sec-jira { --hue: var(--blue-400); }
 .sec-prs { --hue: var(--tone-blue); }
 .sec-atlantis { --hue: var(--tone-atlantis); }
 .sec-terminal { --hue: var(--zinc-300); }
 .sec-cleanup { --hue: var(--pink-400); }
+.sec-catalog { --hue: var(--cyan-300); }
+.sec-sheets { --hue: var(--orange-300); }
+.sec-flows { --hue: var(--teal-300); }
+.sec-rooms { --hue: var(--sky-400); }
 .sec-music { --hue: var(--music); }
 .sec-settings { --hue: var(--steel-300); }
 
@@ -80,9 +119,10 @@
   border-radius: 7px;
   background: color-mix(in srgb, var(--hue) 14%, transparent);
   color: var(--hue);
-  transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
+  transition: background var(--fast) var(--ease), color var(--fast) var(--ease), transform var(--fast) var(--ease);
 }
 .side-icon > svg { width: 15px; height: 15px; padding: 0; margin: 0; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.btn.side-item:hover > .side-icon { transform: scale(1.06); }
 
 .btn.side-item {
   position: relative;
@@ -102,20 +142,28 @@
   transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
 }
 .btn.side-item:hover { background: var(--fill-faint); color: var(--text); filter: none; }
-.btn.side-item:active { transform: scale(0.98); }
+.btn.side-item:active { transform: scale(0.97); }
 .btn.side-item:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
 .btn.side-item[aria-current] { background: color-mix(in srgb, var(--hue) 12%, transparent); color: var(--text); }
 .btn.side-item[aria-current] > .side-icon { background: var(--hue); color: var(--ink-950); }
 .btn.side-item[aria-current] .atl-icon path { stroke: var(--hue); }
 .side-label { overflow: hidden; text-overflow: ellipsis; }
-.side-item > :is(.badge, .side-live) { margin-left: auto; }
+.side-item > :is(.badge, .side-live):nth-child(3) { margin-left: auto; }
 .side-live { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--tone-green); }
+/* The agents at work: three dots that hop, beside who waits for you. */
+.side-live.side-live--dots { display: inline-flex; gap: 2px; width: auto; height: auto; border-radius: 0; background: none; }
+.side-live--dots > i { width: 4px; height: 4px; border-radius: 50%; background: var(--brand); animation: side-hop 1s ease-in-out infinite; }
+.side-live--dots > i:nth-child(2) { animation-delay: 0.13s; }
+.side-live--dots > i:nth-child(3) { animation-delay: 0.26s; }
+@keyframes side-hop { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) { .side-live--dots > i { animation: none; } }
 
 /* Its icons alone: the numbers that wait for you go to their corner. */
 .side--compact { padding-right: 4px; }
 .side--compact .side-head { justify-content: center; padding: 4px 0 12px; }
-.side--compact :is(.side-name, .side-title, .side-label, .badge.tone-gray) { display: none; }
-.side--compact .side-group { margin-top: 8px; }
+.side--compact :is(.side-name, .side-label, .side-fold, .badge.tone-gray, .side-live--dots) { display: none; }
+/* A title is only a gap between its sections. */
+.side--compact .side-title { height: 0; margin: 8px 0 0; overflow: hidden; }
 .btn.side--compact .side-item,
 .side--compact .btn.side-item { justify-content: center; padding: 6px; }
 .side--compact .side-item > :is(.badge, .side-live) { position: absolute; top: 1px; right: 0; margin: 0; }
@@ -135,6 +183,8 @@
 .side-line:focus-visible { outline: none; }
 
 .main {
+  /* A stack of its own (23/12): over the side's bots, which never stop, WebKit gave each of its rows a layer (638 on one page, 359 so). */
+  isolation: isolate;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -144,14 +194,18 @@
   overflow: hidden auto;
 }
 .main > * { flex: none; }
-.main--enter > * { animation: main-in 240ms var(--ease) both; }
-.main--enter > :nth-child(2) { animation-delay: 30ms; }
-.main--enter > :nth-child(n + 3) { animation-delay: 60ms; }
+/* `--enter-since`: drawn again while it comes in, it goes on from where it was (main.ts). */
+.main--enter > * { animation: main-in 240ms var(--ease) var(--enter-since, 0ms) both; }
+.main--enter > :nth-child(2) { animation-delay: calc(30ms + var(--enter-since, 0ms)); }
+.main--enter > :nth-child(n + 3) { animation-delay: calc(60ms + var(--enter-since, 0ms)); }
 @keyframes main-in { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) { .main--enter > * { animation: none; } }
 
 /* A section's name, and what it shows. */
 .main-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+/* Narrow, beside Minimize: its buttons go under the name. */
+.main-head:not(.ag-head) { flex-wrap: wrap; }
+.main-head:not(.ag-head) > :first-child { flex: 1 1 100px; min-width: 0; }
 .main-head h2 { margin: 0; font-size: 21px; font-weight: 750; letter-spacing: -0.01em; }
 .main-head p { margin: 2px 0 0; color: var(--text-dim); font-size: 12.5px; }
 .main-title {
@@ -172,7 +226,6 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  width: 100%;
   padding: 8px 10px;
   border: 0;
   border-radius: 10px;
@@ -207,7 +260,44 @@
   font-size: var(--text-sm);
   box-shadow: var(--shadow-card);
 }
-/* From a reminder, under the pill. */
-.panel > .toast { position: static; max-width: none; justify-content: space-between; animation: none; }
+/* "Minimize": the same corner on every screen (27/12), over what scrolls; what is at the top of each keeps clear of it. */
+.btn.min-btn {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 14px 0 11px;
+  border-color: color-mix(in srgb, var(--brand) 45%, transparent);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--brand) 18%, var(--surface-raised-solid));
+  color: var(--accent);
+  font-size: 13px;
+}
+.btn.min-btn:hover { background: var(--accent); color: var(--accent-ink); filter: none; }
+.btn.min-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.min-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+/* Beside a panel, in the panel's own head. */
+.side-panel ~ .btn.min-btn { top: 8px; right: 9px; }
+.main:not(.main--beside) > :first-child:not(.ferlo-page),
+.main:not(.main--beside) > .main-back:first-child + *,
+.set-list > .main-head { margin-right: 126px; }
+.side-panel .panel-head { padding-right: 130px; }
+/* From a reminder, under the pill; from the talk with Ferlo, under it. */
+:is(.panel, .peek) > .toast { position: static; max-width: none; justify-content: space-between; animation: none; }
 .toast > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .toast > .btn.btn-text { flex: none; color: var(--brand); font-weight: 600; }
+
+/* Under Agents (19/12): each guide and its conversations, tied to it by a line in its color. */
+.side-guides { display: flex; flex: none; flex-direction: column; gap: 2px; margin: 2px 0 4px 10px; }
+.side--compact .side-guides { display: none; }
+.btn.side-guide { display: flex; align-items: center; gap: 7px; min-height: 30px; padding: 2px 4px; border: 0; border-radius: 8px; background: none; box-shadow: none; color: var(--text-dim); font-size: var(--text-sm); font-weight: 600; text-align: left; }
+.btn.side-guide:hover { background: var(--fill-faint); color: var(--text); filter: none; }
+.btn.side-guide:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.side-guide-words { display: flex; min-width: 0; flex-direction: column; line-height: 1.2; }
+.side-guide-words > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-guide-say { color: var(--text-faint); font-size: var(--text-xs); font-weight: 500; }
+

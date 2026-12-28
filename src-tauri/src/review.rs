@@ -9,10 +9,14 @@ use crate::{
 use cortex_core::{
     github::PullRequest,
     review::{self, Verdict},
+    suggestion::{clean_text, TextError},
 };
 use std::{
     path::Path,
-    sync::atomic::{AtomicBool, Ordering},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Mutex,
+    },
     time::{Duration, Instant},
 };
 use tauri::{AppHandle, Manager};
@@ -141,14 +145,275 @@ fn post(
     }
 }
 
+const NOT_YOURS: &str = "That pull request is no longer one of your open ones.";
+/// The request was taken back, but its comment could not be.
+const NOTE_STAYED: &str = "note stayed";
+
+/// Who can review `login`'s own pull request at `url` (`id`, GitHub's own),
+/// GitHub's suggestions first, and who of its repository matches `query`:
+/// only what was typed goes to GitHub (decision 64).
+#[tauri::command]
+pub async fn github_reviewers(
+    app: AppHandle,
+    login: String,
+    url: String,
+    id: String,
+    query: String,
+) -> Result<review::Reviewers, String> {
+    let pull = app
+        .state::<GithubState>()
+        .yours(&login, &url, &id)
+        .ok_or(NOT_YOURS)?;
+    let words = cortex_core::people::find_words(&query).unwrap_or_default();
+    tauri::async_runtime::spawn_blocking(move || {
+        let gh = github::find_gh().ok_or("GitHub CLI not found")?;
+        let (owner, name) = pull.repo.split_once('/').ok_or(NOT_YOURS)?;
+        let fields = [
+            format!("id={id}"),
+            format!("o={owner}"),
+            format!("n={name}"),
+            format!("q={words}"),
+        ];
+        let answer = github::graphql(&gh, &login, review::REVIEWERS_QUERY, &fields)
+            .map_err(|GhError(e)| e)?;
+        review::parse_reviewers(&answer, &login).ok_or_else(|| "unexpected response from gh".into())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// What asking a review did: whether its note, when there was one, went
+/// too, as a comment on the pull request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+pub struct Asked {
+    pub note: bool,
+}
+
+/// A review the island asked (21/12): Undo takes back only this request,
+/// to these people, and only the note Ferlo itself left with it.
+struct AskedHere {
+    login: String,
+    url: String,
+    reviewers: Vec<String>,
+    note: Option<u64>,
+}
+static ASKED: Mutex<Vec<AskedHere>> = Mutex::new(Vec::new());
+/// Requests kept for Undo: its toast lasts seconds.
+const KEPT_ASKED: usize = 20;
+
+/// Asks `reviewers` to review `login`'s own pull request at `url`, as
+/// `login`, once the island's question named them and that pull request;
+/// `note`, when not empty, goes after it as a comment of `login`'s.
+#[tauri::command]
+pub async fn github_ask_review(
+    app: AppHandle,
+    login: String,
+    url: String,
+    id: String,
+    reviewers: Vec<String>,
+    note: Option<String>,
+) -> Result<Asked, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<GithubState>();
+        let pull = state.yours(&login, &url, &id).ok_or(NOT_YOURS)?;
+        let who = review::reviewers_to_ask(&reviewers, &login).ok_or("invalid reviewers")?;
+        // Checked before anything goes: a note too long sends nothing.
+        let note = match note.as_deref().map(clean_text) {
+            None | Some(Err(TextError::Empty)) => None,
+            Some(Ok(text)) => Some(text),
+            Some(Err(TextError::TooLong)) => return Err("note too long".into()),
+        };
+        let _writing = Writing::start()?;
+        let gh = github::find_gh().ok_or("GitHub CLI not found")?;
+        ask(&gh, &login, &pull, &who, || state.yours(&login, &url, &id))?;
+        let made = note
+            .as_deref()
+            .and_then(|note| comment(&gh, &login, &pull, note));
+        let mut asked = ASKED.lock().unwrap_or_else(|e| e.into_inner());
+        asked.retain(|a| {
+            !(a.login == login && a.url == pull.url && review::same_reviewers(&a.reviewers, &who))
+        });
+        if asked.len() >= KEPT_ASKED {
+            asked.remove(0);
+        }
+        asked.push(AskedHere {
+            login: login.clone(),
+            url: pull.url.clone(),
+            reviewers: who.clone(),
+            note: made,
+        });
+        Ok(Asked {
+            note: note.is_none() || made.is_some(),
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Undo, a moment after a review was asked from the island: takes back
+/// the request to `reviewers` on `login`'s own pull request, and the note
+/// Ferlo left with it, if any.
+#[tauri::command]
+pub async fn github_unask_review(
+    app: AppHandle,
+    login: String,
+    url: String,
+    id: String,
+    reviewers: Vec<String>,
+) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<GithubState>();
+        let pull = state.yours(&login, &url, &id).ok_or(NOT_YOURS)?;
+        let who = review::reviewers_to_ask(&reviewers, &login).ok_or("invalid reviewers")?;
+        let _writing = Writing::start()?;
+        let gh = github::find_gh().ok_or("GitHub CLI not found")?;
+        // Only a request the island made, to exactly these people.
+        let note = {
+            let mut asked = ASKED.lock().unwrap_or_else(|e| e.into_inner());
+            let at = asked
+                .iter()
+                .position(|a| {
+                    a.login == login
+                        && a.url == pull.url
+                        && review::same_reviewers(&a.reviewers, &who)
+                })
+                .ok_or("not asked here")?;
+            asked.remove(at).note
+        };
+        unask(&gh, &login, &pull, &who, note, || {
+            state.yours(&login, &url, &id)
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// The approval of `who` asked on pull request `number` of `repo`, which
+/// Ferlo itself just made (`pull.rs`): it is not among the ones read yet.
+pub(crate) fn ask_on(
+    gh: &Path,
+    login: &str,
+    repo: &str,
+    number: u64,
+    who: &[String],
+    stopped: &dyn Fn() -> bool,
+) -> Result<(), String> {
+    let who = review::reviewers_to_ask(who, login).ok_or("invalid reviewers")?;
+    let pull = PullRequest {
+        repo: repo.to_owned(),
+        number,
+        ..PullRequest::default()
+    };
+    ask(gh, login, &pull, &who, || {
+        (!stopped()).then(|| pull.clone())
+    })
+}
+
+/// `text` as a comment on `pull`'s conversation, as `login`: GitHub's id
+/// for it, or none when it did not go.
+fn comment(gh: &Path, login: &str, pull: &PullRequest, text: &str) -> Option<u64> {
+    let path = review::comment_path(pull)?;
+    let token = github::account_token(gh, login).ok()?;
+    let body = format!("body={text}");
+    let args = [
+        "api",
+        "--hostname",
+        "github.com",
+        "--method",
+        "POST",
+        &path,
+        "-f",
+        &body,
+    ];
+    let response = github::run_gh(gh, &args, Some(&token)).ok()?;
+    review::commented(&response, pull)
+}
+
+/// Takes the request to `who` back, then `note`, Ferlo's comment, if any.
+fn unask(
+    gh: &Path,
+    login: &str,
+    pull: &PullRequest,
+    who: &[String],
+    note: Option<u64>,
+    now: impl Fn() -> Option<PullRequest>,
+) -> Result<(), String> {
+    let path = review::request_path(pull).ok_or(NOT_YOURS)?;
+    let token = github::account_token(gh, login).map_err(|GhError(e)| e)?;
+    if now().is_none_or(|again| again.node_id != pull.node_id) {
+        return Err(NOT_YOURS.into());
+    }
+    let fields: Vec<String> = who.iter().map(|l| format!("reviewers[]={l}")).collect();
+    let mut args = vec![
+        "api",
+        "--hostname",
+        "github.com",
+        "--method",
+        "DELETE",
+        &path,
+    ];
+    for field in &fields {
+        args.extend(["-f", field]);
+    }
+    let response = github::run_gh(gh, &args, Some(&token)).map_err(|GhError(e)| e)?;
+    if !review::unrequested(&response, pull, who) {
+        return Err("unexpected response from gh".into());
+    }
+    let Some(path) = note.and_then(|id| review::comment_delete_path(pull, id)) else {
+        return Ok(());
+    };
+    github::run_gh(
+        gh,
+        &[
+            "api",
+            "--hostname",
+            "github.com",
+            "--method",
+            "DELETE",
+            &path,
+        ],
+        Some(&token),
+    )
+    .map(|_| ())
+    .map_err(|_| NOTE_STAYED.into())
+}
+
+/// The request, made as `login` on `pull`; `now` is what Ferlo reads at its
+/// address by then.
+fn ask(
+    gh: &Path,
+    login: &str,
+    pull: &PullRequest,
+    who: &[String],
+    now: impl Fn() -> Option<PullRequest>,
+) -> Result<(), String> {
+    let path = review::request_path(pull).ok_or(NOT_YOURS)?;
+    let token = github::account_token(gh, login).map_err(|GhError(e)| e)?;
+    if now().is_none_or(|again| again.node_id != pull.node_id) {
+        return Err(NOT_YOURS.into());
+    }
+    // `-f` sends each as a string, as it is; `reviewers[]` makes the list.
+    let fields: Vec<String> = who.iter().map(|l| format!("reviewers[]={l}")).collect();
+    let mut args = vec!["api", "--hostname", "github.com", "--method", "POST", &path];
+    for field in &fields {
+        args.extend(["-f", field]);
+    }
+    let response = github::run_gh(gh, &args, Some(&token)).map_err(|GhError(e)| e)?;
+    if review::requested(&response, pull, who) {
+        Ok(())
+    } else {
+        Err("unexpected response from gh".into())
+    }
+}
+
 /// A review request, for the tests here and in `github.rs`.
 #[cfg(test)]
 pub(crate) fn asked() -> PullRequest {
     PullRequest {
-        repo: "mt/infra-live".into(),
+        repo: "acme/infra-live".into(),
         number: 412,
         title: "Fila de jobs".into(),
-        url: "https://github.com/mt/infra-live/pull/412".into(),
+        url: "https://github.com/acme/infra-live/pull/412".into(),
         draft: false,
         author: Some("ana".into()),
         checks: cortex_core::github::Checks::Pending,
@@ -184,8 +449,7 @@ mod tests {
     #[test]
     fn a_review_is_one_write_to_the_pull_requests_own_id_as_the_named_account() {
         let gh = fake_gh(MADE);
-        let body =
-            "@file {owner} $id\n\nEnviado pelo [Ferlo](https://github.com/viczy-guy/cortex).";
+        let body = "@file {owner} $id\n\nEnviado pelo [Ferlo](https://github.com/viczy-guy/ferlo).";
         assert_eq!(
             post(&gh, "voce", Verdict::Approve, body, &asked(), || Some(
                 asked()
@@ -247,6 +511,91 @@ mod tests {
         let calls = calls(&gh);
         assert!(!calls.contains("[api]"), "{calls}");
         assert_eq!(calls.matches("[auth]").count(), 2, "{calls}");
+        let _ = std::fs::remove_dir_all(gh.parent().unwrap());
+    }
+
+    #[test]
+    fn a_review_is_asked_in_one_post_to_your_pull_request_as_its_account() {
+        let gh =
+            fake_gh(r#"{"number":412,"requested_reviewers":[{"login":"ana"},{"login":"bruno"}]}"#);
+        let who = ["ana".to_owned(), "bruno".to_owned()];
+        assert_eq!(ask(&gh, "voce", &asked(), &who, || Some(asked())), Ok(()));
+        let calls = calls(&gh);
+        assert_eq!(calls.matches("call\n").count(), 2, "{calls}");
+        assert!(calls.contains(
+            "[api]\n[--hostname]\n[github.com]\n[--method]\n[POST]\n\
+             [repos/acme/infra-live/pulls/412/requested_reviewers]\n\
+             [-f]\n[reviewers[]=ana]\n[-f]\n[reviewers[]=bruno]\ntoken=gho_fake123\n"
+        ));
+        let _ = std::fs::remove_dir_all(gh.parent().unwrap());
+    }
+
+    #[test]
+    fn a_note_goes_as_a_comment_of_the_same_account() {
+        let gh = fake_gh(
+            r#"{"id":77,"issue_url":"https://api.github.com/repos/acme/infra-live/issues/412"}"#,
+        );
+        assert_eq!(comment(&gh, "voce", &asked(), "Olha o job novo"), Some(77));
+        assert!(calls(&gh).contains(
+            "[api]\n[--hostname]\n[github.com]\n[--method]\n[POST]\n\
+             [repos/acme/infra-live/issues/412/comments]\n[-f]\n[body=Olha o job novo]\ntoken=gho_fake123\n"
+        ));
+        let _ = std::fs::remove_dir_all(gh.parent().unwrap());
+    }
+
+    #[test]
+    fn undo_takes_the_request_back_and_then_only_ferlos_note() {
+        let gh = fake_gh(r#"{"number":412,"requested_reviewers":[]}"#);
+        let who = ["ana".to_owned()];
+        assert_eq!(
+            unask(&gh, "voce", &asked(), &who, Some(77), || Some(asked())),
+            Ok(())
+        );
+        let calls = calls(&gh);
+        assert!(calls.contains(
+            "[api]\n[--hostname]\n[github.com]\n[--method]\n[DELETE]\n\
+             [repos/acme/infra-live/pulls/412/requested_reviewers]\n[-f]\n[reviewers[]=ana]\ntoken=gho_fake123\n"
+        ));
+        assert!(calls.contains(
+            "[api]\n[--hostname]\n[github.com]\n[--method]\n[DELETE]\n\
+             [repos/acme/infra-live/issues/comments/77]\ntoken=gho_fake123\n"
+        ));
+        let _ = std::fs::remove_dir_all(gh.parent().unwrap());
+    }
+
+    #[test]
+    fn undo_on_a_pull_request_gone_or_still_asking_them_takes_nothing_else() {
+        let gh = fake_gh(r#"{"number":412,"requested_reviewers":[{"login":"ana"}]}"#);
+        let who = ["ana".to_owned()];
+        assert_eq!(
+            unask(&gh, "voce", &asked(), &who, Some(77), || Some(asked())),
+            Err("unexpected response from gh".into())
+        );
+        assert_eq!(
+            unask(&gh, "voce", &asked(), &who, Some(77), || None),
+            Err(NOT_YOURS.into())
+        );
+        let calls = calls(&gh);
+        assert!(!calls.contains("comments/77"), "{calls}");
+        assert_eq!(calls.matches("[DELETE]").count(), 1, "{calls}");
+        let _ = std::fs::remove_dir_all(gh.parent().unwrap());
+    }
+
+    #[test]
+    fn a_pull_request_gone_while_the_token_was_read_asks_nobody() {
+        let gh = fake_gh(r#"{"number":412,"requested_reviewers":[{"login":"ana"}]}"#);
+        let who = ["ana".to_owned()];
+        assert_eq!(
+            ask(&gh, "voce", &asked(), &who, || None),
+            Err(NOT_YOURS.into())
+        );
+        assert!(!calls(&gh).contains("[api]"));
+        // GitHub's answer without one of them: not what was asked.
+        let both = ["ana".to_owned(), "bruno".to_owned()];
+        assert_eq!(
+            ask(&gh, "voce", &asked(), &both, || Some(asked())),
+            Err("unexpected response from gh".into())
+        );
         let _ = std::fs::remove_dir_all(gh.parent().unwrap());
     }
 

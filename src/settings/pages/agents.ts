@@ -1,7 +1,7 @@
 /**
  * Settings → Agents: Claude Code's hooks (the reviewed installer: the exact
- * diff and a dated backup before writing), the CLIs the box starts (#86),
- * the Always rules and, coming later, your own agents.
+ * diff and a dated backup before writing), the CLIs the box starts (#86)
+ * and the Always rules.
  */
 
 import { button, el } from "../../shared/dom";
@@ -296,16 +296,7 @@ export function rulesFailed(message: string): void {
 }
 
 export function agentsPart(page: HTMLElement): void {
-  // Agent recipes come later (#92); the maintainer wants the place seen now (#151).
-  const create = row(t("create.title"), t("create.note"));
-  const createButton = button("", t("create.button"), () => undefined);
-  createButton.disabled = true;
-  create.root.append(createButton);
-  const soon = group(create.root);
-  soon.classList.add("soon");
-  const yours = section(t("create.section"), badge(t("create.soon"), "plain"));
-  yours.append(soon);
-  page.append(pageTitle(t("nav.agents"), t("page.agents")), hooksSection(), cliSection(), rulesSection(), yours);
+  page.append(pageTitle(t("nav.agents"), t("page.agents")), hooksSection(), cliSection(), rulesSection());
 }
 
 export const drawAgentsFound = (): void => drawCli(S.requests);

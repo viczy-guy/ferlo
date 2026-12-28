@@ -14,6 +14,22 @@ pub enum Question<'a> {
     Quit,
     /// Cleanup may look again into a folder it never entered.
     Look(&'a str),
+    /// A folder of the vault hidden in Settings shows in Notes again, and may
+    /// go to the ObsidianBot.
+    ShowNotes(&'a str),
+    /// A line Ferlo took for a credential goes in the commit: which one,
+    /// never what it says.
+    NoPassword {
+        file: &'a str,
+        line: &'a str,
+    },
+    /// A call the protection blocked runs once: its tool, its folder and its
+    /// command or path, whole ([`cortex_core::protection::MAX_RELEASE`]).
+    Release {
+        tool: &'a str,
+        folder: &'a str,
+        what: &'a str,
+    },
 }
 
 /// One question at a time: asked again over one still open, it is a no.

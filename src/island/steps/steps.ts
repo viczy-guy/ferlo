@@ -2,14 +2,13 @@
  * First steps (#264): a new install's box in the Notices tab, which the
  * island opens by itself once. A row per step: the mascot (always done: one
  * is picked from the start), Claude Code, the updates question (opt-in,
- * ADR 0004) and GitHub. "Later" closes it; what is left stays on
- * Settings → Overview.
+ * ADR 0004) and GitHub. "Later" closes it; what is left stays in
+ * amber on Settings' first line.
  *
  * Claude Code: the exact change to the settings file is reviewed in place,
  * and nothing is written until the user clicks Install on a diff they can
  * read; the write itself is done (and re-checked) by Rust. GitHub is signed
- * in to from Settings → Overview, whose step turns it on: the island cannot
- * change GitHub's settings.
+ * in to on its page of Settings.
  */
 
 import { diffView } from "../../shared/diff-view";
@@ -54,7 +53,7 @@ export function stepsBox(s: Steps, actions: StepsActions): HTMLElement {
     return node;
   };
 
-  row(true, t("steps.mascot"), t("steps.mascotNote", mascotName(s.mascot)), link(t("overview.change"), () => actions.settings("look")));
+  row(true, t("steps.mascot"), t("steps.mascotNote", mascotName(s.mascot)), link(t("steps.change"), () => actions.settings("look")));
 
   const claude = s.claude;
   if (s.hooks === true) {

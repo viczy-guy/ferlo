@@ -20,6 +20,9 @@ pub struct Seen {
     pub sites: BTreeSet<String>,
     /// A site's id to its address.
     hosts: HashMap<String, String>,
+    /// The same, from an earlier question's answer (22/12): it names the
+    /// cards it reads, never a site a change may go to.
+    pub earlier: HashMap<String, String>,
     cards: HashMap<(String, String), Value>,
     /// Where each move leads, by card and move.
     moves: HashMap<(String, String, String), String>,
@@ -39,17 +42,24 @@ pub fn host_of(text: &str) -> Option<&str> {
     (plain && host.contains('.') && !host.starts_with('.') && host.len() <= 253).then_some(host)
 }
 
+/// The sites a getAccessibleAtlassianResources answer lists, by id and
+/// address: a list, or, from the newer connector (21/12), `resources` with
+/// `cloudId`.
+pub fn listed(data: &Value) -> impl Iterator<Item = (&str, &str)> {
+    let all = data.as_array().or(data["resources"].as_array());
+    all.into_iter().flatten().filter_map(|site| {
+        let id = site["id"].as_str().or(site["cloudId"].as_str())?;
+        Some((id, site["url"].as_str().and_then(host_of)?))
+    })
+}
+
 impl Seen {
     /// The answer to a tool that reads, which went through.
     pub fn keep(&mut self, tool: &str, input: &Value, data: &Value) {
         if tool == "getAccessibleAtlassianResources" {
-            for site in data.as_array().into_iter().flatten() {
-                if let (Some(id), Some(host)) =
-                    (site["id"].as_str(), site["url"].as_str().and_then(host_of))
-                {
-                    self.sites.insert(host.to_owned());
-                    self.hosts.insert(id.to_owned(), host.to_owned());
-                }
+            for (id, host) in listed(data) {
+                self.sites.insert(host.to_owned());
+                self.hosts.insert(id.to_owned(), host.to_owned());
             }
             return;
         }
@@ -111,18 +121,31 @@ impl Seen {
         }
     }
 
-    /// The same site, by its address when that is known.
-    fn cloud(&self, cloud: &str) -> String {
+    /// The same site, by its address when that is known; `earlier`, also
+    /// as an earlier question found it.
+    fn cloud_by(&self, cloud: &str, earlier: bool) -> String {
         self.hosts
             .get(cloud)
+            .or_else(|| self.earlier.get(cloud).filter(|_| earlier))
             .map(String::as_str)
             .or_else(|| host_of(cloud))
             .map_or_else(|| format!("{cloud}.atlassian.net"), str::to_owned)
     }
 
-    /// The address of one of your sites, however it is given.
+    /// The same site, by its address when that is known.
+    pub fn cloud(&self, cloud: &str) -> String {
+        self.cloud_by(cloud, true)
+    }
+
+    /// The address of one of your sites, however it is given: only one this
+    /// run's own answer listed.
     pub fn site(&self, cloud: &str) -> Option<String> {
-        Some(self.cloud(cloud)).filter(|host| self.sites.contains(host))
+        Some(self.cloud_by(cloud, false)).filter(|host| self.sites.contains(host))
+    }
+
+    /// The sites this run's answer listed, by their id.
+    pub fn clouds(&self) -> impl Iterator<Item = (&String, &String)> {
+        self.hosts.iter()
     }
 
     fn card(&self, cloud: &str, key: &str) -> Option<&Value> {

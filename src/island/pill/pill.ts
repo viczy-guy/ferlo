@@ -69,11 +69,11 @@ export function waitingBadge(count: number, tone: Tone): HTMLElement {
   return node;
 }
 
-/** Under the pointer: the first lines, how many more, and the way to all of it; `extra`, beside it. */
-export function peek(lines: Line[], news: number, all: () => void, extra: HTMLElement[]): HTMLElement {
+/** Under the pointer: where you talk to Ferlo (19/12), the first lines, how many more, and the way to all of it; `extra`, beside it. */
+export function peek(lines: Line[], news: number, all: () => void, extra: HTMLElement[], talk: HTMLElement[]): HTMLElement {
   const node = el("div", "peek");
+  node.append(...talk);
   for (const line of lines.slice(0, MAX_PEEK)) node.append(row(`peek-row tone-${line.tone}`, line.parts(), "›", line.go));
-  if (lines.length === 0) node.append(el("p", "peek-none", t("peek.none")));
   const more = lines.length - MAX_PEEK;
   const counts = [more > 0 ? t("peek.more", more) : "", news > 0 ? t("peek.news", news) : ""].filter(Boolean).join(" · ");
   const foot = el("div", "peek-foot");

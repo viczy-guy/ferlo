@@ -3,30 +3,49 @@
 
 use super::*;
 
-/// Start what waits, while fewer than [`MAX_RUNNING`] run. A request is
-/// counted as running from the moment it leaves the queue.
+/// Start what waits, while fewer than [`MAX_RUNNING`] run.
 pub(super) fn pump(app: &AppHandle) {
-    loop {
-        let job = {
-            let state = app.state::<RequestsState>();
-            let mut inner = state.lock();
-            if inner.closing || inner.running.len() >= MAX_RUNNING {
-                return;
-            }
-            let Some(job) = inner.queue.pop_front() else {
-                return;
-            };
-            inner.running.insert(
-                job.id.clone(),
-                Running {
-                    pid: None,
-                    stopped: false,
-                },
-            );
-            job
-        };
-        spawn(app, job);
+    let jobs = take_turns(&app.state::<RequestsState>());
+    start_taken(app, jobs);
+}
+
+/// Start the jobs whose turn was taken, then what waits: one that could not
+/// start freed its turn, and nothing else would give it to the next (only
+/// a run's end does). A loop, so failures in a row never pile up.
+pub(super) fn start_taken(app: &AppHandle, mut jobs: Vec<Job>) {
+    while !jobs.is_empty() {
+        emit_view(app);
+        for job in jobs {
+            spawn(app, job);
+        }
+        jobs = take_turns(&app.state::<RequestsState>());
     }
+}
+
+/// What waits and may run now, out of the queue. A request is counted as
+/// running from this moment, and is said to start: its CLI may take seconds
+/// to get ready.
+pub(super) fn take_turns(state: &RequestsState) -> Vec<Job> {
+    let mut inner = state.lock();
+    let mut jobs = Vec::new();
+    while !inner.closing && inner.running.len() < MAX_RUNNING {
+        let Some(job) = inner.queue.pop_front() else {
+            break;
+        };
+        inner.running.insert(
+            job.id.clone(),
+            Running {
+                pid: None,
+                stopped: false,
+                writing: Writing::default(),
+            },
+        );
+        if let Some(record) = inner.saved.log.iter_mut().find(|r| r.id == job.id) {
+            record.state = RunState::Running;
+        }
+        jobs.push(job);
+    }
+    jobs
 }
 
 fn spawn(app: &AppHandle, job: Job) {
@@ -43,6 +62,15 @@ fn spawn(app: &AppHandle, job: Job) {
         // The folder you trusted, still: not another one a link now points at.
         Some(_) if folder_of(&job.folder).as_deref() != Ok(job.folder.as_str()) => {
             Err(FOLDER_CHANGED.to_owned())
+        }
+        // Begun elsewhere, and at work there again since it was asked: not over it.
+        Some(_)
+            if job.outside
+                && job.resume.as_deref().and_then(|session| {
+                    crate::transcripts::may_continue(app, known(job.agent), session, &job.folder)
+                }) != Some(true) =>
+        {
+            Err(CHAT_BUSY.to_owned())
         }
         Some(path) => start_process(&path, &job),
     };
@@ -93,7 +121,13 @@ fn spawn(app: &AppHandle, job: Job) {
     let app = app.clone();
     std::thread::spawn(move || {
         if let Some(mut stdin) = stdin {
-            let prompt = job.prompt.clone();
+            let files: Vec<String> = job
+                .files
+                .iter()
+                .map(|(file, _)| file.to_string_lossy().into_owned())
+                .collect();
+            let note = job.pull.as_ref().map_or("", |_| cortex_core::pull::NOTE);
+            let prompt = job.prompt.clone() + &cortex_core::attach::told_paths(&files) + note;
             // Its own thread: a CLI busy printing must not stall this write.
             std::thread::spawn(move || {
                 let _ = stdin.write_all(prompt.as_bytes());
@@ -135,6 +169,9 @@ fn follow(app: &AppHandle, job: &Job, pipe: impl Read) {
             }
             Ok(_) => {
                 let text = String::from_utf8_lossy(&line);
+                if writes(app, job, text.trim()) {
+                    continue;
+                }
                 let updates = match job.agent {
                     Agent::ClaudeCode => core::read_claude(text.trim()),
                     Agent::Codex => core::read_codex(text.trim()),
@@ -145,6 +182,32 @@ fn follow(app: &AppHandle, job: &Job, pipe: impl Read) {
             }
         }
     }
+}
+
+/// A piece of what it writes at this moment: kept for whoever looks
+/// ([`requests_writing`]), told to nobody. `true` when the line is only that.
+fn writes(app: &AppHandle, job: &Job, line: &str) -> bool {
+    let state = app.state::<RequestsState>();
+    let mut inner = state.lock();
+    let Some(running) = inner.running.get_mut(&job.id) else {
+        return false;
+    };
+    match job.agent {
+        Agent::ClaudeCode => running.writing.feed_claude(line),
+        Agent::Codex => {
+            running.writing.feed_codex(line);
+            false
+        }
+    }
+}
+
+/// What request `id` writes at this moment, its conversation open in the
+/// island: asked a few times a second while it is, and never told otherwise.
+#[tauri::command]
+pub fn requests_writing(id: String, state: State<'_, RequestsState>) -> Option<WritingNow> {
+    let inner = state.lock();
+    let folder = &inner.saved.log.iter().find(|r| r.id == id)?.folder;
+    inner.running.get(&id)?.writing.now(folder)
 }
 
 /// Consume up to the next line break, keeping nothing. `false` at the end.
@@ -181,7 +244,7 @@ fn start_process(path: &Path, job: &Job) -> Result<std::process::Child, String> 
         Some(session) => Start::Resume(session),
         None => Start::New(&job.id),
     };
-    let args = match job.agent {
+    let mut args = match job.agent {
         Agent::ClaudeCode => {
             let relay = crate::hooks::hook_binary_path()?;
             if !relay.is_file() {
@@ -210,6 +273,23 @@ fn start_process(path: &Path, job: &Job) -> Result<std::process::Child, String> 
             core::codex_args(&job.model, job.mode, &job.effort, &job.folder, start, &mcp)
         }
     };
+    match job.agent {
+        // It may read what you attached, in Ferlo's folder, without a card for it.
+        Agent::ClaudeCode => {
+            for dir in job.files.iter().filter_map(|(file, _)| file.parent()) {
+                args.extend(["--add-dir".into(), dir.to_string_lossy().into_owned()]);
+            }
+        }
+        Agent::Codex => {
+            let pictures: Vec<String> = job
+                .files
+                .iter()
+                .filter(|(_, picture)| *picture)
+                .map(|(file, _)| file.to_string_lossy().into_owned())
+                .collect();
+            cortex_core::attach::codex_pictures(&mut args, &pictures);
+        }
+    }
     let mut command = Command::new(path);
     command
         .args(args)
@@ -219,6 +299,17 @@ fn start_process(path: &Path, job: &Job) -> Result<std::process::Child, String> 
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     command.env("PATH", agent_path());
+    // Claude Code asks you on a card (its hooks); Codex has nobody to ask.
+    if job.agent == Agent::Codex && !job.pushes {
+        let remotes = crate::project::Git::of(Path::new(&job.folder))
+            .and_then(|git| git.ask(&["config", "--get-regexp", r"^remote\..*\.(push)?url$"]))
+            .map(|out| String::from_utf8_lossy(&out).into_owned())
+            .unwrap_or_default();
+        command.env(
+            cortex_core::pull::NO_PUSH,
+            cortex_core::pull::no_push(&remotes),
+        );
+    }
     // Dev aid: the agent's own home (its sign-in) while Ferlo runs from a
     // throwaway one.
     #[cfg(debug_assertions)]
@@ -267,16 +358,15 @@ fn on_updates(app: &AppHandle, job: &Job, updates: &[Update]) {
         for event in &events {
             board.apply_event(event);
         }
+        // Its steps and its answer so far are drawn by nobody while it works:
+        // the whole view, four times a second, was the island's to read for nothing (23/12).
         let telling = updates.iter().any(|u| {
             matches!(
                 u,
                 Update::Result { .. } | Update::Error(_) | Update::Session(_)
             )
         });
-        (
-            telling || inner.last_emit.is_none_or(|at| at.elapsed() >= EMIT_EVERY),
-            !events.is_empty(),
-        )
+        (telling, !events.is_empty())
     };
     if island {
         crate::server::emit_state(app);
@@ -288,7 +378,7 @@ fn on_updates(app: &AppHandle, job: &Job, updates: &[Update]) {
 
 fn finish(app: &AppHandle, job: &Job, said: &str) {
     let state = app.state::<RequestsState>();
-    let (session, review) = {
+    let (session, review, ended) = {
         let mut inner = state.lock();
         let stopped = inner.running.remove(&job.id).is_some_and(|r| r.stopped);
         let closing = inner.closing;
@@ -305,14 +395,25 @@ fn finish(app: &AppHandle, job: &Job, said: &str) {
                     });
                 }
                 let review = review.then(|| record.clone());
-                // Kept for the reviewer only: memory, not the log.
-                record.changes = String::new();
                 (record.session.clone(), review)
             }
             None => (None, None),
         };
+        // Kept in memory for "Review now" (20/12), only its conversation's latest: never in the log.
+        let chat = inner
+            .saved
+            .log
+            .iter()
+            .find(|r| r.id == job.id)
+            .map(|r| r.chat_id().to_owned());
+        for other in &mut inner.saved.log {
+            if other.id != job.id && Some(other.chat_id()) == chat.as_deref() {
+                other.changes = String::new();
+            }
+        }
         persist(&inner.saved);
-        (session, review)
+        let ended = inner.saved.log.iter().find(|r| r.id == job.id).cloned();
+        (session, review, ended)
     };
     if let Some(record) = review {
         start_review(app, record);
@@ -322,6 +423,11 @@ fn finish(app: &AppHandle, job: &Job, said: &str) {
     if let Some(event) = session.and_then(|s| core::session_end(job.agent, &s)) {
         board.apply_event(&event);
         crate::server::emit_state(app);
+    }
+    // Before anybody hears it is over: a message waiting for that goes after the pull request.
+    if let (Some(typed), Some(record)) = (&job.pull, ended) {
+        let said = state.chat_said(&record);
+        crate::pull::asked(app, &record, typed, said);
     }
     emit_view(app);
     emit_done(app, &job.id);

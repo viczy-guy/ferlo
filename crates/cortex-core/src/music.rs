@@ -86,6 +86,9 @@ pub struct Playing {
     pub track: Option<Track>,
     pub position: u64,
     pub at: u64,
+    /// Paused or stopped, as Spotify said: no ad, nor a word not known here.
+    #[serde(skip)]
+    paused: bool,
 }
 
 impl Playing {
@@ -96,6 +99,7 @@ impl Playing {
         let seconds = if seconds.is_finite() { seconds } else { 0.0 };
         Self {
             playing,
+            paused: matches!(state, "Paused" | "Stopped"),
             position: (seconds.clamp(0.0, 86_400.0) * 1000.0) as u64,
             track,
             at,
@@ -302,6 +306,32 @@ pub fn read(text: &str, at: u64) -> Said {
     }
 }
 
+/// What the Mac says, asked with no question to you, of Ferlo asking things
+/// of Spotify.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lets {
+    Yes,
+    /// You said no.
+    No,
+    /// It would ask you first, or it did not say: your click finds out.
+    WouldAsk,
+    /// It is not open, or not yet.
+    Closed,
+}
+
+/// From the code `AEDeterminePermissionToAutomateTarget` returns.
+pub fn lets(status: i32) -> Lets {
+    match status {
+        0 => Lets::Yes,
+        // errAEEventNotPermitted
+        -1743 => Lets::No,
+        // procNotFound
+        -600 => Lets::Closed,
+        // errAEEventWouldRequireUserConsent, and any other
+        _ => Lets::WouldAsk,
+    }
+}
+
 fn answer(text: &str, at: u64) -> Option<Answer> {
     let parts: Vec<&str> = text.trim_end_matches('\n').split(BETWEEN).collect();
     let part = |i: usize| parts.get(i).copied().unwrap_or_default();
@@ -451,9 +481,22 @@ impl Player {
         told.at + TOLD_BEFORE_MS < self.went_at
     }
 
+    /// It closed: nothing of it is on.
+    pub fn closed(&mut self) {
+        self.now = Playing::default();
+        self.paused_at = None;
+    }
+
     /// What plays now. `true` when the song to repeat ended before Ferlo took
     /// it back (one song blending into the next): the one before is to play.
-    pub fn hear(&mut self, next: Playing, now: u64) -> bool {
+    pub fn hear(&mut self, mut next: Playing, now: u64) -> bool {
+        // Paused or stopped with no word of the song: the one there was, to play again.
+        if next.track.is_none() && next.paused {
+            next.track.clone_from(&self.now.track);
+            if next.position == 0 {
+                next.position = self.now.position_at(now);
+            }
+        }
         let before = std::mem::replace(&mut self.now, next);
         // What Spotify tells by itself has no cover.
         if self.now.is_song(&before) {

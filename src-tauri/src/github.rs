@@ -88,8 +88,23 @@ pub struct GithubStatus {
     pub people: People,
 }
 
+/// The status as the windows hear it: without the time of the check.
+fn heard(status: &GithubStatus) -> String {
+    let mut status = status.clone();
+    for summary in status
+        .accounts
+        .iter_mut()
+        .filter_map(|a| a.summary.as_mut())
+    {
+        summary.fetched_at_ms = 0;
+    }
+    serde_json::to_string(&status).unwrap_or_default()
+}
+
 struct Inner {
     status: GithubStatus,
+    /// The status as the windows last heard it.
+    told: String,
     prefs: Prefs,
     revision: u64,
     /// A notice turned back on (#260): each account's next good answer waits
@@ -101,8 +116,14 @@ struct Inner {
 }
 
 impl Inner {
-    fn emit(&self, app: &AppHandle) {
-        let _ = app.emit(GITHUB_EVENT, &self.status);
+    /// Tells the windows what changed: a check that found all as it was, every
+    /// 5 s, is not news (its time is never shown).
+    fn emit(&mut self, app: &AppHandle) {
+        let now = heard(&self.status);
+        if now != self.told {
+            let _ = app.emit_str(GITHUB_EVENT, now.clone());
+            self.told = now;
+        }
     }
 
     fn cancel(&mut self) {
@@ -133,6 +154,7 @@ impl GithubState {
     pub fn new(prefs: Prefs, people: People) -> Self {
         Self {
             inner: Mutex::new(Inner {
+                told: String::new(),
                 status: GithubStatus {
                     enabled: prefs.github,
                     state: if prefs.github { "checking" } else { "off" },
@@ -179,6 +201,22 @@ impl GithubState {
                 .any(|a| a.state == "ok" && a.login.eq_ignore_ascii_case(login))
     }
 
+    /// The accounts Ferlo reads and that answer, the active one first.
+    pub fn logins(&self) -> Vec<String> {
+        let inner = self.lock();
+        if !inner.status.enabled {
+            return Vec::new();
+        }
+        let mut all: Vec<_> = inner
+            .status
+            .accounts
+            .iter()
+            .filter(|a| a.state == "ok" && a.shown)
+            .collect();
+        all.sort_by_key(|a| !a.active);
+        all.iter().map(|a| a.login.clone()).collect()
+    }
+
     /// Poll now rather than at the next turn, asking `gh` its accounts again.
     pub fn refresh(&self) {
         if self.enabled() {
@@ -198,6 +236,19 @@ impl GithubState {
     ) -> Option<cortex_core::github::PullRequest> {
         self.read_now(login, |summary| {
             cortex_core::review::asking(summary, url, id).cloned()
+        })
+    }
+
+    /// The pull request at `url` of `login`'s own, open, as last read, still
+    /// the one the box showed (`id`): the only one it asks reviews on.
+    pub fn yours(
+        &self,
+        login: &str,
+        url: &str,
+        id: &str,
+    ) -> Option<cortex_core::github::PullRequest> {
+        self.read_now(login, |summary| {
+            cortex_core::review::yours(summary, url, id).cloned()
         })
     }
 
@@ -481,12 +532,22 @@ pub(crate) fn gh_output(
     args: &[&str],
     token: Option<&str>,
 ) -> Result<(bool, Vec<u8>, Vec<u8>), GhError> {
-    let fail = |e: std::io::Error| GhError(detail(&e.to_string()));
     let mut command = child_command(gh);
     command.args(args);
     if let Some(token) = token {
         command.env("GH_TOKEN", token);
     }
+    output_within(command, GH_TIMEOUT, MAX_STDOUT)
+}
+
+/// `command` run to its end, at most `within`: whether it exited well, and
+/// what it wrote. Its pipes are its caller's to ask for.
+pub(crate) fn output_within(
+    mut command: Command,
+    within: Duration,
+    most: u64,
+) -> Result<(bool, Vec<u8>, Vec<u8>), GhError> {
+    let fail = |e: std::io::Error| GhError(detail(&e.to_string()));
     let mut child = command.spawn().map_err(fail)?;
     drop(command);
     let stdout = child
@@ -500,17 +561,19 @@ pub(crate) fn gh_output(
     let (out_tx, out_rx) = mpsc::sync_channel(1);
     let (err_tx, err_rx) = mpsc::sync_channel(1);
     std::thread::spawn(move || {
-        let _ = out_tx.send(read_pipe(stdout, MAX_STDOUT));
+        let _ = out_tx.send(read_pipe(stdout, most));
     });
     std::thread::spawn(move || {
         let _ = err_tx.send(read_pipe(stderr, MAX_DIAGNOSTICS));
     });
     let start = Instant::now();
+    let mut pause = Duration::from_millis(3);
     let status = loop {
         match child.try_wait() {
             Ok(Some(status)) => break Ok(status),
-            Ok(None) if start.elapsed() < GH_TIMEOUT => {
-                std::thread::sleep(Duration::from_millis(50))
+            Ok(None) if start.elapsed() < within => {
+                std::thread::sleep(pause);
+                pause = (pause * 2).min(Duration::from_millis(50));
             }
             other => {
                 let _ = child.kill();
@@ -525,13 +588,13 @@ pub(crate) fn gh_output(
     let status = status?;
     // Credential helpers may inherit a pipe: never wait beyond the same deadline.
     let receive = |rx: mpsc::Receiver<std::io::Result<Vec<u8>>>| {
-        rx.recv_timeout(GH_TIMEOUT.saturating_sub(start.elapsed()))
+        rx.recv_timeout(within.saturating_sub(start.elapsed()))
             .map_err(|_| GhError("gh output timed out".into()))?
             .map_err(fail)
     };
     let output = receive(out_rx)?;
     let errors = receive(err_rx)?;
-    if output.len() as u64 > MAX_STDOUT {
+    if output.len() as u64 > most {
         return Err(GhError("gh response too large".into()));
     }
     Ok((status.success(), output, errors))
@@ -1782,7 +1845,7 @@ mod tests {
         assert_eq!(s.asking("voce", &asked.url, id), Some(asked.clone()));
         // Another pull request, another account, one hidden or resting, or GitHub off.
         assert_eq!(
-            s.asking("voce", "https://github.com/mt/infra-live/pull/9", id),
+            s.asking("voce", "https://github.com/acme/infra-live/pull/9", id),
             None
         );
         // Another pull request now at its address than the one the box showed.

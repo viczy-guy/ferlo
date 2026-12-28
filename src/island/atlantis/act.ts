@@ -90,16 +90,19 @@ export function askedNow(url: string, raw: Plan): "plan" | "apply" | null {
   return busy(step) ? step.ask : null;
 }
 
-/** Run plan, and Apply… while its plan can take it (Rust says), as the account shown; none while one was asked. */
-export function askButtons(url: string, raw: Plan, actions: AtlantisActions, className: string): HTMLElement[] {
+/**
+ * Run plan, and Apply… while its plan can take it (Rust says), as the account shown; none while one was asked.
+ * `again`: "Run plan again" even on a plan ready; `apply`: Apply…'s own look, `null` for none.
+ */
+export function askButtons(url: string, raw: Plan, actions: AtlantisActions, className: string, look: { again?: boolean; apply?: string | null } = {}): HTMLElement[] {
   const login = actions.writer(url);
   if (!login || busy(stepOf(url, raw))) return [];
   const out: HTMLElement[] = [];
   if (raw.can_plan) {
-    const again = raw.stage !== "planned" && !raw.refused;
+    const again = look.again === true || (raw.stage !== "planned" && !raw.refused);
     out.push(button(className, t(again ? "atl.ask.planAgain" : "atl.ask.plan"), () => void send(url, raw, login, "plan", null, "atlantis plan", actions.redraw)));
   }
-  const apply = applyButton(url, raw, actions, className);
+  const apply = look.apply === null ? null : applyButton(url, raw, actions, look.apply ?? className);
   return apply ? [...out, apply] : out;
 }
 
@@ -275,9 +278,9 @@ export function mergeLine(name: string, go: () => void): HTMLElement {
   return line;
 }
 
-/** Run plan and Apply…, as the account shown, together at the end of a row of buttons; none while one was asked. */
-export function atlantisAsks(url: string, raw: Plan, name: string, actions: AtlantisActions): HTMLElement | null {
-  const asks = askButtons(url, raw, actions, "btn-neutral");
+/** Run plan and Apply…, as the account shown, together at the end of a row of buttons; none while one was asked. `apply`: as `askButtons`. */
+export function atlantisAsks(url: string, raw: Plan, name: string, actions: AtlantisActions, apply?: string | null): HTMLElement | null {
+  const asks = askButtons(url, raw, actions, "btn-neutral", { apply });
   if (asks.length === 0) return null;
   const group = el("span", "atl-asks");
   group.append(...named(asks, name));

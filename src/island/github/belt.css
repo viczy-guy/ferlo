@@ -8,8 +8,9 @@
 .robot-face { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; object-fit: cover; font-size: 10px; }
 .robot .atl-icon { width: 16px; height: 16px; color: var(--tone-atlantis); }
 
-.belt { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--text) 4%, transparent); }
-.belt-stop { display: flex; align-items: center; gap: 8px; max-width: 100%; padding: 4px 8px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text); font: var(--text-sm) var(--font); text-align: left; cursor: pointer; }
+.belt { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; padding: 8px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--text) 3%, transparent); }
+.belt-link { flex: 0 1 22px; min-width: 10px; height: 1.5px; background: var(--border-strong); }
+.belt-stop { display: flex; align-items: center; gap: 8px; max-width: 100%; padding: 4px 6px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text); font: var(--text-sm) var(--font); text-align: left; cursor: pointer; }
 .belt-stop:hover { background: var(--fill-hover); }
 .belt-stop.on { background: var(--btn-neutral-bg); }
 .belt-words { display: flex; flex-direction: column; min-width: 0; }
@@ -51,7 +52,8 @@
 
 /* ---- Who notifies you (#308) -------------------------------------------- */
 
-.who-open { margin-left: auto; flex: none; }
+.btn.who-open { flex: none; margin-left: auto; padding: 5px 11px; border: 1px solid var(--border-strong); border-radius: var(--radius-full); background: var(--surface-raised-solid); color: var(--text); font: 500 var(--text-sm) var(--font); }
+.btn.who-open:hover { border-color: var(--line-hover); }
 .who-row { display: flex; align-items: center; gap: 8px; }
 .who-row > .box-face { width: 22px; height: 22px; }
 .who-words { display: flex; flex: 1; flex-direction: column; min-width: 0; }

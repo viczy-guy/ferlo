@@ -1,6 +1,6 @@
 # ADR 0004 — Updates: checksummed releases now, signed auto-update once public
 
-**Status:** accepted · 2026-11-17
+**Status:** accepted · 2026-11-17 · amended 2026-11-18 and 2026-12-27
 
 ## Context
 
@@ -53,6 +53,31 @@ Also decided:
   installed app would reject.
 - **Linux: AppImage only.** `.deb` and `.rpm` belong to the package manager;
   those installs do not offer the update check.
+
+## Amendment · 2026-12-27
+
+**Main or test versions, in the same app.** Settings → General has a choice,
+main unless changed. What is new goes first to whoever picked **Test**, and
+once it is good the same code goes to everybody.
+
+- **A test version is `X.Y.Z-N`** (`0.14.0-1`, `0.14.0-2`…; a number only,
+  which the .msi requires), older than the `X.Y.Z` that ends the tests. It is
+  tagged on `main`, built, signed and verified by the same workflow as any
+  other: only the release is marked as a pre-release.
+- **Its manifest is on a release of its own, `test-channel`**, whose tag never
+  moves; publishing a test version replaces the file. The app reads it only
+  with Test picked, besides the main manifest, and takes the newest of the
+  two: a tester gets every main version too. The file is not trusted any more
+  than the other: the signature and its version still decide.
+- **A test version never reaches who picked Main,** even published as the
+  latest by mistake: the app refuses a pre-release there.
+- **Back to Main, nothing is downgraded.** The test version stays until a
+  newer main one is out. An older Ferlo drops what it does not know from the
+  files a newer one wrote, and refusing downgrades is what stops a tampered
+  manifest. Whoever cannot wait installs the main version by hand.
+- **Left out:** a fix to the main version while `main` is already ahead goes
+  out with the next main version. Shipping it alone needs a branch, which the
+  release workflow refuses on purpose.
 
 ## Consequences
 

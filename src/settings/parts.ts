@@ -1,7 +1,6 @@
 /**
- * Settings' cards and the parts each holds (#311): one list, drawn the same
- * in its window (`main.ts`) and in the island's section
- * (`src/island/settings/settings.ts`). A part is built once and kept.
+ * Settings' cards and the parts each holds (#311), drawn in the island's
+ * section (`src/island/settings/settings.ts`). A part is built once and kept.
  */
 
 import { el } from "../shared/dom";
@@ -10,21 +9,23 @@ import type { SettingsPage } from "../shared/ipc";
 import { pageTitle } from "../shared/ui/kit";
 import { aboutPart } from "./pages/about";
 import { agentsPart } from "./pages/agents";
+import { aiPart } from "./pages/ai";
 import { cleanupPart, loadCleanupFolders } from "./pages/cleanup";
 import { generalPart } from "./pages/general";
 import { githubPart } from "./pages/github";
 import { islandPart } from "./pages/island";
 import { lookPart } from "./pages/look";
 import { musicPart } from "./pages/music";
+import { notesPart } from "./pages/notes";
 import { noticesPart } from "./pages/notices";
-import { overviewPart } from "./pages/overview";
 import { reviewerPart } from "./pages/reviewer";
 import { loadExtensions, skillsPart } from "./pages/skills";
 import { suggestionPart } from "./pages/suggestion";
 import { tasksPart } from "./pages/tasks";
+import { youPart } from "./pages/you";
 
 const BUILD: Record<SettingsPage, (part: HTMLElement) => void> = {
-  overview: overviewPart,
+  you: youPart,
   notices: noticesPart,
   island: islandPart,
   look: lookPart,
@@ -33,24 +34,28 @@ const BUILD: Record<SettingsPage, (part: HTMLElement) => void> = {
   about: aboutPart,
   tasks: tasksPart,
   agents: agentsPart,
+  ai: aiPart,
   reviewer: reviewerPart,
   github: githubPart,
   cleanup: cleanupPart,
   music: musicPart,
+  notes: notesPart,
   suggestion: suggestionPart,
 };
 
-/** Every card, in the order both show them; several parts make one page, each under its title. */
+/** Every card, in the order they show; several parts make one page, each under its title. */
 const PARTS = {
-  overview: ["overview"],
+  you: ["you"],
   personal: ["notices", "island", "look"],
   general: ["general", "skills", "about"],
+  ai: ["ai"],
   tasks: ["tasks"],
   agents: ["agents"],
   reviewer: ["reviewer"],
   github: ["github"],
-  cleanup: ["cleanup"],
+  notes: ["notes"],
   music: ["music"],
+  cleanup: ["cleanup"],
   suggestion: ["suggestion"],
 } as const satisfies Record<string, readonly SettingsPage[]>;
 export type CardId = keyof typeof PARTS;
@@ -60,11 +65,13 @@ export const cardOf = (part: SettingsPage): CardId => CARDS.find((card) => parts
 
 /** Stroked 16 × 16 outlines, one path each. */
 export const CARD_ICONS: Record<CardId, string> = {
-  overview: "M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z",
+  you: "M5.4 5.2a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0-5.2 0M2.8 13.6c.5-2.6 2.5-4 5.2-4s4.7 1.4 5.2 4",
   personal: "M8 1.8c2.6 3 4.2 5.2 4.2 7.4a4.2 4.2 0 0 1-8.4 0c0-2.2 1.6-4.4 4.2-7.4zM6.2 9.6a1.9 1.9 0 0 0 1.6 1.7",
   general: "M5.8 8a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0-4.4 0M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6l1.4 1.4M11 11l1.4 1.4M3.6 12.4L5 11M11 5l1.4-1.4",
   tasks: "M3.6 2.8h8.8a1.1 1.1 0 0 1 1.1 1.1v8.2a1.1 1.1 0 0 1-1.1 1.1H3.6a1.1 1.1 0 0 1-1.1-1.1V3.9a1.1 1.1 0 0 1 1.1-1.1zM5.2 8.2l2 2 3.6-4",
+  notes: "M4.5 6.2a1.7 1.7 0 1 0 0-3.4a1.7 1.7 0 0 0 0 3.4zM11.5 7.2a1.7 1.7 0 1 0 0-3.4a1.7 1.7 0 0 0 0 3.4zM6.5 13.2a1.7 1.7 0 1 0 0-3.4a1.7 1.7 0 0 0 0 3.4zM6 4.8l3.9.7M5 6.1l1 3.7M10.6 6.9l-3 3.3",
   agents: "M1.5 2.5h13v11h-13zM4.5 6.5l2 1.5-2 1.5M8.5 10h3",
+  ai: "M8 2.2l1.4 3.4 3.4 1.4-3.4 1.4L8 11.8 6.6 8.4 3.2 7l3.4-1.4zM12.6 11l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z",
   reviewer: "M1.6 8c1.6-2.9 3.8-4.3 6.4-4.3s4.8 1.4 6.4 4.3c-1.6 2.9-3.8 4.3-6.4 4.3S3.2 10.9 1.6 8zM6.2 8a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0-3.6 0",
   github: "M3 3.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M3 12.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M10 12.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M4.5 5v6M11.5 11V7a2 2 0 0 0-2-2H8m1.5-1.8L7.7 5l1.8 1.8",
   cleanup: "M8 2v3M8 11v3M2 8h3M11 8h3M3.8 3.8l2.1 2.1M10.1 10.1l2.1 2.1M12.2 3.8l-2.1 2.1M5.9 10.1l-2.1 2.1",

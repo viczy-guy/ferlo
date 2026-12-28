@@ -20,12 +20,14 @@ fn on(n: u8, position: u64, at: u64) -> Playing {
         track: Some(song(n, 3 * MIN)),
         position,
         at,
+        paused: false,
     }
 }
 
 fn paused(n: u8, position: u64, at: u64) -> Playing {
     Playing {
         playing: false,
+        paused: true,
         ..on(n, position, at)
     }
 }
@@ -194,6 +196,16 @@ fn what_is_not_an_answer_says_why() {
 }
 
 #[test]
+fn what_the_mac_says_without_asking_is_read() {
+    assert_eq!(lets(0), Lets::Yes);
+    assert_eq!(lets(-1743), Lets::No);
+    assert_eq!(lets(-600), Lets::Closed);
+    for code in [-1744, -50, 1] {
+        assert_eq!(lets(code), Lets::WouldAsk, "{code}");
+    }
+}
+
+#[test]
 fn what_played_is_listed_once_newest_first_without_the_one_on() {
     let mut player = Player::default();
     for (n, at) in [(2, 0), (1, 5), (1, 10), (2, 20), (3, 30)] {
@@ -203,13 +215,13 @@ fn what_played_is_listed_once_newest_first_without_the_one_on() {
         player.played().iter().map(|t| t.name.clone()).collect()
     };
     assert_eq!(names(&player), ["Faixa 2", "Faixa 1"]);
-    player.hear(Playing::default(), 40);
+    player.closed();
     assert_eq!(names(&player), ["Faixa 3", "Faixa 2", "Faixa 1"]);
     for n in 4..90 {
         player.hear(on(n, 0, 50), 50);
     }
     assert_eq!(player.played().len(), MAX_PLAYED);
-    player.hear(Playing::default(), 60);
+    player.closed();
     assert_eq!(player.played().len(), MAX_PLAYED);
     // A file of yours plays, but nobody can ask Spotify for it again.
     let mut player = Player::default();
@@ -296,7 +308,7 @@ fn spotify_closes_after_ten_minutes_paused_only_when_you_chose_so() {
     assert_eq!(player.wait(11 * MIN, true), None);
     // Playing again, or closed: nothing to close.
     player.hear(paused(1, MIN, 20 * MIN), 20 * MIN);
-    player.hear(Playing::default(), 21 * MIN);
+    player.closed();
     assert_eq!(player.wait(40 * MIN, true), None);
 }
 
@@ -413,4 +425,30 @@ fn the_songs_a_skip_went_over_stay_among_those_that_played_marked() {
         player.hear(on(n, 0, 30), 30);
     }
     assert!(player.skipped().is_empty());
+}
+
+#[test]
+fn a_song_paused_stays_there_until_spotify_closes() {
+    let mut player = Player::default();
+    let told = |state: &str| Playing::told(state, None, 0.0, 20_000);
+    player.hear(told("Stopped"), 20_000);
+    assert_eq!(player.now().track, None, "none was on");
+    for state in ["Stopped", "Paused"] {
+        player.hear(on(1, 5_000, 10_000), 10_000);
+        player.hear(told(state), 20_000);
+        let now = player.now();
+        assert_eq!(now.track, Some(song(1, 3 * MIN)));
+        assert_eq!((now.playing, now.position), (false, 15_000));
+    }
+    // An ad, or a word not known, is not the song before it, paused.
+    for state in ["Playing", ""] {
+        player.hear(on(1, 5_000, 10_000), 10_000);
+        player.hear(told(state), 20_000);
+        assert_eq!(player.now().track, None);
+        assert_eq!(player.wait(20_000, true), None);
+    }
+    player.hear(paused(1, 5_000, 10_000), 10_000);
+    player.closed();
+    assert_eq!(player.now(), &Playing::default());
+    assert_eq!(player.wait(10_000, true), None);
 }

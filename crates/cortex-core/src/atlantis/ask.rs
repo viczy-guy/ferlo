@@ -260,7 +260,7 @@ mod tests {
     #[test]
     fn a_comment_goes_only_to_the_pull_request_and_plan_the_island_showed() {
         let mut summary = crate::notices::tests::summary();
-        let mut pull = crate::notices::tests::pull("mt/infra-live", 812);
+        let mut pull = crate::notices::tests::pull("acme/infra-live", 812);
         pull.node_id = "PR_kwDOA1b2c35Rja3q".into();
         pull.plan = Some(plan(Stage::Planned));
         let (url, at) = (pull.url.clone(), plan(Stage::Planned).planned_at);

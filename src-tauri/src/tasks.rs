@@ -42,6 +42,12 @@ pub async fn tasks_show_file() -> Result<(), String> {
     crate::github::open_in_browser(&folder.to_string_lossy())
 }
 
+/// Your tasks as Ferlo's model reads them, when you talk to it.
+pub(crate) fn view_at(now: At) -> Option<String> {
+    let tasks = read(&path().ok()?).ok()?;
+    Some(cortex_core::talk::tasks_told(&tasks.view(now, None)))
+}
+
 fn path() -> Result<PathBuf, String> {
     Ok(crate::hooks::data_dir()?.join(FILE))
 }

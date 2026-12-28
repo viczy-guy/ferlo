@@ -31,6 +31,81 @@
   justify-content: center;
 }
 
+/* The small island: wings as wide as the mascot, the count sitting on it. */
+.island--cutout.island--small {
+  min-width: calc(var(--cutout-width) + 56px);
+  padding: 0 3px;
+}
+/* Grown under the pointer or saying a phrase, it has the island's usual room; the mini player keeps the pill as it was. */
+.island--cutout.island--small:has(> .closed--grown:is(:not(.closed--mini), .closed--mini-wide)),
+.island--cutout.island--small:has(> .closed > .out-balloon) {
+  padding: 0 10px;
+}
+/* Fixed wings: the mascot and who runs at one end, the cover at the other;
+   only the mascot's grows, and the island moves by half the difference so the
+   camera stays in the middle (main.ts, 21/12). No music, no wing. The mascot
+   out of the island keeps its wing (23/12): the island stays as wide. */
+.island--small .notch.cutout-row {
+  --me-w: calc(var(--small-wing, 28px) + var(--tiny-w, 0px));
+  --mu-w: var(--small-wing, 28px);
+  grid-template-columns: var(--me-w) var(--cutout-width) var(--mu-w);
+  justify-content: center;
+}
+.island--small .notch.cutout-row.no-music { --mu-w: 0px; }
+.island--small .notch .mascot-seat { width: var(--small-wing, 28px); }
+/* The mascot as wide as its wing at most (21/12): it never runs over who runs nor the cover. */
+.island--small .notch .mascot-seat > .mascot { zoom: var(--seat-zoom, 1); }
+/* Grown, round and springy (21/12). */
+.island--small:has(> .closed--grown) { border-radius: 0 0 22px 22px; }
+/* The peek on the small island at the top (21/12): narrower; the mini player opened from it keeps the island as wide. */
+.closed--grown.closed--small-peek { width: max(300px, var(--pill-w, 0px)); padding: 0 0 10px; }
+.closed--mini-wide:not(.closed--grown) { width: max(300px, var(--pill-w, 0px)); }
+.island--small:has(> .closed--mini-wide:not(.closed--grown)) { padding: 0 10px; }
+.island--small .closed--mini-wide:not(.closed--grown) .notch.cutout-row { grid-template-columns: 1fr var(--cutout-width, 4px) 1fr; }
+.island--small .notch .cutout-left { justify-content: flex-start; gap: 0; }
+.island--small .notch .cutout-right { justify-content: flex-end; }
+/* Away from the camera (20/12): the camera's size, no room in the middle. */
+.island--small:not(.island--cutout) { min-width: 0; padding: 0 6px; }
+.island--small:not(.island--cutout):has(> .closed--grown:is(:not(.closed--mini), .closed--mini-wide)) { padding: 0 10px; }
+/* No camera to keep in the middle: each side as wide as what it holds. */
+.island--small:not(.island--cutout) .notch.cutout-row { grid-template-columns: auto 4px auto; height: var(--notch-height); }
+/* Grown under the pointer (20/12): the mascot and who runs walk to the left
+   end, the cover to the right one, and it opens the mini player (21/12). With
+   the mini player, the pill stays as it was: wide when it came from the peek,
+   so the cover does not leave the pointer. */
+.island--small .closed--grown:is(:not(.closed--mini), .closed--mini-wide) .notch.cutout-row { grid-template-columns: 1fr var(--cutout-width, 4px) 1fr; }
+/* Who runs (P:758): a critter a pixel a point, or a bot's filhote; it pops in, and bobs at work. */
+.tiny-run { display: grid; flex: none; place-items: center; width: 11px; height: 11px; margin-left: 3px; border-radius: 3px; overflow: hidden; }
+.tiny-run :is(.av-badge, .av-dots) { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .tiny-run--in { animation: tiny-in 0.35s cubic-bezier(0.32, 1.35, 0.48, 1) both; }
+  .tiny-run > * { animation: tiny-work 1.5s ease-in-out infinite; }
+}
+@keyframes tiny-in { from { transform: scale(0); opacity: 0; } }
+@keyframes tiny-work { 50% { transform: translateY(-1.5px); } }
+.tiny-more { flex: none; margin-left: 3px; color: var(--text-dim); font: 600 9px / 1 var(--font); }
+.mascot-seat {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+/* Inside its column, 2px each side: not over the camera, nor cut at the top. */
+.mascot-seat > .badge {
+  position: absolute;
+  top: 0;
+  right: -2px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  box-shadow: 0 0 0 1.5px var(--notch);
+  font-size: 9px;
+  line-height: 14px;
+}
+/* No mascot, only its dot: the count beside it, not over it. */
+.mascot-seat:has(> .brand-dot) { display: inline-flex; align-items: center; gap: 3px; }
+.mascot-seat:has(> .brand-dot) > .badge { position: static; }
+
 .tag {
   display: flex;
   align-items: center;
@@ -58,23 +133,10 @@
 .tag-icon.solid { fill: currentColor; }
 /* Drawn in squares, no stroke: a stroke would close its eyes. */
 .tag-icon.pixel { fill: currentColor; fill-rule: evenodd; stroke: none; }
-
-.tag-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  box-shadow: 0 0 0 1.5px var(--tag-text);
-}
-.tag-dot.tone-gray { background: var(--state-idle); }
-.tag-dot.tone-green,
 .notice-dot.tone-green { background: var(--tone-green); }
-.tag-dot.tone-blue,
 .notice-dot.tone-blue { background: var(--tone-blue); }
-.tag-dot.tone-amber,
 .notice-dot.tone-amber { background: var(--tone-amber); }
-.tag-dot.tone-red,
 .notice-dot.tone-red { background: var(--tone-red); }
-.tag-dot.tone-atlantis,
 .notice-dot.tone-atlantis { background: var(--tone-atlantis); }
 
 .agent-claude-code { background: var(--agent-claude-code); }
@@ -86,21 +148,10 @@
 .agent-c3 { background: var(--agent-4); }
 .agent-c4 { background: var(--agent-5); }
 .agent-c5 { background: var(--agent-6); }
-
-/* Session states, in the cards below. Working is gray, as on the island:
-   blue means a review was requested (#131). */
-.state-idle { background: var(--state-idle); }
-.state-thinking { background: var(--state-thinking); }
-.state-working { background: var(--state-idle); }
 .state-waiting_approval { background: var(--state-waiting); }
-.state-waiting_input { background: var(--state-waiting); }
-.state-finished { background: var(--state-finished); }
-.state-error { background: var(--state-error); }
 
-.state-thinking,
-.state-waiting_approval,
-.state-waiting_input {
-  animation: pulse 1.6s ease-in-out infinite;
+.state-waiting_approval {
+  animation: pulse 1.5s ease-in-out infinite;
 }
 
 @keyframes pulse {
