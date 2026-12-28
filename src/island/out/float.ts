@@ -289,7 +289,7 @@ export function mascotHome(mascot: Element, seat: Element): void {
 
 // ---- What it says ----------------------------------------------------------
 
-let teller: { key: string; node: HTMLElement } | null = null;
+let teller: { key: string; node: HTMLElement; badge: Out["badge"] } | null = null;
 let balloon: { key: string; node: HTMLElement; out: Out } | null = null;
 
 /** Something is drawn over the desktop. */
@@ -300,6 +300,11 @@ export function escapeOut(): boolean {
   if (!balloon || balloon.node.inert) return false;
   balloon.out.ignore();
   return true;
+}
+
+function dress(node: HTMLElement, who: Element, badge: Out["badge"]): void {
+  node.className = `fl-critter${badge ? ` fl-critter--${badge}` : ""}`;
+  node.replaceChildren(who, ...(badge ? [el("span", "fl-badge", badge === "done" ? "✓" : "!")] : []));
 }
 
 /** Draws what is out (`null`: it goes back); `seat`, where a critter comes from and goes back to. */
@@ -317,19 +322,22 @@ export function showOut(out: Out | null, seat: Element | null): void {
   }
   if (!out) return;
   if (out.who !== "mascot" && !teller) {
-    const node = el("button", `fl-critter${out.badge ? ` fl-critter--${out.badge}` : ""}`);
+    const node = el("button");
     node.type = "button";
-    node.append(out.who);
-    if (out.badge) node.append(el("span", "fl-badge", out.badge === "done" ? "✓" : "!"));
+    dress(node, out.who, out.badge);
     node.addEventListener("click", (event) => {
       event.stopPropagation();
-      out.open();
+      balloon?.out.open();
     });
     host().append(node);
     placeOut(node, OUT_X - 11, OUT_Y);
     const flown = from ? fly(node, from, OUT_SCALE) : null;
     if (flown) node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250 });
-    teller = { key: out.key, node };
+    teller = { key: out.key, node, badge: out.badge };
+  } else if (out.who !== "mascot" && teller && teller.badge !== out.badge) {
+    // The same conversation tells something else: it finished, now it asks.
+    dress(teller.node, out.who, out.badge);
+    teller.badge = out.badge;
   }
   if (!balloon) {
     const node = el("div", "fl-balloon");
@@ -360,7 +368,8 @@ export function showOut(out: Out | null, seat: Element | null): void {
 /** A critter going back to where it came from. */
 function goBack(node: HTMLElement, to: DOMRect | null): void {
   stay(node);
-  node.style.pointerEvents = "none";
+  // On its way back it answers nothing, the keyboard's Enter included.
+  node.inert = true;
   if (calm() || !to) {
     bye(node);
     return;

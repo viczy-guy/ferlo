@@ -12,9 +12,6 @@
 
 import type { Language } from "../shared/i18n";
 import type { IslandTab, SettingsPage } from "../shared/ipc";
-import grip from "./news/v0.11.3-grip.jpg";
-import modes from "./news/v0.11.3-mode.jpg";
-import plan from "./news/v0.11.3-plan.jpg";
 import conversations from "./news/v0.11.4-chat.jpg";
 import ring from "./news/v0.11.4-ring.jpg";
 import skillsPage from "./news/v0.11.4-skills.jpg";
@@ -23,6 +20,10 @@ import history from "./news/v0.12.0-history.jpg";
 import island from "./news/v0.12.0-island.jpg";
 import mascot from "./news/v0.12.0-mascot.jpg";
 import review from "./news/v0.12.0-review.jpg";
+import code from "./news/v0.13.0-code.jpg";
+import ferlo from "./news/v0.13.0-ferlo.jpg";
+import home from "./news/v0.13.0-home.jpg";
+import tasks from "./news/v0.13.0-tasks.jpg";
 
 type Text = Record<Language, string>;
 /** The island's tabs always there: PRs needs GitHub, and Atlantis a pull request it ran on since Ferlo started. */
@@ -38,6 +39,56 @@ export interface Release {
 }
 
 export const RELEASES: Release[] = [
+  {
+    version: "0.13.0",
+    date: "2026-12-28",
+    items: [
+      {
+        image: home,
+        title: { en: "The new island", pt: "A ilha nova" },
+        where: { island: "notices" },
+        text: {
+          en: "Closed, it says one thing at a time: what waits for you. A click opens the talk with Ferlo; another opens it all, with Home, Tasks, Notes, Agents, PRs, Atlantis, Jira, Cleanup and Settings at the side, and Music on the Mac. Minimize, always in the top right corner, makes it small again; opened again within half an hour, it is where you were.",
+          pt: "Fechada, ela diz uma coisa de cada vez: o que espera por você. Um clique abre a conversa com o Ferlo; outro abre tudo, com Início, Tarefas, Notas, Agentes, PRs, Atlantis, Jira, Limpeza e Ajustes do lado, e Música no Mac. O Minimizar, sempre no canto de cima à direita, deixa ela pequena de novo; aberta outra vez em até meia hora, ela está onde você parou.",
+        },
+      },
+      {
+        image: ferlo,
+        title: { en: "Ask Ferlo, in your own words", pt: "Peça ao Ferlo, do seu jeito" },
+        text: {
+          en: "One line can ask for several things: a reminder, a note, a Jira card, a change in Settings. The JiraBot looks after your cards and Confluence pages, and the ObsidianBot after your notes. What changes something there shows first, and waits for your Allow.",
+          pt: "Uma frase pode pedir várias coisas: um lembrete, uma nota, um card do Jira, uma mudança nos Ajustes. O JiraBot cuida dos seus cards e das páginas do Confluence, e o ObsidianBot das suas notas. O que muda algo lá aparece antes, e espera o seu Permitir.",
+        },
+      },
+      {
+        image: code,
+        title: { en: "The code beside the conversation", pt: "O código ao lado da conversa" },
+        where: { island: "agents" },
+        text: {
+          en: "Follow what Claude Code and Codex do, step by step, with the project's folders and each change beside it. Edit a file right there, open the terminal in the project's folder, and create the pull request with who approves, by a click or just asking.",
+          pt: "Acompanhe o que o Claude Code e o Codex fazem, passo a passo, com as pastas do projeto e cada mudança do lado. Edite um arquivo ali mesmo, abra o terminal na pasta do projeto, e crie o PR com quem aprova, num clique ou só pedindo.",
+        },
+      },
+      {
+        image: tasks,
+        title: { en: "Tasks and reminders", pt: "Tarefas e lembretes" },
+        text: {
+          en: "Write it your way, \"meeting with Ana tomorrow at 2pm, important\", and Ferlo reads the day, the hour and the urgency. At its time the island tells you, and an urgent one rings again until you answer.",
+          pt: "Escreva do seu jeito, \"reunião com a Ana amanhã às 14h, importante\", e o Ferlo entende o dia, a hora e a urgência. Na hora, a ilha avisa, e um urgente toca de novo até você responder.",
+        },
+      },
+    ],
+    fixes: [
+      {
+        en: "An agent that waits for you is no longer forgotten after 30 minutes, and a click on Allow is no longer lost when an agent takes a step while you press.",
+        pt: "Um agente que espera por você não é mais esquecido depois de 30 minutos, e um clique em Permitir não se perde mais quando um agente dá um passo na mesma hora.",
+      },
+      {
+        en: "Lighter: closed and with nothing going on, the island rests, and with agents at work it takes a third of the processor it took, or less.",
+        pt: "Mais leve: fechada e sem nada acontecendo, a ilha descansa, e com agentes trabalhando ela usa um terço do processador que usava, ou menos.",
+      },
+    ],
+  },
   {
     version: "0.12.1",
     date: "2026-12-14",
@@ -157,39 +208,6 @@ export const RELEASES: Release[] = [
         text: {
           en: "A page in Settings lists what your agents have installed: Claude Code's plugins, skills and subagents, the Codex's skills and plugins, with what each is for and a search. Only shown: Ferlo changes nothing.",
           pt: "Uma página nos Ajustes mostra o que os seus agentes têm instalado: plugins, skills e subagentes do Claude Code, skills e plugins do Codex, com o que cada um faz e uma busca. Só para ver: o Ferlo não muda nada.",
-        },
-      },
-    ],
-    fixes: [],
-  },
-  {
-    version: "0.11.3",
-    date: "2026-11-30",
-    items: [
-      {
-        image: modes,
-        title: { en: "Mode, model and effort, as in Claude Code", pt: "Modo, modelo e esforço, como no Claude Code" },
-        where: { island: "agents" },
-        text: {
-          en: "Under the field, on the right, the mode: Manual, Edit automatically, Plan or Auto (the Codex has the last three). The model menu is the agent's own list, with the effort as dots and, for Claude Code, Ultracode. Each agent's last model, mode and effort are remembered.",
-          pt: "Embaixo do campo, à direita, o modo: Manual, Editar sozinho, Planejar ou Automático (o Codex tem os três últimos). O menu de modelo é a lista do próprio agente, com o esforço em bolinhas e, no Claude Code, o Ultracode. O último modelo, modo e esforço de cada agente ficam guardados.",
-        },
-      },
-      {
-        image: plan,
-        title: { en: "Plan first, then run it", pt: "Planeje antes, execute depois" },
-        where: { island: "agents" },
-        text: {
-          en: "In Plan, Claude Code only reads and writes a plan. Run the plan opens the box in Manual, in the same conversation, with the request to carry it out: your Enter sends it.",
-          pt: "No Planejar, o Claude Code só lê e escreve um plano. Executar o plano abre a caixa no Manual, na mesma conversa, com o pedido para executá-lo: o seu Enter envia.",
-        },
-      },
-      {
-        image: grip,
-        title: { en: "A larger island", pt: "Uma ilha maior" },
-        text: {
-          en: "Drag the two strokes in the open island's corner and it grows wider and taller. The size is kept; a double click puts it back as it came.",
-          pt: "Arraste os dois riscos no canto da ilha aberta e ela fica mais larga e mais alta. O tamanho fica guardado; dois cliques voltam ao tamanho de fábrica.",
         },
       },
     ],

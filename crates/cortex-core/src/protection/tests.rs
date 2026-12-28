@@ -1164,6 +1164,7 @@ fn work_that_does_not_fit_is_never_built_nor_scanned_past_the_budget() {
     }
 }
 
+#[cfg(unix)]
 #[test]
 fn a_folder_it_may_write_in_frees_writing_there_for_its_own_note_only() {
     let mut p = recommended();
@@ -1204,6 +1205,7 @@ fn a_folder_it_may_write_in_frees_writing_there_for_its_own_note_only() {
     );
 }
 
+#[cfg(unix)]
 #[test]
 fn a_folder_it_may_write_in_is_less_protection_and_said_from_the_home_or_root() {
     let base = recommended();
@@ -1247,6 +1249,7 @@ fn a_picked_path_is_said_from_the_home_and_a_folder_ends_in_a_slash() {
     assert_eq!(picked(Path::new("/"), home, true), "/");
 }
 
+#[cfg(unix)]
 #[test]
 fn a_freed_folder_never_slips_through_a_variable_a_target_directory_or_a_note_gone() {
     let mut p = recommended();
@@ -1280,6 +1283,7 @@ fn a_freed_folder_never_slips_through_a_variable_a_target_directory_or_a_note_go
     assert!(!plain.loosens(&recommended()));
 }
 
+#[cfg(unix)]
 #[test]
 fn the_root_as_a_folder_never_read_holds_everything() {
     let mut p = recommended();
@@ -1291,6 +1295,49 @@ fn the_root_as_a_folder_never_read_holds_everything() {
         json!({ "file_path": "/etc/hosts" }),
     );
     assert_eq!(read.level, Level::Block);
+}
+
+#[cfg(windows)]
+#[test]
+fn on_windows_a_freed_folder_a_guarded_file_and_a_drive_never_read_hold_too() {
+    let place = Place::new(
+        Some(r"C:\Users\me"),
+        Path::new(r"C:\Users\me\AppData\Local\Cortex"),
+        r"\\.\pipe\cortex",
+    );
+    let said = |p: &Protection, tool: &str, input: Value| {
+        let call = Call {
+            tool,
+            input: &input,
+            cwd: Some(r"C:\work\app"),
+            project: Some(r"C:\work\app"),
+        };
+        verdict(p, Target::ClaudeCode, &call, &place).level
+    };
+    let mut p = recommended();
+    p.notes[0].write = vec!["~/clients/".into()];
+    for (line, level) in [
+        ("echo hi > ~/clients/a.txt", Level::Free),
+        ("cp x C:/Users/me/clients/b", Level::Free),
+        ("echo hi > ~/other/a.txt", Level::Ask),
+        ("echo hi > ~/clients/../x", Level::Ask),
+        ("echo hi > ~/clients/$X", Level::Ask),
+    ] {
+        assert_eq!(
+            said(&p, "Bash", json!({ "command": line })),
+            level,
+            "{line}"
+        );
+    }
+    let write = json!({ "file_path": r"C:\Users\me\clients\c.md" });
+    assert_eq!(said(&p, "Write", write), Level::Free);
+    p.notes[0].write = vec![r"D:\out\".into()];
+    assert!(p.clone().checked().is_some());
+    p.notes[0].files = vec!["~/.kube/".into(), r"D:\".into()];
+    for path in [r"C:\Users\ME\.kube\config", r"D:\any\file.txt"] {
+        let read = json!({ "file_path": path });
+        assert_eq!(said(&p, "Read", read), Level::Block, "{path}");
+    }
 }
 
 #[test]

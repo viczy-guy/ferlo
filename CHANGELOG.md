@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Cortex are documented here.
+All notable changes to Ferlo (Cortex until 0.10.0) are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com) and the project
 follows [Semantic Versioning](https://semver.org).
 
@@ -316,6 +316,12 @@ follows [Semantic Versioning](https://semver.org).
   restart (#305).
 - The same agent finishing again within 10 minutes rings as usual, not with
   the quiet "tic" (#305).
+- Notes in a small island: the sentence over the tabs is on one line, and the
+  last tab is no longer cut.
+- A conversation that finishes and then asks something no longer keeps the ✓
+  on its critter: it shows "!".
+- Windows: when a hook of yours refuses a commit, its words come alone, without
+  Git's warnings on line ends.
 
 ## [0.12.1] - 2026-12-14
 

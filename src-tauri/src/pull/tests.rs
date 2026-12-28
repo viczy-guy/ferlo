@@ -13,7 +13,7 @@ impl Scratch {
     fn new(name: &str) -> Self {
         let top = std::env::temp_dir().join(format!("ferlo-pull-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&top);
-        std::fs::create_dir_all(top.join("hub/mt")).unwrap();
+        std::fs::create_dir_all(top.join("hub/acme")).unwrap();
         std::fs::create_dir_all(top.join("shop/web")).unwrap();
         let it = Self(top);
         it.git(&["init", "-q", "--bare", "../hub/acme/shop.git"]);

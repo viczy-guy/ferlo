@@ -1030,7 +1030,7 @@ mod tests {
             "https://evil.io/github.com/acme/shop",
             "/home/me/shop.git",
             "file:///github.com/acme/shop",
-            "https://github.com/mt",
+            "https://github.com/acme",
             "https://github.com/acme/shop/../other",
             "",
         ] {

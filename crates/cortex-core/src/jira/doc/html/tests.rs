@@ -243,8 +243,8 @@ fn what_has_more_than_markdown_says_is_shown_and_locked() {
         ("a tag it does not know", "<x-new><p>Oi</p></x-new>", "Oi"),
         (
             "an emoji of the site's own",
-            r#"<p>Oi <span data-type="emoji" data-emoji-text=":mt:">:mt:</span></p>"#,
-            ":mt:",
+            r#"<p>Oi <span data-type="emoji" data-emoji-text=":acme:">:acme:</span></p>"#,
+            ":acme:",
         ),
     ] {
         let all = read(html);
