@@ -1,25 +1,27 @@
 //! A pull request read whole, to be seen beside its list before it is
 //! approved: its description, its files' changes, its checks and its
-//! conversation. Every file has a `mark`, its path and what it says at this
-//! commit: a new commit gives another mark to the files it changes, and only
-//! to them, and an approval asks for all of them (ADR 0007).
+//! conversation. Every file has a `mark`, its path, what it says at this commit
+//! and what changes in it: a new commit, or another branch to go into, gives
+//! another mark to the files that differ, and only to them, and an approval asks for all of them (ADR 0007).
+
+use std::hash::{DefaultHasher, Hash, Hasher};
 
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::analysis::is_unseen;
 use crate::github::{check_state, is_valid_login, urgency, Checks, PullRequest};
 use crate::notices::is_run_page;
 use crate::project::{change, MAX_LINES};
 use crate::robots::{is_comment_of, one_line, plain, when, MAX_PATH_CHARS};
-use crate::suggestion::is_bidi_control;
 use crate::transcripts::history::{hunks, Hunk};
 
 /// Files read at once, as many as GitHub gives, and at most.
 pub const FILES_PER_PAGE: u64 = 100;
 pub const MAX_FILE_PAGES: u64 = 3;
 /// What `gh api --jq` keeps of its files: a change too long to read here, or
-/// past what one answer may hold, stays out and is seen on GitHub.
-pub const FILES_JQ: &str = r#"[foreach .[] as $f (0; . + (($f.patch // "") | length); {filename: $f.filename, previous_filename: $f.previous_filename, status: $f.status, sha: $f.sha, additions: $f.additions, deletions: $f.deletions, patch: (if . > 900000 or (($f.patch // "") | length) > 60000 then null else $f.patch end)})]"#;
+/// past what one answer may hold (in bytes, as written), stays out and is seen on GitHub.
+pub const FILES_JQ: &str = r#"[foreach .[] as $f (0; . + (($f.patch // "") | tojson | utf8bytelength); {filename: $f.filename, previous_filename: $f.previous_filename, status: $f.status, sha: $f.sha, additions: $f.additions, deletions: $f.deletions, patch: (if . > 900000 or (($f.patch // "") | length) > 60000 then null else $f.patch end)})]"#;
 
 /// The rest of it, in one read, by GitHub's own id.
 pub const QUERY: &str = "query($id: ID!) { node(id: $id) { ... on PullRequest { headRefOid headRefName baseRefName body changedFiles comments(last: 50) { totalCount nodes { body url createdAt author { __typename login } } } reviews(last: 30) { nodes { state body url submittedAt author { __typename login } } } reviewThreads(last: 30) { totalCount nodes { isResolved path line comments(first: 10) { totalCount nodes { body url createdAt author { __typename login } } } } } commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { totalCount nodes { __typename ... on CheckRun { name status conclusion startedAt completedAt detailsUrl } ... on StatusContext { context state createdAt } } } } } } } } } }";
@@ -63,6 +65,9 @@ pub struct Rest {
 /// One file it changes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct File {
+    /// Its whole path as it is, which tells it from the others; never shown.
+    pub key: String,
+    /// Its path as it may be shown.
     pub path: String,
     /// Its name before, renamed.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -167,45 +172,52 @@ fn file(f: &Value) -> Option<File> {
         _ => Status::Changed,
     };
     let (added, removed) = (f["additions"].as_u64()?, f["deletions"].as_u64()?);
-    let (hunks, more, whole) = match f["patch"].as_str() {
-        Some(patch) => lines(patch),
-        // Nothing but its name; a binary changed without a new name has no
-        // lines either, and is seen on GitHub.
-        None => (
-            Vec::new(),
-            0,
-            status == Status::Renamed && added + removed == 0,
-        ),
-    };
+    let patch = f["patch"].as_str();
+    // Without lines, even one only renamed is seen on GitHub: a binary
+    // renamed and changed says just the same.
+    let (hunks, more, whole) = patch.map_or((Vec::new(), 0, false), |p| lines(p, added, removed));
+    let was = f["previous_filename"].as_str();
+    let mut change = DefaultHasher::new();
+    (f["status"].as_str(), was, added, removed, patch).hash(&mut change);
+    let shown = |p: &str| one_line(&straight(p), MAX_PATH_CHARS);
     Some(File {
-        was: f["previous_filename"]
-            .as_str()
-            .map(|p| one_line(p, MAX_PATH_CHARS)),
+        was: was.map(shown),
         status,
         added,
         removed,
         hunks,
         more,
-        whole,
-        mark: format!("{} {path}", sha.unwrap_or(NO_SHA)),
-        path: one_line(path, MAX_PATH_CHARS),
+        whole: whole
+            && ![Some(path), was]
+                .into_iter()
+                .flatten()
+                .any(|p| p.contains(is_unseen)),
+        mark: format!("{} {:016x} {path}", sha.unwrap_or(NO_SHA), change.finish()),
+        path: shown(path),
+        key: path.to_owned(),
     })
 }
 
+/// A character nobody sees is drawn as one, never obeyed.
+fn straight(text: &str) -> String {
+    let seen = |c| if is_unseen(c) { '\u{FFFD}' } else { c };
+    text.chars().map(seen).collect()
+}
+
 /// Its lines as they are shown, how many are left out, and whether that is
-/// all of it. A character that turns text around is drawn as one, never obeyed.
-fn lines(patch: &str) -> (Vec<Hunk>, usize, bool) {
-    let straight: String = patch
-        .chars()
-        .map(|c| if is_bidi_control(c) { '\u{FFFD}' } else { c })
-        .collect();
-    let (shown, more) = change(&straight);
+/// all of it, the `added` and `removed` GitHub counts included: it may cut one.
+fn lines(patch: &str, added: u64, removed: u64) -> (Vec<Hunk>, usize, bool) {
+    let (shown, more) = change(&straight(patch));
     let wrote = |hunks: &[Hunk]| -> Vec<String> {
         let all = hunks.iter().flat_map(|h| &h.lines);
         all.filter(|l| !l.starts_with('\\')).cloned().collect()
     };
     let raw = wrote(&hunks(patch));
-    let whole = !raw.is_empty() && raw.len() <= MAX_LINES && raw == wrote(&shown);
+    let count = |sign| raw.iter().filter(|l| l.starts_with(sign)).count() as u64;
+    let whole = !raw.is_empty()
+        && raw.len() <= MAX_LINES
+        && (count('+'), count('-')) == (added, removed)
+        && raw == wrote(&shown);
     (shown, more, whole)
 }
 
@@ -394,7 +406,11 @@ mod tests {
             // A line cut, a credential masked, text turned around, too many lines.
             format!("@@ -1 +1 @@\n+{}", "x".repeat(400)),
             format!("@@ -1 +1 @@\n+token = \"ghp_{}\"", "a1B2".repeat(9)),
-            "@@ -1 +1 @@\n+if (\u{202E}admin) {".into(),
+            "@@ -1 +1 @@\n-if (admin) {\n+if (\u{202E}admin) {".into(),
+            "@@ -1 +1 @@\n-if (admin) {\n+if (ad\u{200B}min) {".into(),
+            "@@ -1 +1 @@\n-if (admin) {\n+if (admin\u{E0041}) {".into(),
+            // Cut by GitHub: it counts one more line than it gives.
+            "@@ -1,2 +1,2 @@\n+if (admin) { // the rest is missing".into(),
             format!("@@ -1 +1 @@\n{}", "+a\n".repeat(MAX_LINES + 1)),
         ] {
             let file = one(json!({"patch": hidden}));
@@ -406,12 +422,19 @@ mod tests {
         // A binary, or one too long: nothing of it is here.
         let binary = one(json!({"patch": null, "additions": 0, "deletions": 0}));
         assert!(!binary.whole && binary.hunks.is_empty());
-        // Only renamed: its names say it all.
+        // Only renamed, or a binary renamed and changed: GitHub says the same of both.
         let moved = one(
             json!({"patch": null, "additions": 0, "deletions": 0, "status": "renamed", "previous_filename": "src/velho.ts"}),
         );
-        assert!(moved.whole);
+        assert!(!moved.whole);
         assert_eq!(moved.was.as_deref(), Some("src/velho.ts"));
+        // A name with a character nobody sees is not shown as it is.
+        let odd = one(json!({"filename": "src/cu\u{200B}pom.ts"}));
+        assert!(!odd.whole && odd.path == "src/cu\u{FFFD}pom.ts");
+        // Two long names alike once cut are still two.
+        let deep = "a/".repeat(150);
+        let [b, c] = ["b", "c"].map(|n| one(json!({"filename": format!("{deep}{n}")})));
+        assert!(b.path == c.path && b.key != c.key && b.mark != c.mark);
     }
 
     #[test]
@@ -421,6 +444,9 @@ mod tests {
         let seen = [before.mark.clone(), same.mark.clone()];
         assert!(all_seen(&[before.mark, same.mark.clone()], &seen));
         assert!(!all_seen(&[after.mark, same.mark], &seen));
+        // The same file into another branch: what changes in it is another thing.
+        let other = one(json!({"patch": "@@ -8,2 +8,2 @@ x\n um\n-cinco\n+tres"}));
+        assert!(!all_seen(&[other.mark], &seen));
         // Nothing read is nothing seen.
         assert!(!all_seen(&[], &seen));
         // One that cannot be read fails them all, rather than go unseen.
@@ -453,7 +479,7 @@ mod tests {
             ]}}}}]},
         }}}).to_string();
         let odd = read(&answer, vec![one(json!({"sha": null}))], &pull()).unwrap();
-        assert_eq!(odd.files[0].mark, format!("{} src/cupom.ts", sha("c")));
+        assert!(odd.files[0].mark.starts_with(&format!("{} ", sha("c"))));
         let whole = read(&answer, vec![one(json!({}))], &pull()).unwrap();
         assert_eq!(
             (whole.from.as_str(), whole.into.as_str()),

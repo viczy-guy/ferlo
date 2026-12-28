@@ -8,7 +8,7 @@ import type { PullFile, PullWhole } from "../../shared/ipc";
 
 /** One of its files, or all of the ones past those Ferlo reads, together. */
 export interface Piece {
-  /** "" for the ones together. */
+  /** Its whole path, never shown; "" for the ones together. */
   path: string;
   mark: string;
   /** How many files it is. */
@@ -19,7 +19,7 @@ export interface Piece {
 }
 
 export function pieces({ files, rest }: Pick<PullWhole, "files" | "rest">): Piece[] {
-  const all: Piece[] = files.map((file) => ({ path: file.path, mark: file.mark, count: 1, here: file.whole, file }));
+  const all: Piece[] = files.map((file) => ({ path: file.key, mark: file.mark, count: 1, here: file.whole, file }));
   if (rest) all.push({ path: "", mark: rest.mark, count: rest.count, here: false });
   return all;
 }

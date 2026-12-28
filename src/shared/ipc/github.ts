@@ -310,6 +310,8 @@ export interface PullWhole {
   talk_more: number;
 }
 export interface PullFile {
+  /** Its whole path, which tells it from the others; `path` is the one to show. */
+  key: string;
   path: string;
   /** Its name before, renamed. */
   was?: string;

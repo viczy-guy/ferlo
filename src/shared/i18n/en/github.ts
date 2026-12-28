@@ -91,6 +91,7 @@ export const github = {
   "beside.rest": (n: number) => `${n} more ${n === 1 ? "file" : "files"}`,
   "beside.restText": "This pull request is too big to show whole here. Seeing the others on GitHub counts.",
   "beside.tooBig": "Too big for here, or not text. Seeing it on GitHub counts.",
+  "beside.renamed": "GitHub gives no lines for it: only a new name, or not text. Seeing it there counts.",
   "beside.cut": (n: number) => `${many(n, "more line", "more lines")} only on GitHub. Seeing it there counts.`,
   "beside.hidden": "A part is not shown as it is: a credential, a very long line or a hidden character. Seeing it on GitHub counts.",
   "beside.there": "See on GitHub",

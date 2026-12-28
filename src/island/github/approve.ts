@@ -56,13 +56,14 @@ export function keepReviews(asked: ReadonlyMap<string, ReadonlyMap<string, strin
     const read = asked.get(step.login.toLowerCase());
     if (read === undefined || read.get(step.url) === step.id) continue;
     steps.delete(key);
-    dropField(fieldKey(key));
+    for (const verdict of ["approve", "request_changes"] as const) dropField(fieldKey(verdict, key));
   }
 }
 
 /** Another account shown for the same request, or another pull request at its address, never takes over a question, nor its words. */
 const stepKey = (login: string, url: string, id: string): string => `${login.toLowerCase()} ${url} ${id}`;
-const fieldKey = (key: string): string => `changes:${key}`;
+/** Each verdict its own words: what was to ask for changes never goes with an approval. */
+const fieldKey = (verdict: Verdict, key: string): string => `${verdict}:${key}`;
 
 /** Request changes… and Approve…, as `login`; `seen`, none while a file is left to see: Approve… waits. */
 export function verdictButtons(pull: PullRequest, login: string, seen: SeenAll | null): HTMLElement[] {
@@ -98,9 +99,9 @@ export function verdictPanel(pull: PullRequest, login: string, seen: SeenAll | n
   };
   const go = button(changes ? "btn-neutral" : "btn-allow", t(step.sending ? "review.sending" : changes ? "review.doChanges" : "review.doApprove"), () => void send(key, seen));
   // GitHub asks for words with changes; with an approval they are yours to give.
-  const held = (): boolean => step.sending || (changes ? fieldText(fieldKey(key)).trim() === "" : seen === null);
+  const held = (): boolean => step.sending || (changes ? fieldText(fieldKey(step.verdict, key)).trim() === "" : seen === null);
   const field = textField(
-    fieldKey(key),
+    fieldKey(step.verdict, key),
     {
       placeholder: t(changes ? "review.changesPlaceholder" : "review.approvePlaceholder"),
       label: t(changes ? "review.changesLabel" : "review.approveLabel"),
@@ -146,7 +147,7 @@ async function send(key: string, seen: SeenAll | null): Promise<void> {
   const step = steps.get(key);
   if (!step?.open || step.sending || step.done) return;
   const changes = step.verdict === "request_changes";
-  const text = fieldText(fieldKey(key));
+  const text = fieldText(fieldKey(step.verdict, key));
   if (changes ? text.trim() === "" : seen === null) return;
   step.sending = true;
   step.error = null;
@@ -155,7 +156,7 @@ async function send(key: string, seen: SeenAll | null): Promise<void> {
     await api.githubReview(step.login, step.url, step.id, step.verdict, text, seen?.head ?? "", seen?.marks ?? []);
     step.done = true;
     // Its words go, unless its request went and came back meanwhile: another question's.
-    if (steps.get(key) === step) dropField(fieldKey(key));
+    if (steps.get(key) === step) dropField(fieldKey(step.verdict, key));
   } catch (error) {
     // The words stay in their field, to send again or copy; the keys too, if it still has them.
     step.error = String(error);

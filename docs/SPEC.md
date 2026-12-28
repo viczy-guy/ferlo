@@ -1761,11 +1761,13 @@ merged has only its summary.
 **Nothing is approved unseen.** Under one that asks for your review, "3 of 4
 files left to see before you approve", and **Approve…** stays off until there
 is none. Opening a file is seeing it, when all it changes shows as it is; one
-too big, not text, with a line cut (300 characters), a credential hidden or a
-character that turns text around says so, and counts once you click **See on
+too big, not text, with a line cut (300 characters), a credential hidden, a
+character nobody sees, no lines (one only renamed) or fewer than GitHub counts
+says so, and counts once you click **See on
 GitHub ↗**, as do all the files past 300, together. A new commit asks again
-only for the files it changed: a file is known by its path and GitHub's id for
-what it says. One that changes while it is open says so, with **I saw it**.
+only for the files it changed: a file is known by its path, GitHub's id for
+what it says and what changes in it, so another branch to go into asks again
+too. A file made executable is not told: GitHub does not say so there. One that changes while it is open says so, with **I saw it**.
 What was seen stays in memory, until Ferlo quits. Rust keeps what it read of
 the last 20 and checks the same before it sends an approval.
 

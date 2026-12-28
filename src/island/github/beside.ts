@@ -95,14 +95,23 @@ export function pullGone(): void {
   now = null;
 }
 
+const sayKey = (key: string): string => `pull say ${key}`;
+
 function openOne(pull: PullRequest, login: string | null): Open {
   const key = `${(login ?? "").toLowerCase()} ${pull.url} ${pull.node_id ?? ""}`;
   if (now?.key === key) return now;
   const kept = opened.get(key);
   opened.delete(key);
-  now = { key, login: login ?? "", url: pull.url, id: pull.node_id ?? "", whole: null, reading: false, sending: false, unsent: null, ...kept, tab: "sum", file: null, first: false, version: "", failed: null };
+  const anew = { tab: "sum", file: null, first: false, version: "", failed: null } as const;
+  // The same one, never a copy: a read or a comment under way ends on it.
+  now = kept ? Object.assign(kept, anew) : { key, login: login ?? "", url: pull.url, id: pull.node_id ?? "", whole: null, reading: false, sending: false, unsent: null, ...anew };
   opened.set(key, now);
-  for (const old of opened.keys()) if (opened.size > KEPT) opened.delete(old);
+  for (const old of opened.keys()) {
+    if (opened.size <= KEPT) break;
+    opened.delete(old);
+    // Its reply stays only while it has words.
+    if (fieldText(sayKey(old)).trim() === "") dropField(sayKey(old));
+  }
   return now;
 }
 
@@ -220,16 +229,18 @@ function summary(open: Open, pull: PullRequest, parts: Parts, readable: boolean)
 }
 
 /** The code drawn last: a redraw (any agent's event) puts the same node back, and where it was scrolled to the side. */
-let coded: { mark: string; node: HTMLElement; side: number } | null = null;
+let coded: { key: string; node: HTMLElement; side: number } | null = null;
 
-function code(piece: Piece, hunks: NonNullable<Piece["file"]>["hunks"]): HTMLElement {
-  if (coded?.mark !== piece.mark) {
+function code(open: Open, piece: Piece, hunks: NonNullable<Piece["file"]>["hunks"]): HTMLElement {
+  // Two pull requests may leave a file the same from different ones.
+  const key = `${open.key} ${piece.mark}`;
+  if (coded?.key !== key) {
     const node = el("div", "code-view");
-    node.dataset.scroll = `pull code ${piece.mark}`;
+    node.dataset.scroll = `pull code ${key}`;
     const roll = el("div", "code-roll");
     roll.append(...codeLines(hunks));
     node.append(roll);
-    const made = { mark: piece.mark, node, side: 0 };
+    const made = { key, node, side: 0 };
     node.addEventListener("scroll", () => {
       if (node.isConnected) made.side = node.scrollLeft;
     });
@@ -253,15 +264,15 @@ function changes(open: Open, all: Piece[], pull: PullRequest, parts: Parts): HTM
   list.dataset.scroll = "pull files";
   for (const piece of all) {
     const { file } = piece;
-    const { dir, name } = fileParts(piece.path);
+    const { dir, name } = fileParts(file?.path ?? "");
     const done = seen.has(piece.mark);
     const row = keepFocus(button(`beside-file${piece === at ? " on" : ""}`, "", () => go(piece)), `pull file ${piece.path}`);
     row.className = `beside-file${piece === at ? " on" : ""}`;
-    row.title = piece.path;
+    row.title = file?.path ?? "";
     const words = el("span", "beside-grow");
     words.append(el("b", undefined, file ? name : t("beside.rest", piece.count)), el("small", undefined, file ? dir.replace(/[/\\]$/, "") : "GitHub"));
     row.append(el("i", done ? "beside-ok" : "beside-dim", done ? "✓" : "○"), words, ...(file && file.added + file.removed > 0 ? [size(file.added, file.removed)] : []));
-    row.setAttribute("aria-label", `${file ? piece.path : t("beside.rest", piece.count)} · ${t(done ? "beside.seen" : "beside.unseen")}`);
+    row.setAttribute("aria-label", `${file ? file.path : t("beside.rest", piece.count)} · ${t(done ? "beside.seen" : "beside.unseen")}`);
     if (piece === at) row.setAttribute("aria-current", "true");
     list.append(row);
   }
@@ -285,7 +296,7 @@ function shown(open: Open, at: Piece, pull: PullRequest, parts: Parts, go: (piec
   const out: HTMLElement[] = [el("div", "beside-path", file ? file.path : t("beside.rest", at.count))];
   if (file?.was) out.push(el("p", "beside-note", t("beside.was", file.was)));
   if (!at.here) {
-    const why = !file ? t("beside.restText") : file.hunks.length === 0 ? t("beside.tooBig") : file.more > 0 ? t("beside.cut", file.more) : t("beside.hidden");
+    const why = !file ? t("beside.restText") : file.hunks.length === 0 ? t(file.was && file.added + file.removed === 0 ? "beside.renamed" : "beside.tooBig") : file.more > 0 ? t("beside.cut", file.more) : t("beside.hidden");
     const note = el("div", "beside-there");
     note.append(el("p", undefined, why), button("btn-neutral", `${t("beside.there")} ↗`, () => {
       seen.add(at.mark);
@@ -299,7 +310,7 @@ function shown(open: Open, at: Piece, pull: PullRequest, parts: Parts, go: (piec
     note.append(el("p", undefined, t("beside.changed")), button("btn-neutral", t("beside.saw"), () => go(at)));
     out.push(note);
   }
-  if (file && file.hunks.length > 0) out.push(code(at, file.hunks));
+  if (file && file.hunks.length > 0) out.push(code(open, at, file.hunks));
   return out;
 }
 
@@ -365,7 +376,7 @@ function said(one: PullSaid, parts: Parts): HTMLElement {
 }
 
 function talk(open: Open, whole: PullWhole, pull: PullRequest, parts: Parts, again: () => void): HTMLElement[] {
-  const key = `pull say ${open.key}`;
+  const key = sayKey(open.key);
   const send = button("btn-allow", open.sending ? t("review.sending") : t("reply.send", MAC), () => void go());
   const written = (): boolean => fieldText(key).trim() !== "";
   const go = async (): Promise<void> => {

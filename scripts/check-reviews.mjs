@@ -54,7 +54,7 @@ assert.equal(readyToMerge(mine("approved", "passing", null, true)), false, "a dr
 
 // A pull request beside its list (28/12): Approve… waits for every file, the ones only GitHub shows too.
 {
-  const file = (path, mark, whole = true) => ({ path, mark, whole });
+  const file = (path, mark, whole = true) => ({ key: path, path, mark, whole });
   const all = pieces({ files: [file("a.ts", "1 a.ts"), file("b.png", "2 b.png", false), file("c.ts", "3 c.ts")], rest: { count: 7, mark: "head +7" } });
   assert.equal(filesOf(all), 10);
   assert.equal(left(all, new Set()), 10);

@@ -44,12 +44,14 @@ writes come later (approving a pull request, #91; replying, #261; Atlantis,
    beside the list goes the same way (`addComment`), to one that account has
    as its own or was asked to review. An approval goes only once
    every file was seen (28/12): Rust keeps, of the last 20 pull requests it
-   read whole for the page, the commit and a mark per file (its path and
-   GitHub's id for what it says), and the page sends back the commit and the
+   read whole for the page, the commit and a mark per file (its path,
+   GitHub's id for what it says and a hash of what changes in it), and the page sends back the commit and the
    marks the user opened; a commit it did not read, or one mark missing, is
    refused. The page says what was seen, as it says what was clicked: Rust
    cannot know it, only that nothing it read was left out. A file Ferlo could
-   not show whole is marked by the click that opens it on GitHub. Changes can
+   not show whole is marked by the click that opens it on GitHub. A file made
+   executable, its words the same, is not told: GitHub's list of files does
+   not say it. Changes can
    be asked for without seeing all. A reply goes only beside a comment Rust
    read, in its last answer for that account, behind one of its notices:
    the page's notice and the comment's address only pick it. Where is fixed

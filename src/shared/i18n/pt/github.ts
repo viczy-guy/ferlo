@@ -90,6 +90,7 @@ export const github: typeof import("../en/github").github = {
   "beside.rest": (n) => `mais ${many(n, "arquivo", "arquivos")}`,
   "beside.restText": "Este PR é grande demais para caber todo aqui. Ver os outros no GitHub conta como visto.",
   "beside.tooBig": "Grande demais para mostrar aqui, ou não é texto. Ver no GitHub conta como visto.",
+  "beside.renamed": "O GitHub não dá linhas dele: só mudou de nome, ou não é texto. Ver lá conta como visto.",
   "beside.cut": (n) => `Mais ${many(n, "linha", "linhas")}, só no GitHub. Ver lá conta como visto.`,
   "beside.hidden": "Um trecho não aparece como ele é: uma credencial, uma linha muito longa ou um caractere escondido. Ver no GitHub conta como visto.",
   "beside.there": "Ver no GitHub",
