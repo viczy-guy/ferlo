@@ -12,7 +12,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-HOOK="${CORTEX_HOOK:-target/debug/cortex-hook}"
+HOOK="${CORTEX_HOOK:-${CARGO_TARGET_DIR:-target}/debug/cortex-hook}"
 [ -x "$HOOK" ] || { echo "Build the relay first: cargo build -p cortex-hook" >&2; exit 1; }
 
 SESSION="demo-$$"

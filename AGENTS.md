@@ -26,9 +26,10 @@ permissions and answer questions. Read `docs/SPEC.md` before changing behavior.
   code over a crate. Never add git dependencies.
 - **The hook blocks only what the user chose** (#14): `cortex-hook` denies a
   tool call, or has the agent ask, only when a security note the user set to
-  Bloquear or Perguntar holds it. Any failure (no notes file, one unreadable,
-  too big or invalid, an unknown agent, Ferlo absent or slow) means exit 0
-  with no output. Loosening a security note is written on the page's click,
+  Bloquear or Perguntar holds it. The notes hold with Ferlo closed too. Any
+  failure (no notes file, one unreadable, too big or invalid, an unknown
+  agent), or Ferlo absent or slow when no note holds it, means exit 0 with no
+  output. Loosening a security note is written on the page's click,
   with Desfazer after it (the maintainer's decision of 22/12); letting a
   blocked call run once is still asked by the system
   (`src-tauri/src/question.rs`).

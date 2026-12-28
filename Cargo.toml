@@ -14,6 +14,10 @@ serde = { version = "1", features = ["derive"] }
 # preserve_order: the hook installer must not reorder the user's settings keys.
 serde_json = { version = "1", features = ["preserve_order"] }
 
+# A crash still says the file and the line; the build folder is half the size.
+[profile.dev]
+debug = "line-tables-only"
+
 # Smaller, faster release binaries (matters for cortex-hook startup time).
 [profile.release]
 strip = true

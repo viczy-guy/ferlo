@@ -36,8 +36,8 @@ without leaving what you are doing.
 - **GitHub and Atlantis.** Review requests, failed checks and comments within
   seconds; approve or reply as your account, through `gh`; run a plan, and
   apply it after reading the exact comment it posts.
-- **Your security notes.** What an agent never reads, never runs, or has to ask
-  first. They hold in the agent's own hook, even with Ferlo closed.
+- **Your security notes.** What Claude Code never reads, never runs, or has to
+  ask first. They hold in its own hook, even with Ferlo closed.
 - **Yours.** Mascots that follow the mouse and react to a click, sounds you
   pick, English and Portuguese.
 

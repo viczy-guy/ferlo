@@ -56,7 +56,8 @@ questions the answer is the chosen labels joined by `", "`.
 If Ferlo is not running, the user does not decide within 110 s, or the
 connection closes (the user answered in the terminal), the card disappears, the
 relay exits with no output and the agent carries on by itself. **Ferlo never
-blocks an agent.**
+blocks an agent on its own.** Only a security note the user set does, for
+Claude Code: the relay decides it by itself, with Ferlo closed too.
 
 The relay translates these replies to the Claude Code hook output formats
 (`hookSpecificOutput.decision.behavior` for permissions; `permissionDecision:
