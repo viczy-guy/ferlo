@@ -50,7 +50,6 @@ import {
   ISLAND_SHOW_EVENT,
   SETTINGS_AT_EVENT,
   ISLAND_TABS,
-  type IslandPosition,
   type IslandPrefs,
   type IslandTab,
   MASCOT_SIZE,
@@ -72,13 +71,11 @@ import {
   type SessionView,
   type Snapshot,
   STATE_EVENT,
-  type TalkModel,
   type TaskLink,
   UPDATE_ASK_EVENT,
   UPDATES_EVENT,
   type UpdateStatus,
   type Watched, type Attached } from "../shared/ipc";
-import type { Mascot } from "../shared/mascots";
 import { fromRust, language, setLanguage, t } from "../shared/i18n";
 import { applyLook } from "../shared/look";
 import { hears, playSound, setSoundPrefs } from "../shared/sounds";
@@ -109,7 +106,7 @@ import { agenda, happenedNow, newsCount } from "./home/count";
 import { dayKey, dayNow, happened, keepDone, loadDay, sawDay } from "./home/day";
 import { agendaCard, feedLink, happenedPage, healthBanner, homeCards, homeClosed, homeFeed, homeHead, homeKey, planLine, pullsCard, type Run, runningCard, showFeed } from "./home/home";
 import { musicBars, musicDrawn, musicFacts, musicFoot, musicFootKey, musicItems, musicKey, musicMini, musicOpened, musicPicked, musicPlaying, musicRow, musicSays, musicThere, musicWing, musicWingKey, setMusic, setMusicPrefs, setMusicSite, whenMusicChanges } from "./music/music";
-import { type CatalogActions, catalogEscape, catalogItems, catalogPanel, isNewSection, newItems, type NewSection } from "./catalog/catalog";
+import { type CatalogActions, catalogEscape, catalogItems, catalogPanel, isNewSection, newItems } from "./catalog/catalog";
 import type { Facts } from "./catalog/list";
 import { cleanupEscape, cleanupItems, cleanupOpened, cleanupSays, cleanupTab, cleanupWarned, setCleanup, setCleanupPrefs, warnedLine } from "./cleanup/cleanup";
 import { securityHeard, setSecurityToast, spotRule } from "./security/security";
@@ -132,7 +129,7 @@ import { atRest, restWhen, setRestHook } from "./rest";
 import { writeIdea } from "../settings/pages/suggestion";
 import { setSettingsHooks, settingsAt, settingsBack, settingsEscape, settingsList, settingsNode, settingsPicking, settingsShown } from "./settings/settings";
 import { act, agentNotice, CRASH, crashNotice, facedBy, githubNotice, isAtlantis, joinKind, noticeLine, type Phrase, sayLine, type ViewNotice } from "./notices/notices";
-import { arrive, type Arrivals, covered, drawn, EMPTY, ends, hold as holdSaid, members, next as moveOn, skip } from "./notices/arrivals";
+import { arrive, covered, drawn, EMPTY, ends, hold as holdSaid, members, next as moveOn, skip } from "./notices/arrivals";
 import { type Onboarding, type Steps, stepsDone } from "./steps/count";
 import { stepsBox } from "./steps/steps";
 import { isReview, reviewOrder, type ReviewRow } from "./github/reviews";
@@ -166,9 +163,8 @@ import { NEWS_ID, tourDue } from "./tour/plan";
 import { endMeet, meetDrawn, meeting, startMeet } from "./tour/meet";
 import { endTour, startTour, tourDrawn, touring } from "./tour/tour";
 import { setTour } from "../settings/state";
+import { isle, OPEN_SIZE } from "./state";
 
-/** The open island as it comes: `OPEN_SIZE` in ferlo-core's placement. */
-const OPEN_SIZE: [number, number] = [660, 600];
 /** The open island's padding above and below what it holds (side.css). */
 const OPEN_PADDING = 24;
 /** How much wider the open island grows while the side panel is open (20/12); the code's, `codeWidth`. */
@@ -177,8 +173,6 @@ const PANEL_W = 460;
 let panelWide = 0;
 /** `MAX_OPEN` in ferlo-core's placement: the grip drags it this large at most, the screen first. */
 const MAX_OPEN = 1600;
-/** The open island's size, as its grip left it (#221) or as it comes. */
-let openSize: [number, number] = OPEN_SIZE;
 /** How long the island takes to open or fold: the `--island` time in tokens.css (#244). */
 const MORPH_MS = 360;
 /** The closed island's spring (21/12): how long, and how far past its size it goes. */
@@ -191,68 +185,25 @@ const TURN_MS = 2600;
 
 const root = document.getElementById("island")!;
 
-let snapshot: Snapshot = { sessions: [], approvals: [] };
-let github: GithubStatus | null = null;
-let updates: UpdateStatus | null = null;
 let updatesError: string | null = null;
-let mascot: Mascot = "eyes";
 let mascotSize: MascotSize = "small";
-let position: IslandPosition = "top";
-/** It can be dragged along its edge (#184); Rust says where. */
-let draggable = true;
 let cutout: IslandCutout | null = null;
-/** The small island picked in Settings: it shows only beside the camera, folded. */
-let smallIsland = true;
-const smallNow = (): boolean => smallIsland && !standing();
+const smallNow = (): boolean => isle.smallIsland && !standing();
 /** On the small island at the top, what comes out goes over the desktop (21/12). */
-const floatsNow = (): boolean => smallNow() && position === "top";
-/** The pointer came to the small island's cover: the mini player is under it, instead of the talk. */
-let mini = false;
-/** The mini player was opened over the talk: the island stays as wide (21/12). */
-let miniWide = false;
+const floatsNow = (): boolean => smallNow() && isle.position === "top";
 /** It was there at the last draw: gone, the talk under it takes the keys back. */
 let miniDrawn = false;
-let soundReady = false;
-/** `null` until Rust answers. */
-let hooksInstalled: boolean | null = null;
-/** Installed by an older Ferlo (Home tells, 19/12). */
-let hooksOld = false;
-/** The link with the agents is down (decision 51): Home says so until it is back. */
-let linkDown = false;
-/** A new install's first steps (#264): on Home until "Later", or all done. */
-let steps = false;
-/** A new install, told by Rust: the first steps open once the opening goes and somebody looks. */
-let stepsOwed = false;
-/** The island opened itself (the first steps, #264; the update's question asked from Settings, #265): once they close, it lets go. */
-let pinnedByItself = false;
-/** The question before updating over the island's conversations (#265), on top of Home until answered or the island folds. */
-let updateAsk = false;
 /** All done: the box goes a moment after "All set". */
 let stepsTimer: number | undefined;
 const STEPS_DONE_MS = 2200;
 /** The first steps' Claude Code row: its review, done or failed. */
 let onboarding: Onboarding = { phase: "closed" };
-/** The pointer is over the island (or left it less than `HIDE_DELAY_MS` ago). */
-let hovered = false;
 /** The pointer is over the window now, whatever the island keeps open meanwhile. */
 let pointerIn = false;
-/** The closed island was clicked: the talk with Ferlo is open under it (23/12), until Esc, ×, a click elsewhere or the next click, which opens the island. */
-let talkOpen = false;
-/** The talk just opened, or came back after the mini player: its line takes the keys. */
-let talkFocus = false;
-let hideTimer: number | undefined;
-/** Who was out of the island at the last draw of the closed island (19/12): it comes out once, and the mascot goes back once. */
-let toldBy: Teller | null = null;
-/** The card whose critter came out: it comes out once per card. */
-let cardOut: string | null = null;
 /** What you wrote in the peek is on its way (19/12). */
 let talking = false;
-/** Counts the clicks elsewhere: one during a send means the island stays folded once it went. */
-let talkTurn = 0;
 /** Cards folded away by a click outside the island; a new card opens it again. */
 let dismissed = new Set<string>();
-/** What the folded island shows, or `null` while unfolded. */
-let folded: string | null = null;
 /** Each session's last event when the user last clicked it, or the island. */
 const seen = new Map<string, number>();
 /** Cards already rung for: a new card rings even when its session was amber already. */
@@ -273,31 +224,11 @@ const hushedBefore = new Map<string, ReadonlySet<string>>();
 let githubNow: ViewNotice[] = [];
 /** Each session's state, to speak on a change that has a phrase. */
 const previousStates = new Map<string, SessionView["state"]>();
-/**
- * What the folded island says (#131): the phrase on screen, those waiting
- * their turn, and the groups of notices alike still open (#258).
- */
-let arrivals: Arrivals = EMPTY;
-/** Ends the phrase on screen: set while one is drawn. */
-let sayTimer: number | undefined;
-let idleTimer: number | undefined;
-/** Ferlo's model (Settings → Intelligence, or his page, 23/12); "none": only what it understands by itself. */
-let talkModel: TalkModel = "haiku";
 /** Where Ferlo's page was opened from: Esc goes back there. */
 let ferloFrom: Section = "notices";
 let idleSeen: string | null = null;
-/** "Ele fala sozinho" (21/12): the mascot's own lines, on unless turned off. */
-let talksOn = true;
-/** The news last walked through (22/12): until the preferences are read, seen. */
-let newsSeen: string | null = NEWS_ID;
-/** Whether the first conversation is over (23/12). */
-let youMet = true;
-/** What the mascot says once a balloon's work is done ("✓ Permitido uma vez."), on the next draw. */
-let sayNext: string | null = null;
 /** Memory and disk warnings put away for now (×): they stay in Início. */
 const warnedAway = new Set<string>();
-/** The ObsidianBot just answered: its kid says so (F38) until seen or put away. */
-let obsSaid: { item: BotItem; until: number } | null = null;
 const OBS_SAID_MS = 5000;
 /** Credentials a bot found (21/12), not told yet, the critical first; the first one is out once drawn, a sensitive one for its seconds. */
 let creds: Found[] = [];
@@ -306,12 +237,12 @@ const CRED_MS = 5000;
 
 /** What the mascot may say by itself (20/12): what waits for you or you have not seen first (28/12), else some small talk, at its hour. */
 function idleNow(): string[] {
-  const waits = snapshot.sessions.find((s) => s.state === "waiting_input" || s.state === "waiting_approval");
+  const waits = isle.snapshot.sessions.find((s) => s.state === "waiting_input" || s.state === "waiting_approval");
   if (waits) return [t("idle.waits", chatName(waits))];
   const done = activeNotices().filter((n) => n.tone === "green").flatMap((n) => chatTells(n) ?? []);
   if (done[0]) return [t("idle.unseen", done[0].name)];
   const now = new Date();
-  const working = snapshot.sessions.filter((s) => s.state === "working" || s.state === "thinking").length;
+  const working = isle.snapshot.sessions.filter((s) => s.state === "working" || s.state === "thinking").length;
   const song = musicPlaying();
   return [
     t("idle.calm"),
@@ -325,44 +256,22 @@ function idleNow(): string[] {
 /** The JiraBot's balloon goes then (#313). */
 let botTimer: number | undefined;
 let credTimer: number | undefined;
-/** Notices alike join until you look (#258): Settings → Notices & sounds. */
-let joinNotices = true;
-let tone: Tone = "gray";
-/** The color rose, or a phrase came: the next mascot drawn reacts to it, once; `good`, it hops. */
-let bounce: { tone: Exclude<Tone, "gray"> | "pink"; good?: boolean } | null = null;
-/**
- * Nobody is looking (#157): the screen is locked, the mouse and the keyboard
- * rested ten minutes, or the computer slept. Nothing rings or speaks then.
- */
-let away = false;
 /** Something came while nobody was looking, or while Ferlo was closed. */
 let cameAway = false;
-/** Back, and something came: one soft sound and the mascot's jump are owed. */
-let welcomeOwed = false;
 /** Requests asked from the island that ended or waited (#86): standing until clicked. */
 const requestNotices = new Map<string, ViewNotice>();
 /** Requests that failed before their agent started a conversation, whole as they ended (#263): the view shortens older ones, or no longer has them. */
 const failedAlone = new Map<string, RequestRecord>();
 /** The ones that just came: spoken once, as a session's change of state is. */
 const requestSpoken: ViewNotice[] = [];
-/** A card came while nobody was looking: its sound rings once somebody is back. */
-let cardWhileAway = false;
 /** The opening screen went: the island is in sight. */
 let revealed = false;
-/** The notch was drawn once since nobody is looking; it then waits as it is. */
-let awayDrawn = false;
 /** Opened by a click: open until a click outside (#173). */
 let pinned = false;
-/** The request the box just sent (#263): its conversation is outlined in the list until the box opens again or the island folds. */
-let justSent: string | null = null;
-/** The section the open island shows; `null` while it is closed (the pill, the peek, a card). */
-let view: Section | null = null;
 /** The card a line led to: it goes before the ones that came earlier. */
 let cardFirst: string | null = null;
 /** The card on top as last drawn in Agents: another one comes into view. */
 let cardOnTop: string | null = null;
-/** The section just changed: it comes in once, softly. */
-let entering = false;
 /**
  * The sidebar is drawn anew at each redraw, and a face's loop (a bot's float
  * and blink, a model's peek) started over each time: the bots seemed to blink
@@ -376,36 +285,17 @@ function inStep(node: Element | null): void {
 /** When it last did; its coming in lasts `ENTER_MS` (side.css `main-in` and its delays). */
 let enteredAt = -Infinity;
 const ENTER_MS = 300;
-/** What a click led to, by its key or its address: lit for a moment where it is, and scrolled to once. */
-let lit = new Set<string>();
 let litAt = 0;
-let scrollToLit = false;
 /** As the `lit` animation lasts in side.css. */
 const LIT_MS = 1800;
-/** The pull request open in PRs, by its address. */
-let prOpen: string | null = null;
-/** It just opened there: it comes into view whole. */
-let scrollToPull = false;
-/** A line of Home, or a task, led here: "‹ Home" goes back. */
-let cameFrom: "notices" | "tasks" | "catalog" | NewSection | null = null;
 /** The test build is the one in use, picked in Settings → General: the same app, with everything new. */
-const onTest = (): boolean => updates?.testing === true;
-/** Answer clicked on Home (21/12), for a conversation the island runs: its reply box takes the keys if drawn this soon. */
-let replyAt = 0;
+const onTest = (): boolean => isle.updates?.testing === true;
 const REPLY_MS = 5000;
-/** When Home was last drawn since the island opened: what it showed is not new the next time. */
-let homeAt: number | null = null;
 /** Just marked done: Undo brings it back for a moment; `end`, once it cannot. `closed`: on the closed island, from a reminder's card. */
 let undo: { say: string; back: (() => void) | undefined; end: () => void; timer: number; closed: boolean } | null = null;
 const UNDO_MS = 4500;
-/** The sidebar's width, as its line left it. */
-let sideNow = SIDE_NORMAL;
 /** The pill's lines take turns. */
 let turnTimer: number | undefined;
-/** The Atlantis card open: its pull request's URL; "" once the user closed it. */
-let focus: string | null = null;
-/** The card just picked comes into view once drawn. */
-let scrollToFocus = false;
 /** The Atlantis section's pull requests, worked out once per render. */
 let atlantisNow: Watched[] = [];
 /** How many of them run now: the sign's number. */
@@ -420,8 +310,6 @@ const reviewsSeen = new Set<string>();
 let press: { x: number; y: number; id: number; dragging: boolean } | null = null;
 /** Just dropped: the pointer passing over it as it lands does not open it. */
 let droppedUntil = 0;
-/** The click that ends a drag is not a click on the island; the next press is. */
-let swallowClick = false;
 /** The latest move of a drag, sent once a frame. */
 let dragTo = { dx: 0, dy: 0 };
 let dragFrame: number | undefined;
@@ -437,33 +325,33 @@ const DRAG_POINTS = 6;
  */
 type Mode = "folded" | "peek" | "card" | "open";
 function modeNow(): Mode {
-  if (view !== null && (pinned || hovered)) return "open";
+  if (isle.view !== null && (pinned || isle.hovered)) return "open";
   if (savedNote() || (undo?.closed && !undoInTalk())) return "card";
   // The cover gone (the music ended), so is its player.
-  const player = mini && hovered && smallNow() && Boolean(musicWingKey());
+  const player = isle.mini && isle.hovered && smallNow() && Boolean(musicWingKey());
   // On the small island at the top a card comes out under what is open, which stays (23/12).
-  if (cardUp()) return (talkOpen || player) && floatsNow() ? "peek" : "card";
+  if (cardUp()) return (isle.talkOpen || player) && floatsNow() ? "peek" : "card";
   if (player) return "peek";
-  if (!talkOpen) return "folded";
+  if (!isle.talkOpen) return "folded";
   // Cards a click outside folded away are back on a click; on the small island at the top, the ones you ignored are not (21/12).
-  return snapshot.approvals.length > 0 && !floatsNow() ? "card" : "peek";
+  return isle.snapshot.approvals.length > 0 && !floatsNow() ? "card" : "peek";
 }
 
 /** The talk open stays, the word and its Undo under it (23/12). */
-const undoInTalk = (): boolean => undo !== null && undo.closed && talkOpen;
+const undoInTalk = (): boolean => undo !== null && undo.closed && isle.talkOpen;
 
 /** A card waits for you: an agent's first; the others only with somebody there (#307). */
 function cardUp(): boolean {
   if (!nothingWaits()) return true;
-  if (away || snapshot.approvals.length > 0) return false;
+  if (isle.away || isle.snapshot.approvals.length > 0) return false;
   // Its answer under the line you asked it on, no card (21/12).
-  const says = (item: JiraItem | null): boolean => item !== null && !(talkOpen && hearsJira(item.id));
-  return Boolean(jiraUp() || reminderUp() || prAsks() || says(jiraSays(hovered)));
+  const says = (item: JiraItem | null): boolean => item !== null && !(isle.talkOpen && hearsJira(item.id));
+  return Boolean(jiraUp() || reminderUp() || prAsks() || says(jiraSays(isle.hovered)));
 }
 
 /** No card to show: each was folded away, or there is none. */
 function nothingWaits(): boolean {
-  return snapshot.approvals.every((a) => dismissed.has(a.request_id));
+  return isle.snapshot.approvals.every((a) => dismissed.has(a.request_id));
 }
 
 const toneOf = (session: SessionView): Tone =>
@@ -471,11 +359,11 @@ const toneOf = (session: SessionView): Tone =>
 
 // Who works on the closed island (#226): its ties to the island, before any draw.
 setWorkHooks({
-  sessions: () => snapshot.sessions,
+  sessions: () => isle.snapshot.sessions,
   tone: toneOf,
   reviewStands: (id) => requestNotices.has(`request-review:${id}`),
   redraw: render,
-  mascot: () => mascot,
+  mascot: () => isle.mascot,
 });
 // Something gone from over the desktop (21/12): the window shrinks back to the island.
 onSettle(() => {
@@ -504,16 +392,16 @@ setTour(() => {
 
 /** Every GitHub notice of the shown accounts, once each, clicked away or not; and the boxes kept for replies sent (#261). */
 function allGithubNotices(): ViewNotice[] {
-  if (!github?.enabled) return [];
+  if (!isle.github?.enabled) return [];
   const byKey = new Map<string, ViewNotice>();
-  for (const { summary } of shownAccounts(github.accounts)) {
+  for (const { summary } of shownAccounts(isle.github.accounts)) {
     for (const notice of summary.notices) {
       const view = githubNotice(notice);
       if (!byKey.has(view.key)) byKey.set(view.key, view);
     }
   }
   const views = [...byKey.values()];
-  const shown = new Set(shownAccounts(github.accounts).map((a) => a.login.toLowerCase()));
+  const shown = new Set(shownAccounts(isle.github.accounts).map((a) => a.login.toLowerCase()));
   for (const { login, notice } of heldReplies()) {
     // A hidden account's boxes go, kept ones too: Rust then writes nothing as it.
     if (!shown.has(login.toLowerCase())) continue;
@@ -539,9 +427,9 @@ function keptBox(login: string, notice: GithubNotice): ViewNotice {
 
 /** Every notice standing, the most urgent first: agents', gone sessions' and GitHub's. */
 function activeNotices(): ViewNotice[] {
-  const live = new Set(snapshot.sessions.map(sessionKey));
+  const live = new Set(isle.snapshot.sessions.map(sessionKey));
   const notices = [
-    ...snapshot.sessions.filter((s) => !s.request).map((s) => agentNotice(s, toneOf(s))),
+    ...isle.snapshot.sessions.filter((s) => !s.request).map((s) => agentNotice(s, toneOf(s))),
     ...[...unseen.values()].filter((n) => !live.has(n.key)),
     ...requestNotices.values(),
     ...githubNow.filter((n) => !seenNotices.has(n.key)),
@@ -551,17 +439,17 @@ function activeNotices(): ViewNotice[] {
 
 /** You looked, or nobody looks: nothing waits to be said and the groups close (#258). */
 function quiet(): void {
-  window.clearTimeout(sayTimer);
-  sayTimer = undefined;
-  arrivals = EMPTY;
+  window.clearTimeout(isle.sayTimer);
+  isle.sayTimer = undefined;
+  isle.arrivals = EMPTY;
 }
 
 /** The phrase on screen (#258): its notices still standing, or `null`. */
 function phraseNow(standing: ViewNotice[]): (Phrase & { id: string; tone: Exclude<Tone, "gray"> }) | null {
-  const said = arrivals.saying;
+  const said = isle.arrivals.saying;
   if (!said) return null;
   const byKey = new Map(standing.map((n) => [n.key, n]));
-  const notices = members(arrivals, said.entry).flatMap((key) => byKey.get(key) ?? []);
+  const notices = members(isle.arrivals, said.entry).flatMap((key) => byKey.get(key) ?? []);
   const top = topTone(notices.map((n) => n.tone));
   // "4 new notices" with one left standing is that one's own line.
   return top === "gray" ? null : { id: said.entry.id, tone: top, notices, many: said.entry.many !== undefined && notices.length > 1 };
@@ -578,7 +466,7 @@ function freshGithubNotices(): ViewNotice[] {
   githubNow = allGithubNotices();
   const standing = new Set(githubNow.map((n) => n.key));
   const fresh: ViewNotice[] = [];
-  const accounts = github?.enabled ? shownAccounts(github.accounts) : [];
+  const accounts = isle.github?.enabled ? shownAccounts(isle.github.accounts) : [];
   for (const [login, keys] of knownNotices) {
     if (accounts.some((a) => a.login === login)) continue;
     knownNotices.delete(login);
@@ -586,10 +474,10 @@ function freshGithubNotices(): ViewNotice[] {
   }
   for (const login of hiddenNotices.keys()) {
     // Shown again, or signed out.
-    if (accounts.some((a) => a.login === login) || (github?.enabled && !github.accounts.some((a) => a.login === login))) hiddenNotices.delete(login);
+    if (accounts.some((a) => a.login === login) || (isle.github?.enabled && !isle.github.accounts.some((a) => a.login === login))) hiddenNotices.delete(login);
   }
   // Only once every account answered: one that failed for a moment would bring back what you marked done.
-  if (accounts.length > 0 && github?.accounts.every((a) => !a.shown || (a.state === "ok" && a.summary !== null))) {
+  if (accounts.length > 0 && isle.github?.accounts.every((a) => !a.shown || (a.state === "ok" && a.summary !== null))) {
     const hidden = [...hiddenNotices.values()];
     for (const key of seenNotices) if (!standing.has(key) && !hidden.some((keys) => keys.has(key))) seenNotices.delete(key);
   }
@@ -635,7 +523,7 @@ function freshGithubNotices(): ViewNotice[] {
 function updateTone(): void {
   const live = new Set<string>();
   const spoken: ViewNotice[] = [];
-  for (const session of snapshot.sessions) {
+  for (const session of isle.snapshot.sessions) {
     const key = sessionKey(session);
     live.add(key);
     const t = toneOf(session);
@@ -657,20 +545,20 @@ function updateTone(): void {
   for (const view of came) happened(view);
   keepDone(seenNotices);
   let ring: Tone = newCard ? "amber" : "gray";
-  if (away) {
+  if (isle.away) {
     // Nobody is looking (#157): what came waits on Home, without a sound or a phrase.
-    cardWhileAway ||= newCard;
+    isle.cardWhileAway ||= newCard;
     cameAway ||= came.length > 0;
   } else {
     if (cameAway) {
       cameAway = false;
-      welcomeOwed = true;
+      isle.welcomeOwed = true;
     }
     // A nap ends for what is new, not for what stands (#145).
     if (came.length > 0 || newCard) stir();
     let review = false;
     let tic = false;
-    if (soundReady) {
+    if (isle.soundReady) {
       const now = Date.now();
       const there = new Set(activeNotices().map((n) => n.key));
       for (const view of came) {
@@ -679,39 +567,39 @@ function updateTone(): void {
           ring = topTone([ring, view.tone]);
           continue;
         }
-        const { state, joined } = arrive(arrivals, { key: view.key, tone: view.tone, kind: joinNotices ? joinKind(view) : null, stays: view.session?.state === "waiting_input" }, now, (key) => there.has(key));
-        arrivals = state;
+        const { state, joined } = arrive(isle.arrivals, { key: view.key, tone: view.tone, kind: isle.joinNotices ? joinKind(view) : null, stays: view.session?.state === "waiting_input" }, now, (key) => there.has(key));
+        isle.arrivals = state;
         tic ||= joined;
         if (joined) continue;
         ring = topTone([ring, view.tone]);
         review ||= isReview(view);
       }
     }
-    if (soundReady && ring !== "gray") {
+    if (isle.soundReady && ring !== "gray") {
       const rang = playSound(ring);
       // Under a louder sound, a moment later: a new review always rings (#179).
-      if (review && (!rang || ring !== "blue") && hears("blue")) window.setTimeout(() => !away && playSound("blue"), 2500);
+      if (review && (!rang || ring !== "blue") && hears("blue")) window.setTimeout(() => !isle.away && playSound("blue"), 2500);
     } else if (tic) playSound("join");
   }
   const stand = activeNotices();
   const keys = new Set(stand.map((n) => n.key));
   // On the pill, the line moves on: the phrase ended, or its notices went. Open or grown into a card, it waits.
-  if (["folded", "peek"].includes(modeNow())) arrivals = moveOn(arrivals, Date.now(), (key) => keys.has(key));
+  if (["folded", "peek"].includes(modeNow())) isle.arrivals = moveOn(isle.arrivals, Date.now(), (key) => keys.has(key));
   const color = colorNow(stand);
-  if (color !== "gray" && rank(color) > rank(tone)) bounce = { tone: color };
-  tone = color;
+  if (color !== "gray" && rank(color) > rank(isle.tone)) isle.bounce = { tone: color };
+  isle.tone = color;
 }
 
 /** The island's color (#258): amber and red while they stand, the others while their phrase speaks. */
 function colorNow(stand: ViewNotice[]): Tone {
   const urgent = (t: Tone): Tone => (rank(t) >= rank("amber") ? t : "gray");
-  return topTone([...(jiraAsking() ? ["amber" as const] : []), ...reminderTones(), ...cleanupWarned().map((): Tone => "amber"), ...snapshot.sessions.map((s) => urgent(toneOf(s))), ...stand.map((n) => urgent(n.tone)), phraseNow(stand)?.tone ?? "gray"]);
+  return topTone([...(jiraAsking() ? ["amber" as const] : []), ...reminderTones(), ...cleanupWarned().map((): Tone => "amber"), ...isle.snapshot.sessions.map((s) => urgent(toneOf(s))), ...stand.map((n) => urgent(n.tone)), phraseNow(stand)?.tone ?? "gray"]);
 }
 
 /** Every pull request waiting for the user's review, of every account shown, each once. */
 function reviewPulls(): Map<string, PullRequest> {
   const pulls = new Map<string, PullRequest>();
-  for (const { summary } of github?.enabled ? shownAccounts(github.accounts) : []) {
+  for (const { summary } of isle.github?.enabled ? shownAccounts(isle.github.accounts) : []) {
     for (const pull of summary.review_requests) if (!pulls.has(pull.url)) pulls.set(pull.url, pull);
   }
   return pulls;
@@ -719,35 +607,35 @@ function reviewPulls(): Map<string, PullRequest> {
 
 /** The first shown account a review request asks: the one to approve as (#91). */
 function reviewerOf(url: string): string | undefined {
-  return (github?.enabled ? shownAccounts(github.accounts) : []).find(({ summary }) => summary.review_requests.some((p) => p.url === url))?.login;
+  return (isle.github?.enabled ? shownAccounts(isle.github.accounts) : []).find(({ summary }) => summary.review_requests.some((p) => p.url === url))?.login;
 }
 
 /** The first shown account that sees this open pull request, one of whoever you hid too: the one to read a robot's comments as (#308). */
 function readerOf(url: string): string | null {
-  const shown = github?.enabled ? shownAccounts(github.accounts).filter((a) => a.state === "ok") : [];
+  const shown = isle.github?.enabled ? shownAccounts(isle.github.accounts).filter((a) => a.state === "ok") : [];
   return shown.find(({ summary }) => [...summary.mine, ...summary.review_requests, ...(summary.hidden ?? [])].some((p) => p.url === url))?.login ?? null;
 }
 
 /** The ones of whoever only stands in the list, and of whoever is hidden (#308), each once. */
 function quietPulls(): { listed: PullRequest[]; hidden: PullRequest[] } {
   const hidden = new Map<string, PullRequest>();
-  for (const { summary } of github?.enabled ? shownAccounts(github.accounts) : []) for (const pull of summary.hidden ?? []) hidden.set(pull.url, pull);
+  for (const { summary } of isle.github?.enabled ? shownAccounts(isle.github.accounts) : []) for (const pull of summary.hidden ?? []) hidden.set(pull.url, pull);
   return { listed: [...reviewPulls().values()].filter((pull) => pull.tell !== "notify"), hidden: [...hidden.values()] };
 }
 
 /** The first shown account a comment or a mention came to, as the box shows it: the one to reply as (#261). */
 function replierOf(notice: GithubNotice): string | undefined {
-  return (github?.enabled ? shownAccounts(github.accounts) : []).find(({ summary }) => summary.notices.some((n) => n.key === notice.key && n.url === notice.url && n.reply))?.login;
+  return (isle.github?.enabled ? shownAccounts(isle.github.accounts) : []).find(({ summary }) => summary.notices.some((n) => n.key === notice.key && n.url === notice.url && n.reply))?.login;
 }
 
 /** The comments each shown account can reply to, by login in lower case: the comment's address, by notice. */
 function repliesRead(): Map<string, Map<string, string>> {
-  return new Map((github?.enabled ? shownAccounts(github.accounts) : []).map(({ login, summary }) => [login.toLowerCase(), new Map(summary.notices.filter((n) => n.reply).map((n) => [n.key, n.url]))]));
+  return new Map((isle.github?.enabled ? shownAccounts(isle.github.accounts) : []).map(({ login, summary }) => [login.toLowerCase(), new Map(summary.notices.filter((n) => n.reply).map((n) => [n.key, n.url]))]));
 }
 
 /** The review requests each shown account read, by login in lower case: GitHub's id for each, by address. */
 function reviewsAsked(): Map<string, Map<string, string>> {
-  return new Map((github?.enabled ? shownAccounts(github.accounts) : []).map(({ login, summary }) => [login.toLowerCase(), new Map(summary.review_requests.map((p) => [p.url, p.node_id ?? ""]))]));
+  return new Map((isle.github?.enabled ? shownAccounts(isle.github.accounts) : []).map(({ login, summary }) => [login.toLowerCase(), new Map(summary.review_requests.map((p) => [p.url, p.node_id ?? ""]))]));
 }
 
 /**
@@ -756,7 +644,7 @@ function reviewsAsked(): Map<string, Map<string, string>> {
  * shown may have it as its own, without who asked.
  */
 function pullByUrl(url: string, review: boolean): PullRequest | undefined {
-  for (const { summary } of github?.enabled ? shownAccounts(github.accounts) : []) {
+  for (const { summary } of isle.github?.enabled ? shownAccounts(isle.github.accounts) : []) {
     // One you approved, merged (#260), is in neither open list.
     const pull = (review ? summary.review_requests : [...summary.mine, ...summary.approved_merged]).find((p) => p.url === url);
     if (pull) return pull;
@@ -766,7 +654,7 @@ function pullByUrl(url: string, review: boolean): PullRequest | undefined {
 
 /** One of the shown accounts' own open pull requests: never one merged that another account approved (#163). */
 function ownPull(url: string): PullRequest | undefined {
-  for (const { summary } of github?.enabled ? shownAccounts(github.accounts) : []) {
+  for (const { summary } of isle.github?.enabled ? shownAccounts(isle.github.accounts) : []) {
     const pull = summary.mine.find((p) => p.url === url);
     if (pull) return pull;
   }
@@ -779,7 +667,7 @@ function ownPull(url: string): PullRequest | undefined {
  * only one GitHub answers for now (Rust sends as no other).
  */
 function atlantisWriter(url: string): string | null {
-  const shown = github?.enabled ? shownAccounts(github.accounts).filter((a) => a.state === "ok") : [];
+  const shown = isle.github?.enabled ? shownAccounts(isle.github.accounts).filter((a) => a.state === "ok") : [];
   const owner = shown.find(({ summary }) => summary.mine.some((p) => p.url === url)) ?? shown.find(({ summary }) => summary.review_requests.some((p) => p.url === url));
   return owner?.login ?? null;
 }
@@ -796,7 +684,7 @@ function reviewsNow(): { rows: ReviewRow[]; more: number; count: number } {
   // GitHub listed up to 20 per account; the rest are only counted, and not where some are quiet: theirs may be too.
   let more = 0;
   let count = rows.length;
-  for (const { summary } of github?.enabled ? shownAccounts(github.accounts) : []) {
+  for (const { summary } of isle.github?.enabled ? shownAccounts(isle.github.accounts) : []) {
     const rest = Math.max(0, summary.review_requests_total - summary.review_requests.length);
     more += rest;
     if (!summary.hidden && summary.review_requests.every((pull) => pull.tell === "notify")) count += rest;
@@ -809,53 +697,53 @@ function openOn(section: Section, keys = true): void {
   // Opened elsewhere than where it was minimized: they start over, as at any close; what you are led to was picked just before.
   if (minimized) {
     minimized = false;
-    if (section !== "prs") prOpen = null;
-    if (section !== "atlantis") focus = null;
+    if (section !== "prs") isle.prOpen = null;
+    if (section !== "atlantis") isle.focus = null;
     tasksClosed();
     homeClosed();
   }
   setPinned(true);
   if (keys) {
     // Yours now: the first steps or the update's question closing no longer let it go (#264).
-    pinnedByItself = false;
+    isle.pinnedByItself = false;
     // Beside the box's own: closed with Esc, the island keeps them for the next one.
     holdKeys("click", true);
   }
-  entering ||= view !== section;
+  isle.entering ||= isle.view !== section;
   if (section === "terminal") shellOpened();
   if (section === "jira" && keys) jiraOpened();
-  if (section === "jira" && view !== section) warmJira();
+  if (section === "jira" && isle.view !== section) warmJira();
   // The file is yours too: what you changed in it shows.
-  if (section === "tasks" && view !== section) void loadTasks().then(render);
-  if (section === "notes" && view !== section) void loadNotes();
-  if (section === "cleanup" && view !== section) cleanupOpened();
+  if (section === "tasks" && isle.view !== section) void loadTasks().then(render);
+  if (section === "notes" && isle.view !== section) void loadNotes();
+  if (section === "cleanup" && isle.view !== section) cleanupOpened();
   // From the closed island, the page is just there: no list coming in (22/12).
-  if (section === "music" && view !== section) musicOpened(view === null);
+  if (section === "music" && isle.view !== section) musicOpened(isle.view === null);
   // Changed outside Ferlo, the hooks are read again: Home and the catalog tell when they went.
-  if ((section === "notices" || section === "catalog") && view !== section) {
-    const was = `${hooksInstalled} ${hooksOld}`;
+  if ((section === "notices" || section === "catalog") && isle.view !== section) {
+    const was = `${isle.hooksInstalled} ${isle.hooksOld}`;
     void refreshHooksStatus().then(() => {
-      if (`${hooksInstalled} ${hooksOld}` !== was) render();
+      if (`${isle.hooksInstalled} ${isle.hooksOld}` !== was) render();
     });
   }
-  view = section;
+  isle.view = section;
   render();
 }
 
 /** A section of the sidebar clicked: the island opens on it for ten minutes. */
 function pick(section: Section): void {
   // Clicked again, its cards.
-  if (section === "settings" && view === section) settingsList();
-  if (section === "notices" && view === section) showFeed(false);
+  if (section === "settings" && isle.view === section) settingsList();
+  if (section === "notices" && isle.view === section) showFeed(false);
   if (section === "agents") openPage(null);
-  lit = new Set();
-  cameFrom = null;
+  isle.lit = new Set();
+  isle.cameFrom = null;
   openOn(section);
 }
 
 /** Ferlo's face or name at the top of the sidebar (23/12): his page; Esc goes back to where it was. */
 function openFerlo(): void {
-  if (view !== null && view !== "ferlo") ferloFrom = view;
+  if (isle.view !== null && isle.view !== "ferlo") ferloFrom = isle.view;
   pick("ferlo");
 }
 
@@ -873,9 +761,9 @@ function catalogFacts(): Facts {
   return {
     claude: there("claude-code"),
     codex: there("codex"),
-    hooks: hooksInstalled === null ? null : !hooksInstalled ? "off" : hooksOld ? "old" : "on",
-    github: github && (github.enabled ? github.state : "off"),
-    accounts: github ? shownAccounts(github.accounts).length : 0,
+    hooks: isle.hooksInstalled === null ? null : !isle.hooksInstalled ? "off" : isle.hooksOld ? "old" : "on",
+    github: isle.github && (isle.github.enabled ? isle.github.state : "off"),
+    accounts: isle.github ? shownAccounts(isle.github.accounts).length : 0,
     atlassian: jiraLinked(),
     vault: vaultState(),
     spotify: musicFacts(),
@@ -895,11 +783,11 @@ function leaveTest(): void {
 
 /** The suggestion's page, from anywhere; from what is new, "‹ …" goes back. */
 function suggest(about?: string): void {
-  const from = view === "catalog" || (view !== null && isNewSection(view)) ? view : null;
+  const from = isle.view === "catalog" || (isle.view !== null && isNewSection(isle.view)) ? isle.view : null;
   void settingsAt("suggestion").then(() => {
     if (about) writeIdea(t("test.about", about));
   });
-  cameFrom = from;
+  isle.cameFrom = from;
   render();
 }
 
@@ -909,20 +797,20 @@ const catalogActions: CatalogActions = {
   suggest,
   settings: (page) => {
     void settingsAt(page);
-    cameFrom = "catalog";
+    isle.cameFrom = "catalog";
     render();
   },
   go: (section) => {
     pick(section);
-    cameFrom = "catalog";
+    isle.cameFrom = "catalog";
     render();
   },
 };
 
 /** What Ferlo's page draws with. */
 const ferloKit = (): Parameters<typeof ferloPage>[1] => ({
-  mascot,
-  model: talkModel,
+  mascot: isle.mascot,
+  model: isle.talkModel,
   codex: requestsView()?.agents.find((agent) => agent.id === "codex")?.models ?? [],
   busy: talking,
   send: () => void talk(),
@@ -932,18 +820,18 @@ const ferloKit = (): Parameters<typeof ferloPage>[1] => ({
 /** The pill clicked: where it folded in the last half hour, else on Home (21/12); the first time after 0.13 came, Ferlo asks who you are (23/12) and the mascot walks you through it (22/12). */
 function openIsland(): void {
   // Any card waiting for you goes first: an agent's, the Jira bot's, a reminder, a PR to create, the first steps, the update's question.
-  const waits = cardIds().length > 0 || (jiraUp() ?? prAsks() ?? reminderUp()) !== null || steps || updateAsk;
+  const waits = cardIds().length > 0 || (jiraUp() ?? prAsks() ?? reminderUp()) !== null || isle.steps || isle.updateAsk;
   const back = unpark(Date.now());
-  if (back && !waits && youMet && !tourDue(newsSeen, false)) {
+  if (back && !waits && isle.youMet && !tourDue(isle.newsSeen, false)) {
     goBack(back);
     return;
   }
   openOn("notices");
   const tour = (): void => {
-    if (tourDue(newsSeen, waits)) tourOn();
+    if (tourDue(isle.newsSeen, waits)) tourOn();
   };
-  if (youMet || waits) tour();
-  else startMeet({ root, mascot, done: tour });
+  if (isle.youMet || waits) tour();
+  else startMeet({ root, mascot: isle.mascot, done: tour });
 }
 
 /** "Minimize" folded it: Home, Tasks, PRs and Atlantis keep where they were, until it opens again (27/12). */
@@ -960,13 +848,13 @@ function goBack({ section, scroll }: Parked): void {
 function tourOn(): void {
   startTour({
     root,
-    mascot,
-    shown: () => view,
+    mascot: isle.mascot,
+    shown: () => isle.view,
     has: (section) => section !== "music" || musicThere(),
     go: pick,
     seen: () => {
-      if (newsSeen === NEWS_ID) return;
-      newsSeen = NEWS_ID;
+      if (isle.newsSeen === NEWS_ID) return;
+      isle.newsSeen = NEWS_ID;
       void api.islandSetNewsSeen(NEWS_ID).catch(() => { /* Shown again at the next open. */ });
     },
   });
@@ -974,15 +862,15 @@ function tourOn(): void {
 
 /** The section whose chat is in sight: a bot's conversation, Ferlo's page, or an agent's (23/12). */
 function chatOpen(): Section | null {
-  if (view === "ferlo") return view;
-  if (view === "jira") return jiraTalking() ? view : null;
-  if (view === "notes") return notesTalking() ? view : null;
-  return view === "agents" && historyOpen() ? view : null;
+  if (isle.view === "ferlo") return isle.view;
+  if (isle.view === "jira") return jiraTalking() ? isle.view : null;
+  if (isle.view === "notes") return notesTalking() ? isle.view : null;
+  return isle.view === "agents" && historyOpen() ? isle.view : null;
 }
 
 /** That chat waits for an answer. */
 function chatAnswering(): boolean {
-  switch (view) {
+  switch (isle.view) {
     case "ferlo": return talking || talkPending();
     case "jira": return (jiraBusy() ?? jiraAsking()) !== null;
     case "notes": return botAnswering();
@@ -993,29 +881,29 @@ function chatAnswering(): boolean {
 /** The island closes to its pill, until the pointer comes back. */
 function foldNow(here = false): void {
   // Folded already, what it folded on stays the one to come back to.
-  if (modeNow() === "open") park(here ? view : chatOpen(), scrollsNow(), Date.now());
+  if (modeNow() === "open") park(here ? isle.view : chatOpen(), scrollsNow(), Date.now());
   setPinned(false);
-  view = null;
-  window.clearTimeout(hideTimer);
-  hideTimer = undefined;
-  hovered = false;
-  talkOpen = false;
+  isle.view = null;
+  window.clearTimeout(isle.hideTimer);
+  isle.hideTimer = undefined;
+  isle.hovered = false;
+  isle.talkOpen = false;
   // A look at the pointer under way must not open it again (a drag folds it).
-  watchTurn++;
-  hoverTurn++;
+  isle.watchTurn++;
+  isle.hoverTurn++;
 }
 
 /** The closed island clicked (23/12): the talk with Ferlo first, the whole island on the next. Straight to it for the first steps, the update's question, the first conversation and the tour. */
 function clickClosed(mode: Mode): void {
-  if (talkOpen || (mode === "card" && !floatsNow()) || steps || updateAsk || !youMet || tourDue(newsSeen, false)) {
+  if (isle.talkOpen || (mode === "card" && !floatsNow()) || isle.steps || isle.updateAsk || !isle.youMet || tourDue(isle.newsSeen, false)) {
     openIsland();
     return;
   }
-  talkOpen = talkFocus = true;
-  mini = miniWide = false;
+  isle.talkOpen = isle.talkFocus = true;
+  isle.mini = isle.miniWide = false;
   // A click elsewhere closes it, and is told only while pinned.
   setPinned(true);
-  pinnedByItself = false;
+  isle.pinnedByItself = false;
   holdKeys("click", true);
   render();
 }
@@ -1023,18 +911,18 @@ function clickClosed(mode: Mode): void {
 /** Esc or ×: back to the pill, what was written gone with them. */
 function closeTalk(): void {
   dropField("talk");
-  talkOpen = false;
+  isle.talkOpen = false;
   render();
 }
 
 /** What a click led to lights up for a moment, in sight. */
 function light(...keys: string[]): void {
-  lit = new Set(keys);
+  isle.lit = new Set(keys);
   litAt = Date.now();
-  scrollToLit = true;
+  isle.scrollToLit = true;
 }
 
-const isLit = (key: string): boolean => lit.has(key) && Date.now() - litAt < LIT_MS;
+const isLit = (key: string): boolean => isle.lit.has(key) && Date.now() - litAt < LIT_MS;
 
 /** Done (#305): everything that need stands for goes, with an Undo for a moment. */
 function markDone(need: Need): void {
@@ -1102,7 +990,7 @@ function toast(say: string, back?: () => void, gone: () => void = () => undefine
       end();
       render();
     }, UNDO_MS),
-    closed: view === null,
+    closed: isle.view === null,
   };
   render();
 }
@@ -1137,14 +1025,14 @@ function setPinned(on: boolean): void {
   pinned = on;
   // A click's keys go with the pin; the box or a field keep theirs.
   if (!on) {
-    pinnedByItself = false;
+    isle.pinnedByItself = false;
     holdKeys("click", false);
     armCard(null);
   }
   // Unpinned in Rust, an outside click would never come: fold on hover out instead.
   void api.islandPin(on).catch(() => {
     if (!on || !pinned) return;
-    pinned = talkOpen = false;
+    pinned = isle.talkOpen = false;
     holdKeys("click", false);
     armCard(null);
     render();
@@ -1153,8 +1041,8 @@ function setPinned(on: boolean): void {
 
 /** The Atlantis section on a pull request's card (#173). */
 function openAtlantis(url: string | null): void {
-  focus = url;
-  scrollToFocus = true;
+  isle.focus = url;
+  isle.scrollToFocus = true;
   if (url) light(url);
   openOn("atlantis");
 }
@@ -1168,7 +1056,7 @@ function goToCard(notice: ViewNotice): void {
 
 /** A notice's exact place, the notice staying: its card, its pull request, its conversation. */
 function goTo(notice: ViewNotice): void {
-  cameFrom = view === "notices" && pinned ? "notices" : null;
+  isle.cameFrom = isle.view === "notices" && pinned ? "notices" : null;
   light(notice.key);
   if (!notice.github) {
     // A conversation opens its history; another agent's, its row among those at work.
@@ -1189,8 +1077,8 @@ function goTo(notice: ViewNotice): void {
 
 /** PRs with that pull request open and lit; `key`, the notice that has a box of its own there. */
 function openPull(url: string, key = ""): void {
-  prOpen = pullOf(url) ?? url;
-  light(prOpen, key);
+  isle.prOpen = pullOf(url) ?? url;
+  light(isle.prOpen, key);
   openOn("prs");
 }
 
@@ -1204,7 +1092,7 @@ const inPulls = (url: string): boolean => {
 function endedPulls(): PullRequest[] {
   const open = new Set([...reviewPulls().keys()]);
   const ended = new Map<string, PullRequest>();
-  for (const { summary } of github?.enabled ? shownAccounts(github.accounts) : []) {
+  for (const { summary } of isle.github?.enabled ? shownAccounts(isle.github.accounts) : []) {
     for (const pull of summary.mine) open.add(pull.url);
     for (const pull of [...summary.approved_merged, ...summary.atlantis.filter((w) => w.merged).map((w) => w.pull)]) ended.set(pull.url, pull);
   }
@@ -1225,7 +1113,7 @@ function goToEntry(entry: DayEntry): void {
     if (entry.url) openLink(entry.url);
     return;
   }
-  cameFrom = "notices";
+  isle.cameFrom = "notices";
   if (place === "agents") openConversation(entry.agent ?? "", entry.session ?? null);
   else if (place === "atlantis") openAtlantis(pullOf(entry.url ?? ""));
   else openPull(entry.url ?? "");
@@ -1247,9 +1135,9 @@ const MAX_CARDS = 8;
 
 /** The Atlantis section's pull requests, of every account shown, each once, in the core's order. */
 function watchedNow(): Watched[] {
-  if (!github?.enabled) return [];
+  if (!isle.github?.enabled) return [];
   const byUrl = new Map<string, Watched>();
-  for (const { summary } of shownAccounts(github.accounts)) {
+  for (const { summary } of shownAccounts(isle.github.accounts)) {
     for (const watched of summary.atlantis) if (!byUrl.has(watched.pull.url)) byUrl.set(watched.pull.url, watched);
   }
   return [...byUrl.values()].sort((a, b) => a.order - b.order || b.at.localeCompare(a.at)).slice(0, MAX_CARDS);
@@ -1261,9 +1149,9 @@ function openFirstRun(): void {
 }
 
 /** The pull requests in the Atlantis section, with the one a notice opened even when it moved over an hour ago. */
-function atlantisCards(pick = focus): Watched[] {
+function atlantisCards(pick = isle.focus): Watched[] {
   if (!pick || atlantisNow.some((w) => w.pull.url === pick)) return atlantisNow;
-  for (const { summary } of github?.enabled ? shownAccounts(github.accounts) : []) {
+  for (const { summary } of isle.github?.enabled ? shownAccounts(isle.github.accounts) : []) {
     const own = summary.mine.find((p) => p.url === pick);
     const pull = own ?? summary.review_requests.find((p) => p.url === pick);
     // In the cap too: the last card gives way.
@@ -1327,7 +1215,7 @@ function actOn(notice: ViewNotice): void {
     render();
     return;
   }
-  const session = snapshot.sessions.find((s) => sessionKey(s) === notice.key);
+  const session = isle.snapshot.sessions.find((s) => sessionKey(s) === notice.key);
   if (session) {
     acknowledgeSession(session);
   } else {
@@ -1365,7 +1253,7 @@ interface Waiting {
 }
 
 function waitingNow(stand: ViewNotice[]): Waiting {
-  const cards = snapshot.approvals;
+  const cards = isle.snapshot.approvals;
   const jira = jiraWaits();
   const jiraTone = jira?.state === "asking" ? "amber" : "blue";
   const reminders = dueTasks();
@@ -1412,7 +1300,7 @@ function waitingNow(stand: ViewNotice[]): Waiting {
 /** Agents, on that card: the others wait under it. */
 function goToCards(id: string): void {
   cardFirst = id;
-  cameFrom = view === "notices" && pinned ? "notices" : null;
+  isle.cameFrom = isle.view === "notices" && pinned ? "notices" : null;
   if (historyOpen()) closeHistory(false);
   openOn("agents");
 }
@@ -1420,21 +1308,21 @@ function goToCards(id: string): void {
 /** Every card that waits on you: the agents' and the Jira bot's (#309). */
 function cardIds(): string[] {
   const jira = jiraAsking();
-  return [...snapshot.approvals.map((a) => a.request_id), ...(jira ? [jiraCardId(jira)] : [])];
+  return [...isle.snapshot.approvals.map((a) => a.request_id), ...(jira ? [jiraCardId(jira)] : [])];
 }
 
 const goToMusic = (): void => openOn("music");
 
 /** Cleanup, on what that warning is about (#312). */
 function goToCleanup(about: CleanupWarning): void {
-  cameFrom = view === "notices" && pinned ? "notices" : null;
+  isle.cameFrom = isle.view === "notices" && pinned ? "notices" : null;
   cleanupTab(about);
   openOn("cleanup");
 }
 
 /** JiraBot, the keys where you ask. */
 function goToJira(): void {
-  cameFrom = view === "notices" && pinned ? "notices" : null;
+  isle.cameFrom = isle.view === "notices" && pinned ? "notices" : null;
   openOn("jira");
 }
 
@@ -1458,7 +1346,7 @@ const taskActions: TaskActions = {
 
 /** Tasks, with that one open; its reminder is answered by it. */
 function goToTask(task: SeenTask): void {
-  cameFrom = view === "notices" && pinned ? "notices" : null;
+  isle.cameFrom = isle.view === "notices" && pinned ? "notices" : null;
   openTask(task.id, taskActions);
   if (tasksNow().due.includes(task.id)) void told(task.id).then(render);
   openOn("tasks");
@@ -1468,30 +1356,30 @@ function goToTask(task: SeenTask): void {
 function followLink({ kind, to }: TaskLink): void {
   const space = to.indexOf(" ");
   if (kind === "session") {
-    cameFrom = "tasks";
+    isle.cameFrom = "tasks";
     openConversation(to.slice(0, space), to.slice(space + 1));
   } else if (kind === "note") {
     // Read only through the notes' own reading, inside the vault; never as an address.
-    cameFrom = "tasks";
+    isle.cameFrom = "tasks";
     void openNote(to);
     openOn("notes");
   } else if (kind === "plan" && atlantisCards(to).some((w) => w.pull.url === to)) {
-    cameFrom = "tasks";
+    isle.cameFrom = "tasks";
     openAtlantis(to);
   } else if (inPulls(to)) {
-    cameFrom = "tasks";
+    isle.cameFrom = "tasks";
     openPull(to);
   } else void api.openUrl(to).catch(() => toast(t("tasks.tieGone")));
 }
 
 /** What a task can be tied to now: the pull requests in sight, their plans, the conversations at work and the notes opened last. */
 function linksNow(): TaskLink[] {
-  const mine = github?.enabled ? shownAccounts(github.accounts).flatMap(({ summary }) => summary.mine) : [];
+  const mine = isle.github?.enabled ? shownAccounts(isle.github.accounts).flatMap(({ summary }) => summary.mine) : [];
   const pulls = new Map([...mine, ...reviewPulls().values()].map((pull) => [pull.url, pull]));
   return [
     ...[...pulls.values()].map((pull): TaskLink => ({ kind: "pr", to: pull.url, label: `#${pull.number} ${pull.title}` })),
     ...atlantisNow.map(({ pull }): TaskLink => ({ kind: "plan", to: pull.url, label: `#${pull.number}${pull.plan?.env ? ` ${pull.plan.env}` : ""}` })),
-    ...snapshot.sessions.map((s): TaskLink => ({ kind: "session", to: `${s.key.agent} ${s.key.session_id}`, label: s.prompt ?? s.cwd?.split(/[\\/]/).filter(Boolean).at(-1) ?? s.key.agent })),
+    ...isle.snapshot.sessions.map((s): TaskLink => ({ kind: "session", to: `${s.key.agent} ${s.key.session_id}`, label: s.prompt ?? s.cwd?.split(/[\\/]/).filter(Boolean).at(-1) ?? s.key.agent })),
     ...recentNotes().slice(0, 5).map((note): TaskLink => ({ kind: "note", to: note.path, label: note.title })),
   ];
 }
@@ -1499,7 +1387,7 @@ function linksNow(): TaskLink[] {
 /** What the JiraBot asks or answered, and a reminder, seen from a section that does not show them. */
 function reminderStrip(): HTMLElement[] {
   const [first] = dueTasks();
-  const jira = view === "jira" ? null : jiraWaits();
+  const jira = isle.view === "jira" ? null : jiraWaits();
   const bot: HTMLElement[] = [];
   if (jira) {
     const line = button(`stopped tone-${jira.state === "asking" ? "amber" : "blue"}`, "", goToJira);
@@ -1519,9 +1407,9 @@ function reminderNow(task: SeenTask | null, fold?: () => void): HTMLElement[] {
 
 /** The reminders this draw shows: all of them on Home (none on its "what happened" page), the first as a card or over another section. The pill's turns, or its number alone, do not count. */
 function remindersDrawn(mode: Mode): SeenTask[] {
-  if (mode === "card" || (mode === "peek" && cardUp())) return snapshot.approvals.length > 0 || savedNote() || undo || jiraUp() || prAsks() ? [] : [reminderUp() ?? []].flat();
+  if (mode === "card" || (mode === "peek" && cardUp())) return isle.snapshot.approvals.length > 0 || savedNote() || undo || jiraUp() || prAsks() ? [] : [reminderUp() ?? []].flat();
   if (mode !== "open") return [];
-  if (view === "notices") return homeFeed() ? [] : dueTasks();
+  if (isle.view === "notices") return homeFeed() ? [] : dueTasks();
   return dueTasks().slice(0, 1);
 }
 
@@ -1531,18 +1419,18 @@ let minuteDrawn = "";
 async function tasksTick(): Promise<void> {
   const failed = tasksFailed();
   let changed = tasksStale() && ((await loadTasks()) !== null || tasksFailed() !== failed);
-  if (soundReady && revealed) {
-    const rang = ringReminder(away);
-    if (rang && !away) {
+  if (isle.soundReady && revealed) {
+    const rang = ringReminder(isle.away);
+    if (rang && !isle.away) {
       stir();
-      bounce = { tone: rang };
+      isle.bounce = { tone: rang };
     }
     changed ||= rang !== null;
   }
-  changed = (await settleSeen(hovered || away)) || changed;
+  changed = (await settleSeen(isle.hovered || isle.away)) || changed;
   // "In 10 min" is 9 now, and the agenda's line went down.
   const minute = nowHere();
-  changed ||= !away && minute !== minuteDrawn && (dueTasks().length > 0 || view === "tasks" || view === "notices");
+  changed ||= !isle.away && minute !== minuteDrawn && (dueTasks().length > 0 || isle.view === "tasks" || isle.view === "notices");
   minuteDrawn = minute;
   if (changed) render();
 }
@@ -1552,15 +1440,15 @@ function foldedKey(phrase: Phrase | null, waiting: Waiting): string {
   // A conversation's name comes with its list, after its notice.
   const say = phrase ? phrase.notices.map((n) => `${lineKey(n)}|${JSON.stringify(chatTells(n))}`).join() : "";
   // The Atlantis sign turns until nobody looks (#173): then it is drawn once more, still.
-  const atlantis = atlantisRuns > 0 ? `${atlantisRuns}${away ? " still" : ""}` : "";
+  const atlantis = atlantisRuns > 0 ? `${atlantisRuns}${isle.away ? " still" : ""}` : "";
   // Who works (#226), as drawn.
-  const signs = `${signsKey()}${away ? " still" : ""}`;
+  const signs = `${signsKey()}${isle.away ? " still" : ""}`;
   const bot = jiraBusy();
-  return `${bot ? botDoing(bot) : ""}|${botBusy()}|${tone}|${mascot}|${mascotSize}|${position}|${bounce?.tone}|${waiting.key}|${waiting.lines.length}|${cutout?.width}|${cutout?.height}|${say}|${language()}|${atlantis}|${signs}|${musicKey()}|${smallNow() ? `small ${musicWingKey()}` : ""}`;
+  return `${bot ? botDoing(bot) : ""}|${botBusy()}|${isle.tone}|${isle.mascot}|${mascotSize}|${isle.position}|${isle.bounce?.tone}|${waiting.key}|${waiting.lines.length}|${cutout?.width}|${cutout?.height}|${say}|${language()}|${atlantis}|${signs}|${musicKey()}|${smallNow() ? `small ${musicWingKey()}` : ""}`;
 }
 
 /** At the left or right edge the island stands (#183) and opens along it (#189); the bottom corners lie as on top. */
-const standing = (): boolean => position === "left" || position === "right";
+const standing = (): boolean => isle.position === "left" || isle.position === "right";
 
 /**
  * Press and drag the island along its edge (#184): sideways on top, up and
@@ -1568,7 +1456,7 @@ const standing = (): boolean => position === "left" || position === "right";
  * short press stays a click.
  */
 function listenForDrags(): void {
-  const cardInView = (): boolean => snapshot.approvals.some((a) => !dismissed.has(a.request_id)) || (drawnMode === "card" && (jiraUp() ?? prAsks() ?? reminderUp()) !== null);
+  const cardInView = (): boolean => isle.snapshot.approvals.some((a) => !dismissed.has(a.request_id)) || (drawnMode === "card" && (jiraUp() ?? prAsks() ?? reminderUp()) !== null);
   /** The drag ends where the pointer is: Rust moves the window there and saves it. */
   const finish = (): void => {
     const moved = press?.dragging === true;
@@ -1577,16 +1465,16 @@ function listenForDrags(): void {
     dragFrame = undefined;
     if (!moved) return;
     void api.islandDrag("end", dragTo.dx, dragTo.dy).catch(() => { /* Unsaved: back where it was next launch. */ });
-    swallowClick = true;
+    isle.swallowClick = true;
     droppedUntil = Date.now() + 1000;
     render();
   };
   root.addEventListener("pointerdown", (event) => {
-    swallowClick = false;
+    isle.swallowClick = false;
     press = null;
     // By its pill and its peek, or open, by the sidebar's top: in a section, a press selects text.
     const grip = event.target instanceof Element && event.target.closest(".closed, .side-row, .side-head") !== null && event.target.closest(".peek-talk") === null;
-    if (event.button !== 0 || !grip || cardInView() || !draggable) return;
+    if (event.button !== 0 || !grip || cardInView() || !isle.draggable) return;
     press = { x: event.screenX, y: event.screenY, id: event.pointerId, dragging: false };
     dragTo = { dx: 0, dy: 0 };
   });
@@ -1600,7 +1488,7 @@ function listenForDrags(): void {
     dragTo = { dx: event.screenX - press.x, dy: event.screenY - press.y };
     if (!press.dragging) {
       // Only along the edge: across it, the press stays a click.
-      if (Math.abs(position === "top" ? dragTo.dx : dragTo.dy) < DRAG_POINTS) return;
+      if (Math.abs(isle.position === "top" ? dragTo.dx : dragTo.dy) < DRAG_POINTS) return;
       press.dragging = true;
       pointer.over();
       root.setPointerCapture(event.pointerId);
@@ -1623,8 +1511,8 @@ function listenForDrags(): void {
   root.addEventListener("lostpointercapture", release);
   window.addEventListener("blur", () => finish());
   root.addEventListener("click", (event) => {
-    if (!swallowClick) return;
-    swallowClick = false;
+    if (!isle.swallowClick) return;
+    isle.swallowClick = false;
     event.stopImmediatePropagation();
     event.preventDefault();
   }, { capture: true });
@@ -1633,7 +1521,7 @@ function listenForDrags(): void {
 /** The size shown: the one kept, within the screen the island is on now. */
 function shownSize(): [number, number] {
   const fit = (value: number, base: number, room: number): number => Math.round(Math.max(base, Math.min(value, room)));
-  return [fit(openSize[0], OPEN_SIZE[0], window.screen.availWidth), fit(openSize[1], OPEN_SIZE[1], window.screen.availHeight)];
+  return [fit(isle.openSize[0], OPEN_SIZE[0], window.screen.availWidth), fit(isle.openSize[1], OPEN_SIZE[1], window.screen.availHeight)];
 }
 
 /** The open island's size as CSS lengths: its width, less at a side of the screen, where its sidebar is only icons, and the height of what it holds. Touched only when it changes (#51), on every draw: another screen may hold less. */
@@ -1689,7 +1577,7 @@ let resizing: { x: number; y: number; id: number; from: [number, number]; want: 
 let resizeFrame: number | undefined;
 
 /** In a bottom corner the island hangs from the window's corner: a larger window shows it just the same (#301). */
-const cornered = (): boolean => position === "bottom-left" || position === "bottom-right";
+const cornered = (): boolean => isle.position === "bottom-left" || isle.position === "bottom-right";
 /** Held in a bottom corner, the window takes at once all the grip can reach, and fits the island again when let go (#301). */
 const heldInCorner = (): boolean => resizing !== null && cornered();
 
@@ -1735,14 +1623,14 @@ function listenForResizes(): void {
     resizing.y = event.screenY;
     const area = window.screen as Screen & { availLeft?: number; availTop?: number };
     const free = (start: number, size: number, edge: number, length: number): boolean => start > edge + 1 && start + size < edge + length - 1;
-    const both = position === "top"
+    const both = isle.position === "top"
       ? free(window.screenX, window.outerWidth, area.availLeft ?? 0, area.availWidth)
       : free(window.screenY, window.outerHeight, area.availTop ?? 0, area.availHeight);
-    const across = position === "top" ? (both ? 2 : 1) : position === "right" || position === "bottom-right" ? -1 : 1;
-    const along = position === "left" || position === "right" ? (both ? 2 : 1) : position === "top" ? 1 : -1;
+    const across = isle.position === "top" ? (both ? 2 : 1) : isle.position === "right" || isle.position === "bottom-right" ? -1 : 1;
+    const along = isle.position === "left" || isle.position === "right" ? (both ? 2 : 1) : isle.position === "top" ? 1 : -1;
     resizing.want = [resizing.want[0] + across * dx, resizing.want[1] + along * dy];
-    openSize = [Math.min(resizing.want[0], MAX_OPEN), Math.min(resizing.want[1], MAX_OPEN)];
-    openSize = shownSize();
+    isle.openSize = [Math.min(resizing.want[0], MAX_OPEN), Math.min(resizing.want[1], MAX_OPEN)];
+    isle.openSize = shownSize();
     // At once, not eased: the island follows the pointer.
     resizeFrame ??= requestAnimationFrame(() => {
       resizeFrame = undefined;
@@ -1751,14 +1639,14 @@ function listenForResizes(): void {
   });
   const finish = (): void => {
     if (!resizing) return;
-    const moved = openSize[0] !== resizing.from[0] || openSize[1] !== resizing.from[1];
+    const moved = isle.openSize[0] !== resizing.from[0] || isle.openSize[1] !== resizing.from[1];
     const corner = heldInCorner();
     resizing = null;
     delete root.dataset.resizing;
     if (moved) {
-      swallowClick = true;
-      const asItComes = openSize[0] === OPEN_SIZE[0] && openSize[1] === OPEN_SIZE[1];
-      void api.islandSetSize(asItComes ? null : openSize).catch(() => { /* As it comes again at the next launch. */ });
+      isle.swallowClick = true;
+      const asItComes = isle.openSize[0] === OPEN_SIZE[0] && isle.openSize[1] === OPEN_SIZE[1];
+      void api.islandSetSize(asItComes ? null : isle.openSize).catch(() => { /* As it comes again at the next launch. */ });
     }
     // Fitted again in any case: held, the list took all the height.
     render();
@@ -1779,9 +1667,9 @@ function setClass(open: boolean): void {
   // Away, nothing turns (#51, #173): a turning ring repaints on every frame.
   // The small island at work shows only who runs beside the mascot (21/12).
   const work = open || smallNow() ? "" : readingNow() ? " island--reading" : "";
-  const name = `island tone-${tone}${open ? " island--open" : ""}${!open && standing() ? " island--standing" : ""}${cutout ? " island--cutout" : ""}${!open && smallNow() ? " island--small" : ""}${away || atRest() ? " island--away" : ""}${breathing && root.classList.contains("island--near") ? " island--near" : ""}${work}`;
+  const name = `island tone-${isle.tone}${open ? " island--open" : ""}${!open && standing() ? " island--standing" : ""}${cutout ? " island--cutout" : ""}${!open && smallNow() ? " island--small" : ""}${isle.away || atRest() ? " island--away" : ""}${breathing && root.classList.contains("island--near") ? " island--near" : ""}${work}`;
   if (root.className !== name) root.className = name;
-  if (root.dataset.position !== position) root.dataset.position = position;
+  if (root.dataset.position !== isle.position) root.dataset.position = isle.position;
 }
 
 // ---------------------------------------------------------------------------
@@ -1793,16 +1681,16 @@ function reveal(): void {
   // Nor while it lands: measured mid-squash, its window would be fitted to a squashed island.
   // On macOS a click elsewhere folds it, as one opened by a click; elsewhere, without the
   // keyboard (ADR 0006: it never takes it by itself), it stays until a click in it.
-  if (stepsOwed && !away && !document.body.classList.contains("arrive")) {
-    stepsOwed = false;
-    steps = true;
+  if (isle.stepsOwed && !isle.away && !document.body.classList.contains("arrive")) {
+    isle.stepsOwed = false;
+    isle.steps = true;
     openByItself();
   }
   if (revealed) return;
   revealed = true;
   document.body.classList.remove("waiting");
   // What came meanwhile rings now (#157).
-  if (welcomeOwed) queueMicrotask(render);
+  if (isle.welcomeOwed) queueMicrotask(render);
 }
 
 /** Each list that scrolls, by its key and its turn: the same pull request in two lists keeps each its own place. */
@@ -1826,23 +1714,23 @@ function render(): void {
   // Nor under your click: the button you press would go before you let it go (#305).
   if (pointer.holds()) return;
   // Nothing to ask anymore (#265): what it named all ended, the update went, or a card came first.
-  if (updateAsk && !updateAskable()) updateAnswered();
+  if (isle.updateAsk && !updateAskable()) updateAnswered();
   // A card waits on the user: it cannot wait for the opening screen.
-  if (snapshot.approvals.length > 0) reveal();
-  const pending = new Set(snapshot.approvals.map((a) => a.request_id));
+  if (isle.snapshot.approvals.length > 0) reveal();
+  const pending = new Set(isle.snapshot.approvals.map((a) => a.request_id));
   dismissed = new Set([...dismissed].filter((id) => pending.has(id)));
   pruneSelections(new Set(cardIds()));
   updateTone();
   const busy = atWorkNow() > 0 || jiraBusy() !== null;
   setBusy(busy);
   // The cube's look (22/12): broken for a failure, hopping for what waits for you, writing code while one works.
-  setState(tone, busy);
+  setState(isle.tone, busy);
   atlantisNow = watchedNow();
   atlantisRuns = atlantisNow.filter(runsForYou).length;
-  if (welcomeOwed && revealed && soundReady && !away) {
+  if (isle.welcomeOwed && revealed && isle.soundReady && !isle.away) {
     // Back, and something came (#157): one soft sound, once, and the mascot jumps.
-    welcomeOwed = false;
-    bounce = { tone: "pink" };
+    isle.welcomeOwed = false;
+    isle.bounce = { tone: "pink" };
     ringWelcome();
   }
 
@@ -1850,20 +1738,20 @@ function render(): void {
   // A card seen again is new to the eye: it waits its moment anew (#256).
   if (!document.querySelector(".card.approval, .fl-balloon--card")) cardsOutOfSight();
   const stand = activeNotices();
-  if (mode === "open" && view === "jira") sawJira();
+  if (mode === "open" && isle.view === "jira") sawJira();
   const waiting = waitingNow(stand);
-  if (mode === "open" && view !== null) {
-    talkOpen = false;
+  if (mode === "open" && isle.view !== null) {
+    isle.talkOpen = false;
     // Opened from the pill at once, not through the talk: back to the middle.
     root.style.translate = root.style.transformOrigin = "";
     floatClear();
-    drawOpen(view, waiting);
+    drawOpen(isle.view, waiting);
   }
   else drawClosed(mode === "open" ? "folded" : mode, stand, waiting);
   inSight(remindersDrawn(mode));
   drawnMode = mode;
   breathe();
-  if (!away) onBeat(root);
+  if (!isle.away) onBeat(root);
   restSoon();
   // The tour lies over the open island: closed, it counts as seen; a card that came goes first, and the tour waits for the next open.
   if (touring()) {
@@ -1883,7 +1771,7 @@ function render(): void {
 
 /** Closed, with no agent at work, nothing waiting for you, no Atlantis run and the mouse far, the island rests in a while. */
 function restSoon(anew = false): void {
-  restWhen(drawnMode === "folded" && !away && !pointerIn && !mouseNear() && tone !== "amber" && atlantisRuns === 0 && atWorkNow() === 0 && jiraBusy() === null && !botBusy() && !readingNow(), anew);
+  restWhen(drawnMode === "folded" && !isle.away && !pointerIn && !mouseNear() && isle.tone !== "amber" && atlantisRuns === 0 && atWorkNow() === 0 && jiraBusy() === null && !botBusy() && !readingNow(), anew);
 }
 
 /** How it was last drawn: another way, its content comes in softly. */
@@ -1893,7 +1781,7 @@ let drawnMode: Mode | null = null;
 function ringWelcome(): void {
   if (!hears("pink") || playSound("pink")) return;
   window.setTimeout(() => {
-    if (!away) playSound("pink");
+    if (!isle.away) playSound("pink");
   }, 2500);
 }
 
@@ -1925,70 +1813,70 @@ function setTurning(on: boolean): void {
 /** The closed island: its pill and, under it, the peek or the card it grew into. */
 function drawClosed(mode: "folded" | "peek" | "card", stand: ViewNotice[], waiting: Waiting): void {
   // Opened again, it starts anew.
-  view = null;
+  isle.view = null;
   // The update's question was for that look (#265): the pill asks again.
-  updateAsk = false;
-  lit = new Set();
-  if (!minimized) prOpen = cameFrom = null;
+  isle.updateAsk = false;
+  isle.lit = new Set();
+  if (!minimized) isle.prOpen = isle.cameFrom = null;
   if (!undo?.closed) undo?.end();
   if (!minimized) tasksClosed();
-  if (homeAt !== null) {
-    sawDay(homeAt);
-    homeAt = null;
+  if (isle.homeAt !== null) {
+    sawDay(isle.homeAt);
+    isle.homeAt = null;
     if (!minimized) homeClosed();
   }
   for (const key of reviewsSeen) arrived.delete(key);
   reviewsSeen.clear();
-  if (!minimized) focus = null;
+  if (!minimized) isle.focus = null;
   const card = mode === "card" || (mode === "peek" && cardUp());
   // A click on the card keeps it armed; the talk keeps Rust telling of the click outside that puts it away.
-  if (!card) setPinned(talkOpen);
+  if (!card) setPinned(isle.talkOpen);
   setClock(false);
-  window.clearTimeout(sayTimer);
+  window.clearTimeout(isle.sayTimer);
   window.clearTimeout(botTimer);
-  sayTimer = undefined;
+  isle.sayTimer = undefined;
   // Under a card, what came speaks once the card is gone; its seconds count from when it is drawn (#258).
-  const fresh = !card && arrivals.saying?.start === null;
-  if (card) arrivals = covered(arrivals);
+  const fresh = !card && isle.arrivals.saying?.start === null;
+  if (card) isle.arrivals = covered(isle.arrivals);
   else {
-    arrivals = drawn(arrivals, Date.now());
-    if (arrivals.saying && Number.isFinite(ends(arrivals.saying))) sayTimer = window.setTimeout(render, ends(arrivals.saying) - Date.now());
+    isle.arrivals = drawn(isle.arrivals, Date.now());
+    if (isle.arrivals.saying && Number.isFinite(ends(isle.arrivals.saying))) isle.sayTimer = window.setTimeout(render, ends(isle.arrivals.saying) - Date.now());
   }
   const phrase = card ? null : phraseNow(stand);
   // Nothing else out: now and then the mascot says something by itself (20/12).
-  const idleFree = mode === "folded" && !phrase && !away && !standing() && isLively() && talksOn;
+  const idleFree = mode === "folded" && !phrase && !isle.away && !standing() && isLively() && isle.talksOn;
   if (!idleFree && idleUntil() !== null) idleHush(Date.now());
   const idle = idleFree ? idleSay(true, Date.now(), idleNow) : null;
   const idleNew = idle !== null && idle !== idleSeen;
   idleSeen = idle;
   if (fresh || idleNew) restSoon(true);
   // A phrase comes: the mascot turns to it, and hops only for what went well (#254).
-  if (fresh && phrase) bounce = { tone: phrase.tone, good: phrase.notices.every((n) => n.github?.kind === "approved") || undefined };
+  if (fresh && phrase) isle.bounce = { tone: phrase.tone, good: phrase.notices.every((n) => n.github?.kind === "approved") || undefined };
   // Who works (#226): worked out once for this draw, its key included.
   refreshSigns(Date.now());
   const side = standing();
   const count = waiting.lines.length;
   const small = smallNow();
-  const floats = small && position === "top";
+  const floats = small && isle.position === "top";
   if (!floats) floatClear();
-  if (mode !== "peek" || !small || !musicWingKey() || undoInTalk()) mini = miniWide = false;
-  if (miniDrawn && !mini && talkOpen) talkFocus = true;
-  miniDrawn = mini;
-  setTurning(mode === "folded" && !away && !phrase && !side && !cutout && count > 1);
+  if (mode !== "peek" || !small || !musicWingKey() || undoInTalk()) isle.mini = isle.miniWide = false;
+  if (miniDrawn && !isle.mini && isle.talkOpen) isle.talkFocus = true;
+  miniDrawn = isle.mini;
+  setTurning(mode === "folded" && !isle.away && !phrase && !side && !cutout && count > 1);
   if (mode === "folded") {
     // Same pill: paint nothing. Each paint with the screen locked keeps WebKit
     // retrying to free its buffers, which costs ~1% CPU until unlock (#51).
     // Nobody looking, it is drawn once more (a phrase goes) and then waits as
     // it is until somebody is back (#157).
-    const key = `${phrase?.id ?? ""}|${idle ?? ""}|${floats ? `${floatKey()}|${sayNext ?? ""}` : ""}|${foldedKey(phrase, waiting)}`;
-    if (away && folded !== null && (awayDrawn || folded === key)) {
-      awayDrawn = true;
+    const key = `${phrase?.id ?? ""}|${idle ?? ""}|${floats ? `${floatKey()}|${isle.sayNext ?? ""}` : ""}|${foldedKey(phrase, waiting)}`;
+    if (isle.away && isle.folded !== null && (isle.awayDrawn || isle.folded === key)) {
+      isle.awayDrawn = true;
       return;
     }
-    if (folded === key) return;
-    awayDrawn = away;
-    folded = key;
-  } else folded = null;
+    if (isle.folded === key) return;
+    isle.awayDrawn = isle.away;
+    isle.folded = key;
+  } else isle.folded = null;
 
   const before = sizeBefore();
   setClass(false);
@@ -1996,12 +1884,12 @@ function drawClosed(mode: "folded" | "peek" | "card", stand: ViewNotice[], waiti
   const bot = jiraBusy();
   // What just came is said out of the island (19/12), by who tells it: a conversation's critter for its own, else the mascot. At the side the pill has its balloon.
   const said: Teller | null = floats ? null : phrase && !side ? teller(phrase.notices) : idle ? { kind: "mascot" } : null;
-  const telling = said?.kind === "chat" ? snapshot.sessions.find((s) => sessionKey(s) === said.key) : undefined;
+  const telling = said?.kind === "chat" ? isle.snapshot.sessions.find((s) => sessionKey(s) === said.key) : undefined;
   // Its conversation gone from the list: the mascot says it.
   const who: Teller | null = said?.kind === "chat" && !telling ? { kind: "mascot" } : said;
-  const cameOut = who !== null && !sameTeller(toldBy, who);
-  const back = mascotBack(toldBy, who);
-  toldBy = who;
+  const cameOut = who !== null && !sameTeller(isle.toldBy, who);
+  const back = mascotBack(isle.toldBy, who);
+  isle.toldBy = who;
   // One mascot: in the island, or out with what it says, its room kept.
   const mascotEl = mascotNode();
   if (cameOut && who?.kind === "mascot") comeTalk();
@@ -2046,9 +1934,9 @@ function drawClosed(mode: "folded" | "peek" | "card", stand: ViewNotice[], waiti
     top.append(say);
   } else if (phrase && who) {
     const teller = telling ? sessionCritter(telling, chatNumber(telling), undefined, 33) : mascotEl;
-    top.append(outBalloon(teller, lineSaid(phrase, telling !== undefined), `var(--tone-${phrase.tone})`, cameOut, arrivals.waiting.length, () => openPhrase(phrase), () => {
+    top.append(outBalloon(teller, lineSaid(phrase, telling !== undefined), `var(--tone-${phrase.tone})`, cameOut, isle.arrivals.waiting.length, () => openPhrase(phrase), () => {
       const keys = new Set(activeNotices().map((n) => n.key));
-      arrivals = skip(arrivals, Date.now(), (key) => keys.has(key));
+      isle.arrivals = skip(isle.arrivals, Date.now(), (key) => keys.has(key));
       render();
     }));
   } else if (idle && who) {
@@ -2059,15 +1947,15 @@ function drawClosed(mode: "folded" | "peek" | "card", stand: ViewNotice[], waiti
       idleHush(Date.now());
       render();
     }));
-    window.clearTimeout(idleTimer);
-    idleTimer = window.setTimeout(render, Math.max(0, (idleUntil() ?? 0) - Date.now()) + 30);
+    window.clearTimeout(isle.idleTimer);
+    isle.idleTimer = window.setTimeout(render, Math.max(0, (idleUntil() ?? 0) - Date.now()) + 30);
   }
   const cards = mode === "card" && !floats ? cardsInView() : [];
   // A conversation's card: its critter comes out beside it (19/12).
   const asking = cards.length > 0 && !side ? cardsInOrder()[0] : undefined;
-  if (!asking) cardOut = null;
+  if (!asking) isle.cardOut = null;
   const jira = jiraUp();
-  const ended = mode === "card" && cards.length === 0 && !undo?.closed && !jira && !prAsks() && !reminderUp() ? jiraSays(hovered) : null;
+  const ended = mode === "card" && cards.length === 0 && !undo?.closed && !jira && !prAsks() && !reminderUp() ? jiraSays(isle.hovered) : null;
   const created = prAsks();
   const grown = mode === "card" && floats ? floatPanel()
     : mode === "card" ? panel(cards.length > 0 ? cards : undo?.closed ? undoToast() : jira ? [jiraCard(jira, jiraActions, () => {
@@ -2082,9 +1970,9 @@ function drawClosed(mode: "folded" | "peek" | "card", stand: ViewNotice[], waiti
     foldNow();
     render();
   }))
-    : mode === "peek" && mini ? (floats ? null : musicMini(goToMusic))
+    : mode === "peek" && isle.mini ? (floats ? null : musicMini(goToMusic))
     : mode === "peek" ? (floats ? smallPeek() : peek(waiting.lines, newsNow(waiting), openIsland, updatePills(), [talkLine(), ...(undo?.closed ? undoToast() : [])])) : null;
-  if (grown && mode === "peek" && !mini && !floats) {
+  if (grown && mode === "peek" && !isle.mini && !floats) {
     const signsRow = small ? workRow() : null;
     if (signsRow) grown.prepend(signsRow);
     if (bot) grown.prepend(botRow(bot, goToJira));
@@ -2102,15 +1990,15 @@ function drawClosed(mode: "folded" | "peek" | "card", stand: ViewNotice[], waiti
     } else {
       top.classList.add("closed--grown");
       if (floats && mode === "peek") top.classList.add("closed--small-peek");
-      if (mini) top.classList.add("closed--mini");
-      if (mini && miniWide) top.classList.add("closed--mini-wide");
+      if (isle.mini) top.classList.add("closed--mini");
+      if (isle.mini && isle.miniWide) top.classList.add("closed--mini-wide");
       newPart = asking ? cardTeller(asking, grown) : grown;
       top.append(newPart);
     }
   }
   // A phrase comes in once (#258): its words slide in and the pill glows, once.
   // Opened from the peek, the mini player keeps the island as wide (21/12).
-  if (floats && mini && miniWide) top.classList.add("closed--mini-wide");
+  if (floats && isle.mini && isle.miniWide) top.classList.add("closed--mini-wide");
   if (fresh && phrase && !floats) {
     top.classList.add("say-enter");
     node.classList.add("say-pulse");
@@ -2135,7 +2023,7 @@ function drawClosed(mode: "folded" | "peek" | "card", stand: ViewNotice[], waiti
 }
 
 /** One of yours just opened, asking who reviews it (decision 64); with GitHub off, none. */
-const prAsks = (): ReturnType<typeof askUp> => (github?.enabled ? askUp(shownAccounts(github.accounts)) : null);
+const prAsks = (): ReturnType<typeof askUp> => (isle.github?.enabled ? askUp(shownAccounts(isle.github.accounts)) : null);
 
 /** The JiraBot's balloon (#313), for its seconds from when it is drawn; under the pointer it stays. */
 function botEnded(item: JiraItem): HTMLElement {
@@ -2194,14 +2082,14 @@ function chatTells(notice: ViewNotice): ChatTells | null {
 
 /** Its critter; its conversation gone from the list, its guide's. */
 function tellerOf(notice: ViewNotice, state: ChatTells["state"]): HTMLElement {
-  const session = notice.session ?? snapshot.sessions.find((s) => s.key.agent === notice.agent && s.key.session_id === notice.conversation);
+  const session = notice.session ?? isle.snapshot.sessions.find((s) => s.key.agent === notice.agent && s.key.session_id === notice.conversation);
   const agent = notice.agent ?? "";
   return session ? critter(guideKind(agent), state, agentColor(agent), 22, chatNumber(session), seedOf(session.key.session_id)) : critter(guideKind(agent), state, agentColor(agent), 22, 0, seedOf(agent));
 }
 const TELL_OF: Partial<Record<Tone, Tell>> = { green: "done", blue: "rev", amber: "warn", red: "fail" };
 const warnedKey = (w: { about: string; title: string }): string => `${w.about}:${w.title}`;
 /** What is out besides the phrase, for the folded island's key. */
-const floatKey = (): string => `${cleanupWarned().filter((w) => !warnedAway.has(warnedKey(w))).map((w) => `${warnedKey(w)}:${w.small}:${w.rows ?? ""}`).join()}|${obsSaid && Date.now() < obsSaid.until ? obsSaid.item.id : ""}|${away ? "" : credNow()?.key ?? ""}`;
+const floatKey = (): string => `${cleanupWarned().filter((w) => !warnedAway.has(warnedKey(w))).map((w) => `${warnedKey(w)}:${w.small}:${w.rows ?? ""}`).join()}|${isle.obsSaid && Date.now() < isle.obsSaid.until ? isle.obsSaid.item.id : ""}|${isle.away ? "" : credNow()?.key ?? ""}`;
 
 /** The credential out now: a sensitive one goes once its seconds pass; a critical one stays until answered. */
 function credNow(): Found | null {
@@ -2215,7 +2103,7 @@ function credNow(): Found | null {
 /** New ones a bot found: out of the small island, unless its own page is open on them. */
 function credsCame(bot: Found["bot"], found: Found[]): void {
   const fresh = siftSeen(bot, found);
-  if (fresh.length === 0 || (modeNow() === "open" && view === (bot === "obs" ? "notes" : "jira"))) return;
+  if (fresh.length === 0 || (modeNow() === "open" && isle.view === (bot === "obs" ? "notes" : "jira"))) return;
   creds = [...creds, ...fresh.filter((one) => !creds.some((c) => c.key === one.key))].sort((a, b) => Number(b.critical) - Number(a.critical));
   render();
 }
@@ -2225,7 +2113,7 @@ function credDone(found: Found, see: boolean): void {
   creds = creds.filter((one) => one.key !== found.key);
   credShown = null;
   if (!see) {
-    sayNext = t(found.bot === "obs" ? "cred.laterNotes" : "cred.laterJira");
+    isle.sayNext = t(found.bot === "obs" ? "cred.laterNotes" : "cred.laterJira");
     render();
     return;
   }
@@ -2239,15 +2127,15 @@ function credDone(found: Found, see: boolean): void {
 function phraseSaid(phrase: Phrase & { id: string; tone: Tone }): FloatOut {
   const ignore = (): void => {
     const keys = new Set(activeNotices().map((n) => n.key));
-    arrivals = skip(arrivals, Date.now(), (key) => keys.has(key));
+    isle.arrivals = skip(isle.arrivals, Date.now(), (key) => keys.has(key));
     render();
   };
   // Under the pointer it stays; let go, a little more (21/12).
   const hold = (on: boolean): void => {
-    arrivals = holdSaid(arrivals, on, Date.now());
+    isle.arrivals = holdSaid(isle.arrivals, on, Date.now());
     if (!on) render();
   };
-  const more = arrivals.waiting.length;
+  const more = isle.arrivals.waiting.length;
   const go = (): void => openPhrase(phrase);
   const chats = phrase.many ? [] : phrase.notices.flatMap((n) => {
     const chat = chatTells(n);
@@ -2275,11 +2163,11 @@ function floatNow(card: boolean, phrase: ReturnType<typeof phraseNow>): FloatOut
   const hooks: OutHooks = {
     render,
     finish: (text) => {
-      sayNext = text;
+      isle.sayNext = text;
     },
     fold: () => {
       // The talk open over it stays (23/12).
-      if (!talkOpen) foldNow();
+      if (!isle.talkOpen) foldNow();
       render();
     },
   };
@@ -2287,10 +2175,10 @@ function floatNow(card: boolean, phrase: ReturnType<typeof phraseNow>): FloatOut
     const first = cardsInOrder().find((a) => !dismissed.has(a.request_id));
     if (first) {
       const { agent, session_id } = first.session;
-      const session = snapshot.sessions.find((s) => s.key.agent === agent && s.key.session_id === session_id);
+      const session = isle.snapshot.sessions.find((s) => s.key.agent === agent && s.key.session_id === session_id);
       // No conversation of its own: its model's face (P:4716).
       const who = session ? sessionCritter(session, chatNumber(session)) : agentIcon(agent, undefined, "wait", 22);
-      const more = snapshot.approvals.filter((a) => !dismissed.has(a.request_id)).length - 1;
+      const more = isle.snapshot.approvals.filter((a) => !dismissed.has(a.request_id)).length - 1;
       // Not now: it keeps waiting, in Início and its conversation.
       const ignore = (): void => {
         dismissed.add(first.request_id);
@@ -2307,7 +2195,7 @@ function floatNow(card: boolean, phrase: ReturnType<typeof phraseNow>): FloatOut
     }
     const created = prAsks();
     if (created) return { out: { ...prOut(created.pull, created.login, hooks), who: "mascot" }, tell: "pr" };
-    const said = jiraSays(hovered);
+    const said = jiraSays(isle.hovered);
     if (said) {
       const { left } = jiraTelling();
       window.clearTimeout(botTimer);
@@ -2327,17 +2215,17 @@ function floatNow(card: boolean, phrase: ReturnType<typeof phraseNow>): FloatOut
     return null;
   }
   // A question stays for as long as it takes: what else comes out goes over it, and it comes back after.
-  return (phrase && !arrivals.saying?.entry.stays ? null : warnNow(hooks)) ?? (phrase ? phraseSaid(phrase) : null);
+  return (phrase && !isle.arrivals.saying?.entry.stays ? null : warnNow(hooks)) ?? (phrase ? phraseSaid(phrase) : null);
 }
 
 /** A credential a bot found, the ObsidianBot's answer, memory or disk near the limit. */
 function warnNow(hooks: OutHooks): FloatOut | null {
-  const cred = away ? null : credNow();
+  const cred = isle.away ? null : credNow();
   if (cred) {
     if (credShown?.key !== cred.key) {
       credShown = { key: cred.key, until: cred.critical ? Infinity : Date.now() + CRED_MS };
       // Once, as it comes (the plan's 18/12 rule).
-      if (soundReady) playSound(cred.critical ? "red" : "amber");
+      if (isle.soundReady) playSound(cred.critical ? "red" : "amber");
     }
     if (Number.isFinite(credShown.until)) {
       window.clearTimeout(credTimer);
@@ -2351,14 +2239,14 @@ function warnNow(hooks: OutHooks): FloatOut | null {
     };
     return { out: credOut(cred, () => credDone(cred, true), () => credDone(cred, false), hold), tell: null };
   }
-  if (obsSaid && Date.now() < obsSaid.until) {
-    const { item } = obsSaid;
+  if (isle.obsSaid && Date.now() < isle.obsSaid.until) {
+    const { item } = isle.obsSaid;
     const go = (): void => {
-      obsSaid = null;
+      isle.obsSaid = null;
       openOn("notes");
     };
     return { out: obsOut(item, go, { ...hooks, fold: () => {
-      obsSaid = null;
+      isle.obsSaid = null;
       render();
     } }), tell: null };
   }
@@ -2378,18 +2266,18 @@ function drawFloats(fl: FloatOut | null, mode: "folded" | "peek" | "card", node:
   if (fl?.out.who === "mascot") mascotOut(mascotEl, wasAt, fl.tell);
   else if (mascotAway(mascotEl)) mascotHome(mascotEl, here);
   showOut(fl?.out ?? null, seatEl);
-  miniOut(mode === "peek" && mini ? musicMini(goToMusic) : null, node.querySelector(".music-wing"));
+  miniOut(mode === "peek" && isle.mini ? musicMini(goToMusic) : null, node.querySelector(".music-wing"));
   const idleLeft = Math.max(0, (idleUntil() ?? 0) - Date.now());
   const seatNow = (): Element | null => root.querySelector(".mascot-seat");
-  if (seatEl && sayNext) speak(sayNext, seatNow, true);
+  if (seatEl && isle.sayNext) speak(isle.sayNext, seatNow, true);
   else if (seatEl && idle && idleLeft > 0) {
     // Its line under it, in the island; a little hop as it says it.
     speak(idle, seatNow, false, idleLeft);
     if (idleNew) moveNow("pip");
-    window.clearTimeout(idleTimer);
-    idleTimer = window.setTimeout(render, idleLeft + 30);
+    window.clearTimeout(isle.idleTimer);
+    isle.idleTimer = window.setTimeout(render, idleLeft + 30);
   }
-  sayNext = null;
+  isle.sayNext = null;
   // The camera stays in the middle (21/12): the island moves by half what its wings differ.
   const left = node.querySelector<HTMLElement>(".cutout-left")?.offsetWidth ?? 0;
   const right = node.querySelector<HTMLElement>(".cutout-right")?.offsetWidth ?? 0;
@@ -2421,7 +2309,7 @@ function smallPeek(): HTMLElement {
 
 /** Who runs, by its title, in the small island's peek: its line and, whole, its title; none, nobody. */
 function smallRunning(): [string, string] | null {
-  const chats = byStart(snapshot.sessions.filter((s) => s.state === "working" || s.state === "thinking"));
+  const chats = byStart(isle.snapshot.sessions.filter((s) => s.state === "working" || s.state === "thinking"));
   const names = chats.map((s) => `${s.cwd?.split(/[\\/]/).filter(Boolean).at(-1) ?? agentName(s.key.agent)} · ${s.prompt ?? sessionLabel(s)}`);
   const bot = jiraBusy();
   if (bot) names.push(`${t("tabs.jira")} · ${bot.ask}`);
@@ -2437,7 +2325,7 @@ function smallRunning(): [string, string] | null {
  * of their first step. `false` when that is not enough.
  */
 function smallStepsInPlace(): boolean {
-  if (away || !smallNow() || position !== "top" || (drawnMode !== "peek" && drawnMode !== "folded") || modeNow() !== drawnMode) return false;
+  if (isle.away || !smallNow() || isle.position !== "top" || (drawnMode !== "peek" && drawnMode !== "folded") || modeNow() !== drawnMode) return false;
   if (drawnMode === "peek") {
     const line = root.querySelector<HTMLElement>(".peek--small > .peek-running");
     const say = smallRunning();
@@ -2448,7 +2336,7 @@ function smallStepsInPlace(): boolean {
     }
   }
   for (const box of root.querySelectorAll<HTMLElement>(".notch .tiny-run[data-run]")) {
-    const session = snapshot.sessions.find((s) => sessionKey(s) === box.dataset.run);
+    const session = isle.snapshot.sessions.find((s) => sessionKey(s) === box.dataset.run);
     const tag = box.firstElementChild;
     if (!session || !(tag instanceof HTMLElement)) continue;
     const fresh = sessionCritter(session, chatNumber(session), undefined, 11);
@@ -2472,19 +2360,19 @@ function backIn(mascotEl: Element): HTMLElement {
 
 /** A conversation's number under its guide, as the sidebar counts it: its critter's shape. */
 function chatNumber(session: SessionView): number {
-  return byUrgency(snapshot.sessions, toneOf).filter((s) => s.key.agent === session.key.agent).findIndex((s) => sessionKey(s) === sessionKey(session)) + 1;
+  return byUrgency(isle.snapshot.sessions, toneOf).filter((s) => s.key.agent === session.key.agent).findIndex((s) => sessionKey(s) === sessionKey(session)) + 1;
 }
 
 /** A conversation's card with its critter out beside it, once per card (19/12). */
 function cardTeller(approval: PendingApproval, card: HTMLElement): HTMLElement {
   const { agent, session_id } = approval.session;
-  const session = snapshot.sessions.find((s) => s.key.agent === agent && s.key.session_id === session_id);
+  const session = isle.snapshot.sessions.find((s) => s.key.agent === agent && s.key.session_id === session_id);
   const who = session ? sessionCritter(session, chatNumber(session), undefined, 33) : critter(guideKind(agent), "wait", agentColor(agent), 33, 0, seedOf(agent));
-  const fresh = cardOut !== approval.request_id;
-  cardOut = approval.request_id;
+  const fresh = isle.cardOut !== approval.request_id;
+  isle.cardOut = approval.request_id;
   return outCard(who, card, fresh, () => {
     // Not now (20/12): it keeps waiting, in Início and its conversation; the pointer on the island brings it back.
-    for (const pending of snapshot.approvals) dismissed.add(pending.request_id);
+    for (const pending of isle.snapshot.approvals) dismissed.add(pending.request_id);
     foldNow();
     render();
   });
@@ -2508,8 +2396,8 @@ function talkLine(small = false): HTMLElement {
     onSubmit: () => void talk(),
     // Esc clears the line and closes the talk; the conversation stays (23/12).
     onEscape: closeTalk,
-  }, talkFocus);
-  talkFocus = false;
+  }, isle.talkFocus);
+  isle.talkFocus = false;
   fitTalk(field);
   const send = button("btn btn-neutral peek-send", "↵", () => void talk());
   send.title = t("ask.send");
@@ -2550,7 +2438,7 @@ const talkActions: TalkActions = {
   redraw: () => render(),
   say: (text) => {
     if (!floatsNow()) return false;
-    sayNext = text;
+    isle.sayNext = text;
     foldNow();
     render();
     return true;
@@ -2576,14 +2464,14 @@ const talkActions: TalkActions = {
   clean: () => goToCleanup("disk"),
   toast,
   pr: (number, approve) => {
-    const pull = number === null ? undefined : (github?.enabled ? shownAccounts(github.accounts) : []).flatMap(({ summary }) => [...summary.review_requests, ...summary.mine]).find((p) => p.number === number);
+    const pull = number === null ? undefined : (isle.github?.enabled ? shownAccounts(isle.github.accounts) : []).flatMap(({ summary }) => [...summary.review_requests, ...summary.mine]).find((p) => p.number === number);
     if (pull) openPull(pull.url);
     else openOn("prs");
     if (approve) toast(t(pull ? "talk.approvePr" : "talk.approvePrs"));
   },
   open: (page) => (page === "ferlo" ? openFerlo() : openOn(page)),
   onTest,
-  pulls: () => (github?.enabled ? shownAccounts(github.accounts) : []).flatMap(({ summary }) => [...summary.mine, ...summary.review_requests]),
+  pulls: () => (isle.github?.enabled ? shownAccounts(isle.github.accounts) : []).flatMap(({ summary }) => [...summary.mine, ...summary.review_requests]),
   openPull: (url) => openPull(url),
   openSettings: (page) => void settingsAt(page),
   openAgent: (id) => {
@@ -2595,13 +2483,13 @@ const talkActions: TalkActions = {
     spotRule(rule);
     openOn("agents");
   },
-  around: () => snapshot.sessions.slice(0, AROUND).map((s) => {
+  around: () => isle.snapshot.sessions.slice(0, AROUND).map((s) => {
     const mins = Math.max(0, Math.round((Date.now() - s.last_event_ms) / 60_000));
     const folder = s.cwd?.split(/[\\/]/).filter(Boolean).at(-1) ?? "";
     return [agentName(s.key.agent), folder, s.state, `${mins} min ago`].filter(Boolean).join(" | ");
   }),
   pull: (number) => {
-    for (const { login, summary } of github?.enabled ? shownAccounts(github.accounts) : []) {
+    for (const { login, summary } of isle.github?.enabled ? shownAccounts(isle.github.accounts) : []) {
       const pull = summary.mine.find((p) => p.number === number) ?? summary.review_requests.find((p) => p.number === number);
       if (pull) return { pull, login, mine: summary.mine.includes(pull) };
     }
@@ -2618,7 +2506,7 @@ async function talk(): Promise<void> {
   talking = true;
   render();
   // A reminder, the music, a question: Ferlo's own, under the line; work is asked first (21/12), sent only on a click.
-  const handled = await hear(prompt, talkActions, talkModel === "none", files).catch(() => false);
+  const handled = await hear(prompt, talkActions, isle.talkModel === "none", files).catch(() => false);
   talking = false;
   if (handled) {
     attachSent("talk", files);
@@ -2632,7 +2520,7 @@ async function talk(): Promise<void> {
 async function toAgent(prompt: string, agent?: RequestAgent, field?: string, files: Attached[] = [], typed = ""): Promise<boolean> {
   if (talking) return false;
   talking = true;
-  const turn = ++talkTurn;
+  const turn = ++isle.talkTurn;
   render();
   const went = await askNow(prompt, requestsView(), sessionFolders(), agent, files, typed).finally(() => {
     talking = false;
@@ -2640,7 +2528,7 @@ async function toAgent(prompt: string, agent?: RequestAgent, field?: string, fil
   // What you wrote meanwhile stays for the next one; so does what the box could not take.
   if (field && went !== "kept" && fieldText(field).trim() === prompt) dropField(field);
   // A click elsewhere meanwhile: the island stays folded and the keys where they went (ADR 0006); the box keeps it for later.
-  if (turn !== talkTurn || went === "kept") {
+  if (turn !== isle.talkTurn || went === "kept") {
     render();
     return went === "sent";
   }
@@ -2651,7 +2539,7 @@ async function toAgent(prompt: string, agent?: RequestAgent, field?: string, fil
 
 /** The folders the agents at work are in: the box offers them. */
 function sessionFolders(): string[] {
-  return [...new Set(snapshot.sessions.map((s) => s.cwd).filter((c): c is string => Boolean(c)))];
+  return [...new Set(isle.snapshot.sessions.map((s) => s.cwd).filter((c): c is string => Boolean(c)))];
 }
 
 function panel(cards: HTMLElement[]): HTMLElement {
@@ -2678,8 +2566,8 @@ function openPhrase(phrase: Phrase): void {
 /** The open island: its sidebar and the section shown, the same size on each. */
 function drawOpen(shown: Section, waiting: Waiting): void {
   // Open, nobody is out: closed again, the mascot is simply back.
-  toldBy = null;
-  folded = null;
+  isle.toldBy = null;
+  isle.folded = null;
   // Open, it is told there: a line on Home, a strip elsewhere.
   jiraTold();
   setTurning(false);
@@ -2689,7 +2577,7 @@ function drawOpen(shown: Section, waiting: Waiting): void {
   quiet();
   // Told, and nothing to do about them: the day has them from now on.
   for (const map of [unseen, requestNotices]) for (const [key, notice] of map) if (!waits(notice)) map.delete(key);
-  tone = colorNow(activeNotices());
+  isle.tone = colorNow(activeNotices());
   const before = sizeBefore();
   const scrolled = scrollsNow();
   const nodes = openNodes(shown, waiting);
@@ -2697,7 +2585,7 @@ function drawOpen(shown: Section, waiting: Waiting): void {
   root.style.setProperty("--lit-since", `${litAt - Date.now()}ms`);
   // Settings' own node stays where it is: what is typed, picked or selected in it goes on.
   // So does the code beside a conversation (25/12): what you read or edit in it does not move.
-  const kept = view === "settings" || codeOpen() ? nodes.find((node) => node.parentElement?.parentElement === root) : undefined;
+  const kept = isle.view === "settings" || codeOpen() ? nodes.find((node) => node.parentElement?.parentElement === root) : undefined;
   if (kept) {
     const body = kept.parentElement!;
     const at = nodes.indexOf(kept);
@@ -2711,45 +2599,45 @@ function drawOpen(shown: Section, waiting: Waiting): void {
     const body = el("div", "open-body");
     body.append(...nodes);
     keepSelection(root, () => keepScroll(() => root.replaceChildren(body, gripNode()), scrolled));
-    if (view === "settings") settingsShown();
+    if (isle.view === "settings") settingsShown();
     // Opening, it comes in softly but at once: blank for a frame, the island seemed to blink (21/12).
     if (drawnMode !== "open" && !reducedMotion.matches) body.animate([{ opacity: 0.45 }, { opacity: 1 }], { duration: 220, easing: "ease-out" });
   }
   inStep(root.querySelector(".side"));
   if (!resizing) applySize();
   // Below in a long list you would not see it come, and a click outside puts it away.
-  const card = view === "agents" ? (cardsInOrder()[0]?.request_id ?? null) : null;
+  const card = isle.view === "agents" ? (cardsInOrder()[0]?.request_id ?? null) : null;
   if (card !== null && card !== cardOnTop) root.querySelector(".main")?.scrollTo(0, 0);
   cardOnTop = card;
   // What a click led to comes into view (#255).
-  if (scrollToLit) {
-    scrollToLit = false;
+  if (isle.scrollToLit) {
+    isle.scrollToLit = false;
     // The most inner one: a comment's box, in its pull request's row.
     [...root.querySelectorAll(".lit")].at(-1)?.scrollIntoView({ block: "nearest" });
   }
-  if (scrollToPull) {
-    scrollToPull = false;
-    [...root.querySelectorAll<HTMLElement>(".pr-group")].find((row) => row.dataset.url === prOpen)?.scrollIntoView({ block: "nearest" });
+  if (isle.scrollToPull) {
+    isle.scrollToPull = false;
+    [...root.querySelectorAll<HTMLElement>(".pr-group")].find((row) => row.dataset.url === isle.prOpen)?.scrollIntoView({ block: "nearest" });
   }
-  if (scrollToFocus) {
-    scrollToFocus = false;
-    for (const card of root.querySelectorAll<HTMLElement>(".atl-card")) if (card.dataset.url === focus) card.scrollIntoView({ block: "nearest" });
+  if (isle.scrollToFocus) {
+    isle.scrollToFocus = false;
+    for (const card of root.querySelectorAll<HTMLElement>(".atl-card")) if (card.dataset.url === isle.focus) card.scrollIntoView({ block: "nearest" });
   }
-  setClock(!away && root.querySelector("[data-since]") !== null);
+  setClock(!isle.away && root.querySelector("[data-since]") !== null);
   askDrawn();
   fieldsDrawn();
   historyDrawn();
   // Answer from Home: once its history shows the reply box, the keys go there, after the history's own "‹ All".
-  const reply = replyAt > Date.now() - REPLY_MS ? root.querySelector<HTMLElement>(".hist-reply .box-field") : null;
+  const reply = isle.replyAt > Date.now() - REPLY_MS ? root.querySelector<HTMLElement>(".hist-reply .box-field") : null;
   if (reply) {
-    replyAt = 0;
+    isle.replyAt = 0;
     queueMicrotask(() => reply.focus({ preventScroll: true }));
   }
-  shellDrawn(view === "terminal" || (view === "agents" && codeTerminal()));
-  if (view === "agents") codeDrawn();
-  if (view === "jira") jiraDrawn(root.querySelector(".main"));
+  shellDrawn(isle.view === "terminal" || (isle.view === "agents" && codeTerminal()));
+  if (isle.view === "agents") codeDrawn();
+  if (isle.view === "jira") jiraDrawn(root.querySelector(".main"));
   docDrawn(root);
-  musicDrawn(view === "music" || view === "notices" ? root : null, away);
+  musicDrawn(isle.view === "music" || isle.view === "notices" ? root : null, isle.away);
   void fitWindowToContent(before);
 }
 
@@ -2761,15 +2649,15 @@ function drawOpen(shown: Section, waiting: Waiting): void {
  */
 function mascotNode(): Element {
   // Each design as big as the prototype's, whatever its drawing's shape (21/12).
-  const width = islandWidth(mascot, MASCOT_SIZE[mascotSize].width / 30);
-  const svg = livelyMascot(mascot, width);
+  const width = islandWidth(isle.mascot, MASCOT_SIZE[mascotSize].width / 30);
+  const svg = livelyMascot(isle.mascot, width);
   // On the small island it fits its wing (21/12): a wide design (the robot, 40) ran over who runs and the cover.
   // The cube takes only its middle (mascot.css): it fits as it is.
-  root.style.setProperty("--seat-zoom", String(Math.min(1, (smallWing() - 2) / (mascot === "cube" ? width * CUBE_SEAT : width))));
+  root.style.setProperty("--seat-zoom", String(Math.min(1, (smallWing() - 2) / (isle.mascot === "cube" ? width * CUBE_SEAT : width))));
   const node: Element = svg ?? el("span", "brand-dot");
-  if (bounce) {
-    const { tone: color, good } = bounce;
-    bounce = null;
+  if (isle.bounce) {
+    const { tone: color, good } = isle.bounce;
+    isle.bounce = null;
     if (svg) react(color, good);
     else node.classList.add("bounce");
   }
@@ -2779,13 +2667,13 @@ function mascotNode(): Element {
 
 /** The box open over Agents' list (#263), not over a conversation's history. */
 function showBox(): void {
-  justSent = null;
+  isle.justSent = null;
   if (historyOpen()) closeHistory(false);
   openOn("agents");
 }
 
 /** The conversation of the request the box just sent: Claude Code's takes the request's id until its session is told. */
-const justSession = (): string | null => (justSent ? (requestById(justSent)?.session ?? justSent) : null);
+const justSession = (): string | null => (isle.justSent ? (requestById(isle.justSent)?.session ?? isle.justSent) : null);
 
 /**
  * A click outside folds the island, cards included (the notch stays amber
@@ -2798,12 +2686,12 @@ function foldAway(): void {
   const written = [...root.querySelectorAll<HTMLTextAreaElement>(".main textarea")].some((field) => field.value.trim() !== "" || attached(field.dataset.attach ?? "").length > 0);
   if (pinned && staysOpen(chatOpen(), chatAnswering(), written || codeUnsaved())) return;
   // Writing in the peek ends with a click elsewhere (19/12): the peek goes, what you wrote waits for the next one.
-  talkTurn++;
+  isle.talkTurn++;
   if (talkHeld() && document.activeElement instanceof HTMLElement) document.activeElement.blur();
-  if (hovered && !pointerIn) setHovered(false);
+  if (isle.hovered && !pointerIn) setHovered(false);
   closeAsk();
-  justSent = null;
-  if (snapshot.approvals.length === 0 && !pinned) return;
+  isle.justSent = null;
+  if (isle.snapshot.approvals.length === 0 && !pinned) return;
   foldCards();
   foldNow();
   render();
@@ -2812,7 +2700,7 @@ function foldAway(): void {
 /** "Minimize" (27/12): the same, from any screen, even a chat in use; an answer on its way goes on, and the next open comes back here. */
 function minimize(): void {
   // What was just sent to an agent does not open it again by itself (ADR 0006).
-  talkTurn++;
+  isle.talkTurn++;
   closeAsk();
   foldCards();
   minimized = true;
@@ -2823,36 +2711,36 @@ function minimize(): void {
 /** The cards in sight fold with the island. */
 function foldCards(): void {
   // A card in another section was not seen: folded, the island grows into it.
-  if (view === null || view === "agents") for (const approval of snapshot.approvals) dismissed.add(approval.request_id);
+  if (isle.view === null || isle.view === "agents") for (const approval of isle.snapshot.approvals) dismissed.add(approval.request_id);
   // Under an agent's card a reminder was not in sight: it comes once that one is answered.
-  if (view !== null || snapshot.approvals.length === 0) {
+  if (isle.view !== null || isle.snapshot.approvals.length === 0) {
     // One under the other: what was in sight folds, the next one comes.
-    if (jiraUp() && (view === null || view === "jira")) foldJira();
+    if (jiraUp() && (isle.view === null || isle.view === "jira")) foldJira();
     else foldReminders(render);
   }
 }
 
 /** All reads again until it lists the conversation just started, so it comes at its top (#263): once it has one (waiting its turn, it has none), and not once it ended. */
 function listJustSent(): void {
-  const record = justSent ? requestById(justSent) : undefined;
+  const record = isle.justSent ? requestById(isle.justSent) : undefined;
   if (record?.session && record.state === "running" && !isListed(record.session)) staleAll();
 }
 
 function setHovered(inside: boolean): void {
-  if (!inside) hoverTurn++;
+  if (!inside) isle.hoverTurn++;
   pointerIn = inside;
   restSoon();
   // Its grip held, it stays open though the pointer leaves it (#221).
   if (!inside && resizing) return;
   // Moved by hand, it opens once the pointer comes back to it (#184).
   if (inside && (press?.dragging || Date.now() < droppedUntil)) return;
-  window.clearTimeout(hideTimer);
-  hideTimer = undefined;
+  window.clearTimeout(isle.hideTimer);
+  isle.hideTimer = undefined;
   if (inside) {
     // Come in over a balloon: the island breathes once the pointer is on it (21/12).
-    if (!hovered && (fitting() || floatShown())) void openWhenOver();
-    else if (!hovered) {
-      hovered = true;
+    if (!isle.hovered && (fitting() || floatShown())) void openWhenOver();
+    else if (!isle.hovered) {
+      isle.hovered = true;
       // Come in on the small island's cover: its mini player at once (21/12).
       if (pointerFresh() && pointerSeen && over(".notch .music-wing", pointerSeen)) showMini();
       render();
@@ -2860,39 +2748,35 @@ function setHovered(inside: boolean): void {
     }
     return;
   }
-  if (!hovered) return;
+  if (!isle.hovered) return;
   // One short timer, only after the pointer left: brushing past the edge
   // must not fold the island, and a folded island runs no timers at all.
-  const turn = hoverTurn;
+  const turn = isle.hoverTurn;
   const check = async (): Promise<void> => {
     // The system says "left" when the window changes size under a still pointer (21/12):
     // folded only once the pointer is really off what is drawn, looked at again until it is.
     const at = await api.islandPointer().catch(() => null);
-    if (pointerIn || turn !== hoverTurn || !hovered) return;
+    if (pointerIn || turn !== isle.hoverTurn || !isle.hovered) return;
     if (at && overDrawn(at)) {
-      hideTimer = window.setTimeout(() => void check(), HIDE_DELAY_MS);
+      isle.hideTimer = window.setTimeout(() => void check(), HIDE_DELAY_MS);
       return;
     }
-    hideTimer = undefined;
-    hovered = false;
-    mini = false;
+    isle.hideTimer = undefined;
+    isle.hovered = false;
+    isle.mini = false;
     // Opened by a click, it stays as it is.
     if (modeNow() !== "open") render();
   };
-  hideTimer = window.setTimeout(() => void check(), HIDE_DELAY_MS);
+  isle.hideTimer = window.setTimeout(() => void check(), HIDE_DELAY_MS);
 }
 
 /** The window is on its way to another size: it may hold more than is drawn. */
 const fitting = (): boolean => morph !== undefined || asking.length > 0;
-/** The look at the pointer under way: a newer one, or a fold, ends it. */
-let watchTurn = 0;
 /** About three seconds of looks after the window fits. */
 const AFTER_LOOKS = 15;
 /** Where the web view last saw the pointer, where it sees it (not in the macOS panel, never key): when the system cannot say. */
 let pointerSeen: [number, number] | null = null;
 let pointerSeenAt = 0;
-/** The pointer's comings and goings: a look at where it came in, answered after it left or the island folded, opens nothing. */
-let hoverTurn = 0;
 /** Seen just now: where the pointer comes in, not where it was last time. */
 const pointerFresh = (): boolean => Date.now() - pointerSeenAt < 400;
 function seePointer(at: [number, number]): void {
@@ -2916,14 +2800,14 @@ let coverTurn = 0;
 async function watchCover(): Promise<void> {
   const turn = ++coverTurn;
   let left = 0;
-  while (turn === coverTurn && hovered && smallNow() && musicWingKey() && modeNow() !== "open") {
+  while (turn === coverTurn && isle.hovered && smallNow() && musicWingKey() && modeNow() !== "open") {
     await new Promise((resolve) => setTimeout(resolve, COVER_LOOK_MS));
-    const at = turn === coverTurn && hovered ? await api.islandPointer().catch(() => null) : null;
-    if (at === null || turn !== coverTurn || !hovered) continue;
+    const at = turn === coverTurn && isle.hovered ? await api.islandPointer().catch(() => null) : null;
+    if (at === null || turn !== coverTurn || !isle.hovered) continue;
     const cover = over(".notch .music-wing", at);
-    if (!mini && cover) showMini();
+    if (!isle.mini && cover) showMini();
     // On the rest of the pill for two looks: it goes. Passing by on the way to it, it stays.
-    left = mini && !cover && over(".notch", at) ? left + 1 : 0;
+    left = isle.mini && !cover && over(".notch", at) ? left + 1 : 0;
     if (left > 1) hideMini();
   }
 }
@@ -2935,15 +2819,15 @@ const COVER_LOOK_MS = 150;
  * Then the window is the island, and the system tells when the pointer comes to it.
  */
 async function openWhenOver(): Promise<void> {
-  const turn = ++watchTurn;
-  const still = (): boolean => turn === watchTurn && pointerIn && !hovered && !press?.dragging && Date.now() >= droppedUntil;
+  const turn = ++isle.watchTurn;
+  const still = (): boolean => turn === isle.watchTurn && pointerIn && !isle.hovered && !press?.dragging && Date.now() >= droppedUntil;
   // Once the window fits, a few more slow looks: the system may not say the pointer left and came back.
   let after = -1;
   while (still() && after < AFTER_LOOKS) {
     const at = (await api.islandPointer().catch(() => null)) ?? pointerSeen;
     if (!still()) return;
     if (at === null || overDrawn(at)) {
-      hovered = true;
+      isle.hovered = true;
       render();
       void watchCover();
       return;
@@ -2967,9 +2851,9 @@ const talkHeld = (): boolean => document.hasFocus() && document.activeElement in
 
 /** A click on the island keeps it open until a click outside, and takes the keys (#255); the box, open, keeps them. True when it took them. */
 function pinByClick(): boolean {
-  if (folded !== null || askOpen()) return false;
+  if (isle.folded !== null || askOpen()) return false;
   setPinned(true);
-  pinnedByItself = false;
+  isle.pinnedByItself = false;
   holdKeys("click", true);
   return true;
 }
@@ -3019,7 +2903,7 @@ function tinyRunning(bot: JiraItem | null): Element[] {
     box.append(node);
     return box;
   };
-  const chats = byStart(snapshot.sessions.filter((s) => s.state === "working" || s.state === "thinking"));
+  const chats = byStart(isle.snapshot.sessions.filter((s) => s.state === "working" || s.state === "thinking"));
   const all: (() => Element)[] = [
     ...chats.map((s) => () => tiny(sessionKey(s), sessionCritter(s, chatNumber(s), undefined, 11))),
     // The bots show their filhote (P:4830).
@@ -3078,7 +2962,7 @@ function seat(mascotEl: Element, badge: HTMLElement | null): HTMLElement {
 
 /** Under the small island's pointer: who runs, said in a line (their icons are up beside the mascot, 20/12), and Atlantis running. */
 function workRow(): HTMLElement | null {
-  const chats = byStart(snapshot.sessions.filter((s) => s.state === "working" || s.state === "thinking"));
+  const chats = byStart(isle.snapshot.sessions.filter((s) => s.state === "working" || s.state === "thinking"));
   const names = chats.map((s) => `${s.cwd?.split(/[\\/]/).filter(Boolean).at(-1) ?? agentName(s.key.agent)} · ${sessionLabel(s)}`);
   const nodes: HTMLElement[] = [];
   if (names.length > 0) {
@@ -3096,17 +2980,17 @@ function workRow(): HTMLElement | null {
 /** The pointer on the small island's cover: the mini player opens under it. */
 function showMini(): void {
   // Something written to Ferlo in the talk, or an Undo under it: the pointer passing over the cover leaves them where they are.
-  if (mini || undoInTalk() || (talkOpen && (fieldText("talk").trim() !== "" || attached("talk").length > 0))) return;
+  if (isle.mini || undoInTalk() || (isle.talkOpen && (fieldText("talk").trim() !== "" || attached("talk").length > 0))) return;
   // From the talk, the island keeps its width: the cover stays under the pointer (21/12).
-  miniWide = talkOpen;
-  mini = true;
-  if (hovered) render();
+  isle.miniWide = isle.talkOpen;
+  isle.mini = true;
+  if (isle.hovered) render();
   else setHovered(true);
 }
 
 function hideMini(): void {
-  if (!mini) return;
-  mini = miniWide = false;
+  if (!isle.mini) return;
+  isle.mini = isle.miniWide = false;
   if (drawnMode === "peek") render();
 }
 
@@ -3116,17 +3000,17 @@ function sessionLabel(session: SessionView): string {
 
 /** A ready update's pill (#265), never offered over a card: restarting would drop the agent's waiting request. */
 function updatePills(): HTMLElement[] {
-  if (cardIds().length > 0 || updates?.state !== "ready") return [];
-  return [updatePill(updates, runningChats().length, updateClicked, () => void api.updatesWait(false).catch(() => { /* Still waiting: the × stays. */ }))];
+  if (cardIds().length > 0 || isle.updates?.state !== "ready") return [];
+  return [updatePill(isle.updates, runningChats().length, updateClicked, () => void api.updatesWait(false).catch(() => { /* Still waiting: the × stays. */ }))];
 }
 
 /** The question has something to ask about: a ready update, no card first, and conversations or the Terminal it would stop. */
-const updateAskable = (): boolean => updates?.state === "ready" && cardIds().length === 0 && (runningChats().length > 0 || shellLive());
+const updateAskable = (): boolean => isle.updates?.state === "ready" && cardIds().length === 0 && (runningChats().length > 0 || shellLive());
 
 /** The update pill's click: over the island's own conversations, or its Terminal, it asks first, on your click; else the update screen. */
 function updateClicked(): void {
   if (updateAskable()) {
-    updateAsk = true;
+    isle.updateAsk = true;
     openOn("notices");
     return;
   }
@@ -3135,7 +3019,7 @@ function updateClicked(): void {
 
 /** Asked by Rust (#265): Settings' Update and restart, or a conversation that started as the pill was clicked. */
 function askBeforeUpdating(): void {
-  updateAsk = true;
+  isle.updateAsk = true;
   openByItself();
 }
 
@@ -3143,13 +3027,13 @@ function askBeforeUpdating(): void {
 function openByItself(): void {
   if (!pinned) {
     setPinned(true);
-    pinnedByItself = true;
+    isle.pinnedByItself = true;
   }
   openOn("notices", false);
 }
 
 function updateAnswered(): void {
-  updateAsk = false;
+  isle.updateAsk = false;
   unpinOwn();
 }
 
@@ -3174,11 +3058,11 @@ function updateQuestionBox(): HTMLElement {
 
 /** Opened by itself, the island lets go once what it opened for is closed: it folds once the pointer leaves. */
 function unpinOwn(): void {
-  if (pinnedByItself && !steps && !updateAsk) setPinned(false);
+  if (isle.pinnedByItself && !isle.steps && !isle.updateAsk) setPinned(false);
 }
 
 /** The cards as they came, the one a line led to first. */
-const cardsInOrder = (): PendingApproval[] => [...snapshot.approvals].sort((a, b) => Number(b.request_id === cardFirst) - Number(a.request_id === cardFirst));
+const cardsInOrder = (): PendingApproval[] => [...isle.snapshot.approvals].sort((a, b) => Number(b.request_id === cardFirst) - Number(a.request_id === cardFirst));
 
 /** One card at a time; the ones after it wait in view below. "Rule saved" stays a moment on top (#256). */
 function cardsInView(): HTMLElement[] {
@@ -3186,8 +3070,8 @@ function cardsInView(): HTMLElement[] {
   const top = note ? [note] : [];
   const [first, ...rest] = cardsInOrder();
   if (!first) return top;
-  const asker = snapshot.sessions.find((s) => s.key.agent === first.session.agent && s.key.session_id === first.session.session_id);
-  const card = first.questions.length > 0 ? questionCard(first, render) : approvalCard(first, mascot, render, asker ? chatName(asker) : "");
+  const asker = isle.snapshot.sessions.find((s) => s.key.agent === first.session.agent && s.key.session_id === first.session.session_id);
+  const card = first.questions.length > 0 ? questionCard(first, render) : approvalCard(first, isle.mascot, render, asker ? chatName(asker) : "");
   return rest.length === 0 ? [...top, card] : [...top, card, nextUp(rest)];
 }
 
@@ -3220,7 +3104,7 @@ const besidesSteps = (of: Snapshot): string => {
 /** Home open, and only steps came: what each running one does changes in place (21/12). */
 function homeStepsInPlace(): boolean {
   for (const row of root.querySelectorAll<HTMLElement>(".home-run[data-run]")) {
-    const session = snapshot.sessions.find((s) => sessionKey(s) === row.dataset.run);
+    const session = isle.snapshot.sessions.find((s) => sessionKey(s) === row.dataset.run);
     const small = row.querySelector(".say-text > small");
     if (!session || !small) return false;
     const doing = agentWords(session).doing;
@@ -3250,7 +3134,7 @@ function stepsInPlace(): boolean {
 function guideFacesInPlace(): void {
   for (const face of root.querySelectorAll<HTMLElement>(".model-face[data-guide]")) {
     const id = face.dataset.guide ?? "";
-    const now = guideState(snapshot.sessions.filter((s) => !isTaken(s) && guideOf(s) === id).map(lookOf));
+    const now = guideState(isle.snapshot.sessions.filter((s) => !isTaken(s) && guideOf(s) === id).map(lookOf));
     if (face.classList.contains(`model-face--${now}`)) continue;
     const fresh = guideIcon(id, now, Number.parseFloat(face.style.getPropertyValue("--size")) || undefined);
     if (face.hasAttribute("aria-hidden")) fresh.setAttribute("aria-hidden", "true");
@@ -3259,7 +3143,7 @@ function guideFacesInPlace(): void {
 }
 
 /** Who works now, for the open island's top line. */
-const atWorkNow = (): number => snapshot.sessions.filter((s) => s.state === "working" || s.state === "thinking").length;
+const atWorkNow = (): number => isle.snapshot.sessions.filter((s) => s.state === "working" || s.state === "thinking").length;
 
 /** "● 4 waiting for you · 3 working", or "● all good". */
 function statusLine(waiting: Waiting): HTMLElement {
@@ -3278,10 +3162,10 @@ function statusLine(waiting: Waiting): HTMLElement {
 function openNodes(shown: Section, waiting: Waiting): HTMLElement[] {
   // Folded again, the tiny icons pop in again.
   tinyShown.clear();
-  const accounts = github?.enabled ? shownAccounts(github.accounts) : [];
+  const accounts = isle.github?.enabled ? shownAccounts(isle.github.accounts) : [];
   const reviews = reviewsNow();
   const mine = accounts.reduce((n, { summary }) => n + Math.max(summary.mine_total, summary.mine.length), 0);
-  const shownNow = snapshot.sessions.filter((s) => !isTaken(s));
+  const shownNow = isle.snapshot.sessions.filter((s) => !isTaken(s));
   const agents: SideItem = { id: "agents", count: shownNow.filter((s) => critterState(s) === "wait").length, tone: "amber", live: shownNow.some((s) => s.state === "working" || s.state === "thinking") };
   // Tasks and Notes over the work's title, then Agents, PRs, Atlantis and Jira (21/12).
   const top: SideItem[] = [{ id: "tasks", count: tasksNow().tasks.filter((task) => task.when === "late" || task.when === "today").length }, { id: "notes", count: notesCount() }];
@@ -3295,12 +3179,12 @@ function openNodes(shown: Section, waiting: Waiting): HTMLElement[] {
   if (!agentsFolded()) agents.under = agentsBox(agentsKit(), shown === "agents");
   // Its section gone (GitHub turned off, say): Home, always there.
   const section = shown === "notices" || shown === "ferlo" || shown === "terminal" || shown === "cleanup" || ((shown === "catalog" || isNewSection(shown)) && onTest()) || shown === "settings" || (shown === "music" && musicThere()) || [...top, ...work].some((item) => item.id === shown) ? shown : "notices";
-  view = section;
+  isle.view = section;
   const over: HTMLElement[] = [];
   // What happened is seen on its own page (19/12).
-  if (section === "notices") homeAt = homeFeed() ? Date.now() : homeAt;
-  else if (cameFrom && cameFrom !== section) {
-    const to = cameFrom;
+  if (section === "notices") isle.homeAt = homeFeed() ? Date.now() : isle.homeAt;
+  else if (isle.cameFrom && isle.cameFrom !== section) {
+    const to = isle.cameFrom;
     over.push(keepFocus(button("main-back", `‹ ${t(`tabs.${to}`)}`, () => pick(to)), "main back"));
   }
   let body: HTMLElement;
@@ -3317,8 +3201,8 @@ function openNodes(shown: Section, waiting: Waiting): HTMLElement[] {
   else panelGone();
   // Drawn again while it comes in (what it reads arrives, a step), it goes on coming in from where it was:
   // without its motion, it showed whole at once, or blank for a frame first (22/12).
-  if (entering) enteredAt = performance.now();
-  entering = false;
+  if (isle.entering) enteredAt = performance.now();
+  isle.entering = false;
   const since = Math.round(performance.now() - enteredAt);
   body.classList.toggle("main--enter", since < ENTER_MS);
   if (since < ENTER_MS) body.style.setProperty("--enter-since", `${-since}ms`);
@@ -3339,7 +3223,7 @@ function openNodes(shown: Section, waiting: Waiting): HTMLElement[] {
       tools: [{ id: "terminal", live: shellLive() }, { id: "cleanup", say: cleanupSays() }],
       foot: musicThere() ? musicFoot(section === "music", () => pick("music")) : null,
       shown: section,
-      width: sideNow,
+      width: isle.sideNow,
       fixed: standing(),
       pick,
       dropped: render,
@@ -3357,13 +3241,13 @@ function sectionHead(section: "agents" | "prs" | "atlantis", about = t(`side.abo
   words.append(el("h2", undefined, t(`tabs.${section}`)), el("p", undefined, about));
   const head = el("div", "main-head");
   head.append(words);
-  if (section === "prs" && github?.enabled && github.accounts.some((a) => a.summary)) head.append(whoButton(render));
+  if (section === "prs" && isle.github?.enabled && isle.github.accounts.some((a) => a.summary)) head.append(whoButton(render));
   return head;
 }
 
 /** An agent stopped on a card, seen from a section that does not show it. */
 function stoppedLine(): HTMLElement[] {
-  const [first] = snapshot.approvals;
+  const [first] = isle.snapshot.approvals;
   if (!first) return [];
   const line = button("stopped", "", () => goToCards(first.request_id));
   line.append(...cardLine(first), el("span", "say-act", `${t("needs.answer")} ›`));
@@ -3399,10 +3283,10 @@ function pullItems(accounts: ReturnType<typeof shownAccounts>, reviews: ReturnTy
     writer: atlantisWriter,
     reader: readerOf,
     reviewer: reviewerOf,
-    shown: prOpen,
+    shown: isle.prOpen,
     toggle: (url) => {
-      prOpen = prOpen === url ? null : url;
-      scrollToPull = prOpen !== null;
+      isle.prOpen = isle.prOpen === url ? null : url;
+      isle.scrollToPull = isle.prOpen !== null;
       render();
     },
     notices: (url) => stand.filter((n) => n.github && pullOf(n.github.url) === url),
@@ -3414,7 +3298,7 @@ function pullItems(accounts: ReturnType<typeof shownAccounts>, reviews: ReturnTy
   };
   const mine = accounts.reduce((n, { summary }) => n + Math.max(summary.mine_total, summary.mine.length), 0);
   const ended = endedByDay(endedPulls(), Date.now());
-  const openBefore = ended.before.some((pull) => pull.url === prOpen);
+  const openBefore = ended.before.some((pull) => pull.url === isle.prOpen);
   // A click from elsewhere may lead to one of them: they stay open after it.
   if (openBefore) beforeShown = true;
   const endedList = (pulls: PullRequest[]): HTMLElement => endedRows(pulls, (pull) => merged.has(pull.url), actions);
@@ -3422,7 +3306,7 @@ function pullItems(accounts: ReturnType<typeof shownAccounts>, reviews: ReturnTy
   const merged = new Set(accounts.flatMap(({ summary }) => summary.approved_merged.map((p) => p.url)));
   const others = waiting.needs.flatMap((need) => need.notices).filter((n) => n.github && !isAtlantis(n) && !inPulls(n.github.url));
   return [
-    ...(github ? whoPanel(accounts.map(({ summary }) => summary), github.people, render) : []),
+    ...(isle.github ? whoPanel(accounts.map(({ summary }) => summary), isle.github.people, render) : []),
     el("div", "main-title", t("prs.review", reviews.count)),
     reviewRows(reviews.rows, reviews.more, actions),
     ...(others.length > 0 ? [el("div", "main-title", t("prs.others")), ...others.map((n) => noticeBox(n, boxActions, isLit(n.key)))] : []),
@@ -3431,7 +3315,7 @@ function pullItems(accounts: ReturnType<typeof shownAccounts>, reviews: ReturnTy
     ...(ended.today.length > 0 ? [el("div", "main-title", t("prs.endedToday", ended.today.length)), endedList(ended.today)] : []),
     ...(ended.before.length > 0 ? [foldLine(t("prs.endedBefore", ended.before.length), beforeShown, "before", () => {
       beforeShown = !beforeShown;
-      if (openBefore) prOpen = null;
+      if (openBefore) isle.prOpen = null;
     }), ...(beforeShown ? [endedList(ended.before)] : [])] : []),
     ...(listed.length > 0 ? [el("div", "main-title", t(listed.every((pull) => pull.author_bot) ? "prs.quietBots" : "prs.quiet", listed.length)), quietRows(listed, actions)] : []),
     ...(hidden.length > 0 ? [foldLine(t("prs.hidden", hidden.length), hiddenShown, "hidden", () => (hiddenShown = !hiddenShown)), ...(hiddenShown ? [quietRows(hidden, actions)] : [])] : []),
@@ -3462,8 +3346,8 @@ function homeItems(accounts: ReturnType<typeof shownAccounts>, reviews: ReturnTy
       redraw: render,
     });
   }
-  const runs = byUrgency(snapshot.sessions.filter((s) => s.state === "working" || s.state === "thinking" || toneOf(s) === "amber"), toneOf);
-  const asked = (s: SessionView): PendingApproval | undefined => snapshot.approvals.find((a) => a.session.agent === s.key.agent && a.session.session_id === s.key.session_id);
+  const runs = byUrgency(isle.snapshot.sessions.filter((s) => s.state === "working" || s.state === "thinking" || toneOf(s) === "amber"), toneOf);
+  const asked = (s: SessionView): PendingApproval | undefined => isle.snapshot.approvals.find((a) => a.session.agent === s.key.agent && a.session.session_id === s.key.session_id);
   const soon = agenda(tasksNow().tasks);
   const pulls = waiting.needs.filter((need) => need.lead.github).map((need) => need.key);
   const cards = [
@@ -3477,7 +3361,7 @@ function homeItems(accounts: ReturnType<typeof shownAccounts>, reviews: ReturnTy
       const folder = s.cwd?.split(/[\\/]/).filter(Boolean).at(-1) ?? agentName(s.key.agent);
       const waits = toneOf(s) === "amber";
       const open = (): void => {
-        cameFrom = "notices";
+        isle.cameFrom = "notices";
         acknowledgeSession(s);
         openConversation(s.key.agent, s.key.session_id);
       };
@@ -3491,7 +3375,7 @@ function homeItems(accounts: ReturnType<typeof shownAccounts>, reviews: ReturnTy
         small: waits ? t("home.waiting") : agentWords(s).doing,
         open,
         answer: card ? () => goToCards(card.request_id) : waits ? () => {
-          replyAt = s.request ? Date.now() : 0;
+          isle.replyAt = s.request ? Date.now() : 0;
           open();
         } : undefined,
       };
@@ -3502,18 +3386,18 @@ function homeItems(accounts: ReturnType<typeof shownAccounts>, reviews: ReturnTy
     const own = accounts.reduce((n, { summary }) => n + Math.max(summary.mine_total, summary.mine.length), 0);
     // The plans and applies going now that no notice told yet.
     const plans = atlantisNow.filter((w) => runsForYou(w) && !pulls.includes(w.pull.url)).map((w) => planLine(w.pull, () => {
-      cameFrom = "notices";
+      isle.cameFrom = "notices";
       openAtlantis(w.pull.url);
     }));
     cards.push(pullsCard([...waiting.lines.filter((line) => pulls.includes(line.key)), ...plans], reviews.count + own, () => pick("prs")));
   }
   return [
     homeHead(waiting.lines.length, now),
-    ...(!steps && linkDown ? [healthBanner("link", () => void api.linkTry().catch(() => { /* The next try comes anyway. */ }))] : []),
-    ...(!steps && !linkDown && (hooksInstalled === false || hooksOld) ? [healthBanner(hooksOld ? "old" : "deaf", () => void settingsAt("agents"))] : []),
-    ...(updateAsk ? [updateQuestionBox()] : []),
+    ...(!isle.steps && isle.linkDown ? [healthBanner("link", () => void api.linkTry().catch(() => { /* The next try comes anyway. */ }))] : []),
+    ...(!isle.steps && !isle.linkDown && (isle.hooksInstalled === false || isle.hooksOld) ? [healthBanner(isle.hooksOld ? "old" : "deaf", () => void settingsAt("agents"))] : []),
+    ...(isle.updateAsk ? [updateQuestionBox()] : []),
     ...updatePills(),
-    ...(steps ? [firstSteps()] : []),
+    ...(isle.steps ? [firstSteps()] : []),
     homeCards(cards),
     feedLink(news, render),
   ];
@@ -3527,7 +3411,7 @@ function sectionItems(section: Exclude<Section, "settings">, accounts: ReturnTyp
       // The card of the conversation open shows in it, not over it (20/12).
       const inChat = chatCards();
       // A conversation open is the page (21/12): no section head over it.
-      return [...reminderStrip(), ...(historyOpen() ? [] : [sectionHead(section)]), ...(inChat.length > 0 ? [] : cardsInView()), ...agentItems(snapshot.sessions.filter((s) => !isTaken(s)).length, inChat)];
+      return [...reminderStrip(), ...(historyOpen() ? [] : [sectionHead(section)]), ...(inChat.length > 0 ? [] : cardsInView()), ...agentItems(isle.snapshot.sessions.filter((s) => !isTaken(s)).length, inChat)];
     }
     case "prs":
       return [...stoppedLine(), ...reminderStrip(), sectionHead(section), ...pullItems(accounts, reviews, waiting)];
@@ -3539,7 +3423,7 @@ function sectionItems(section: Exclude<Section, "settings">, accounts: ReturnTyp
       return [...stoppedLine(), ...reminderStrip(), ...notesItems(noteActions)];
     case "atlantis": {
       const cards = atlantisCards();
-      return [...stoppedLine(), ...reminderStrip(), sectionHead(section, atlantisAbout(cards)), cards.length > 0 ? atlantisList(cards) : sectionEmpty(section, mascot)];
+      return [...stoppedLine(), ...reminderStrip(), sectionHead(section, atlantisAbout(cards)), cards.length > 0 ? atlantisList(cards) : sectionEmpty(section, isle.mascot)];
     }
     case "terminal":
       return [...stoppedLine(), ...reminderStrip(), ...shellItems()];
@@ -3561,7 +3445,7 @@ function sectionItems(section: Exclude<Section, "settings">, accounts: ReturnTyp
 }
 
 /** Each conversation on the board, by its id, as Now and a conversation open draw it. */
-const liveNow = (): Map<string, Live> => new Map(snapshot.sessions.map((s) => [s.key.session_id, { tone: toneOf(s), label: stateLabel(s.state), session: s, doing: agentWords(s).doing, face: () => sessionCritter(s, chatNumber(s), undefined, 33) }]));
+const liveNow = (): Map<string, Live> => new Map(isle.snapshot.sessions.map((s) => [s.key.session_id, { tone: toneOf(s), label: stateLabel(s.state), session: s, doing: agentWords(s).doing, face: () => sessionCritter(s, chatNumber(s), undefined, 33) }]));
 
 /** Agents: the box to start a conversation (#263), over the ones at work now or every conversation on this computer (#262); a conversation open in place of both (21/12). */
 function agentItems(count: number, inChat: HTMLElement[]): HTMLElement[] {
@@ -3569,7 +3453,7 @@ function agentItems(count: number, inChat: HTMLElement[]): HTMLElement[] {
   // A message from the box with no conversation yet, at the top of either list until it has one.
   const pending = pendingRecords().map((record) => {
     const row = pendingRow(record, stopRequest);
-    if (record.id === justSent) row.classList.add("agent-just");
+    if (record.id === isle.justSent) row.classList.add("agent-just");
     return row;
   });
   const live = liveNow();
@@ -3585,7 +3469,7 @@ function agentItems(count: number, inChat: HTMLElement[]): HTMLElement[] {
   if (agentsView() === "all") return [...boxHeld(), talkBox(kit, null), viewSwitch(count, render), ...pending, ...allItems(live, render, just)];
   const top = [...boxHeld(), talkBox(kit, null), viewSwitch(count, render), ...pending];
   // Failed, and its conversation is over: it has no row, only what it had to say.
-  const here = new Set(snapshot.sessions.map(sessionKey));
+  const here = new Set(isle.snapshot.sessions.map(sessionKey));
   top.push(...[...unseen.values()].filter((n) => n.tone === "red" && !here.has(n.key)).map((n) => noticeBox(n, boxActions, isLit(n.key))));
   // What waits for you, then each guide's conversations, three each (21/12); the rules last.
   return [...top, ...agentsList(kit)];
@@ -3604,11 +3488,11 @@ function chatCards(): HTMLElement[] {
 function agentsKit(): Kit {
   const bot = jiraBusy();
   return {
-    sessions: byUrgency(snapshot.sessions.filter((s) => !isTaken(s)), toneOf),
+    sessions: byUrgency(isle.snapshot.sessions.filter((s) => !isTaken(s)), toneOf),
     face: (session, i, size) => sessionCritter(session, i, undefined, size),
     tone: toneOf,
     // Its words change in place (#316): the click takes the session as it is then.
-    seen: (session) => acknowledgeSession(snapshot.sessions.find((s) => sessionKey(s) === sessionKey(session)) ?? session),
+    seen: (session) => acknowledgeSession(isle.snapshot.sessions.find((s) => sessionKey(s) === sessionKey(session)) ?? session),
     folders: sessionFolders(),
     box: showBox,
     jira: {
@@ -3712,12 +3596,12 @@ function dismissReview(id: string): void {
 /** Atlantis (#173): a card per pull request, one open. */
 function atlantisList(cards: Watched[]): HTMLElement {
   // A pick that left the list falls back to the first card; "" keeps them all closed.
-  const open = focus === "" ? null : cards.some((w) => w.pull.url === focus) ? focus : (cards[0]?.pull.url ?? null);
+  const open = isle.focus === "" ? null : cards.some((w) => w.pull.url === isle.focus) ? isle.focus : (cards[0]?.pull.url ?? null);
   const list = el("div", "atl-cards");
   const actions = {
     open: openLink,
     toggle: (url: string) => {
-      focus = url === open ? "" : url;
+      isle.focus = url === open ? "" : url;
       render();
     },
     redraw: render,
@@ -3817,7 +3701,7 @@ async function placeWindow(to: Size): Promise<void> {
   // A later ask came while this one waited: the window goes there instead.
   if (to !== asked) return;
   const from = windowSize;
-  if (from === undefined || !cornerMoves(position, from, to)) {
+  if (from === undefined || !cornerMoves(isle.position, from, to)) {
     await api.islandFit(to.width, to.height);
     windowSize = to;
     return;
@@ -3845,9 +3729,9 @@ let breathing = false;
 let breathRoom = false;
 let breathTimer: number | undefined;
 function breathe(): void {
-  const grown = drawnMode === "open" || miniWide || root.querySelector(".closed--grown, .side-grown") !== null;
+  const grown = drawnMode === "open" || isle.miniWide || root.querySelector(".closed--grown, .side-grown") !== null;
   // WebView2 blinks when a bottom corner's window grows (#301).
-  const on = hovered && !grown && !away && !reducedMotion.matches && !(WINDOWS && position.startsWith("bottom"));
+  const on = isle.hovered && !grown && !isle.away && !reducedMotion.matches && !(WINDOWS && isle.position.startsWith("bottom"));
   if (on === breathing) return;
   breathing = on;
   window.clearTimeout(breathTimer);
@@ -4017,7 +3901,7 @@ async function fitWindowToContent(before: Size | undefined, fromOpen = false): P
 // ---------------------------------------------------------------------------
 // First steps (#264)
 
-const stepsNow = (): Steps => ({ mascot, hooks: hooksInstalled, claude: onboarding, updates, updatesError, github });
+const stepsNow = (): Steps => ({ mascot: isle.mascot, hooks: isle.hooksInstalled, claude: onboarding, updates: isle.updates, updatesError, github: isle.github });
 const allDone = (): boolean => {
   const [done, of] = stepsDone(stepsNow());
   return done === of;
@@ -4052,7 +3936,7 @@ function firstSteps(): HTMLElement {
 function closeSteps(): void {
   window.clearTimeout(stepsTimer);
   stepsTimer = undefined;
-  steps = false;
+  isle.steps = false;
   onboarding = { phase: "closed" };
   unpinOwn();
   render();
@@ -4060,10 +3944,10 @@ function closeSteps(): void {
 
 async function refreshHooksStatus(): Promise<void> {
   try {
-    ({ installed: hooksInstalled, outdated: hooksOld } = await api.hooksStatus());
+    ({ installed: isle.hooksInstalled, outdated: isle.hooksOld } = await api.hooksStatus());
   } catch {
-    hooksInstalled = null; // unknown: do not nag
-    hooksOld = false;
+    isle.hooksInstalled = null; // unknown: do not nag
+    isle.hooksOld = false;
   }
 }
 
@@ -4073,7 +3957,7 @@ async function openOnboarding(): Promise<void> {
     if (preview.changes) onboarding = { phase: "review", preview };
     else {
       // Nothing to add: the hooks are there (put there outside Ferlo, or after the status was read).
-      hooksInstalled = true;
+      isle.hooksInstalled = true;
       onboarding = { phase: "closed" };
     }
   } catch (error) {
@@ -4091,7 +3975,7 @@ async function installHooks(token: string): Promise<void> {
   try {
     const result = await api.hooksInstall(token);
     onboarding = { phase: "done", backupPath: result.backup_path };
-    hooksInstalled = true;
+    isle.hooksInstalled = true;
   } catch (error) {
     onboarding = { phase: "error", message: String(error) };
   } finally {
@@ -4135,29 +4019,29 @@ async function start(): Promise<void> {
   await listen<ReplyTurn>(REPLY_EVENT, ({ payload }) => replyTurn(payload));
   await listen<boolean>(AWAY_EVENT, ({ payload }) => {
     awayChanged = true;
-    away = payload;
+    isle.away = payload;
     // Back to what came meanwhile: a napping mascot wakes for it (#145).
-    if (!away && (cardWhileAway || cameAway)) stir();
-    if (away) {
+    if (!isle.away && (isle.cardWhileAway || cameAway)) stir();
+    if (isle.away) {
       // The notch is drawn once more without the phrase, then waits. An
       // island left open by a click folds: open, every event redraws it (#51).
       quiet();
-      awayDrawn = false;
+      isle.awayDrawn = false;
       foldNow();
-    } else if (cardWhileAway) {
-      cardWhileAway = false;
+    } else if (isle.cardWhileAway) {
+      isle.cardWhileAway = false;
       // Back with an agent waiting: its card comes first, and rings once (#157).
-      if (cardIds().length > 0 && soundReady) playSound("amber");
+      if (cardIds().length > 0 && isle.soundReady) playSound("amber");
     }
     // Back: the first steps that waited for somebody to look open now (#264).
-    if (!away && stepsOwed && revealed) reveal();
+    if (!isle.away && isle.stepsOwed && revealed) reveal();
     render();
     // The reminders that came meanwhile (#307).
-    if (!away) void tasksTick();
+    if (!isle.away) void tasksTick();
   });
   // Before any notice is heard: one that comes while nobody looks is kept (#157).
   const awayAtLaunch = await api.awayNow().catch(() => false);
-  if (!awayChanged) away = awayAtLaunch;
+  if (!awayChanged) isle.away = awayAtLaunch;
   // The island starts hidden (index.html) and appears once this launch's
   // opening screen goes (#152); the event can come before the answer. That
   // screen waits for a click, a minute at most (#192), and Rust closes it
@@ -4173,14 +4057,14 @@ async function start(): Promise<void> {
       window.setTimeout(() => {
         document.body.classList.remove("arrive");
         // Landed: the first steps open now (#264).
-        if (stepsOwed) reveal();
+        if (isle.stepsOwed) reveal();
       }, 800);
       window.setTimeout(greet, 350);
     }
     reveal();
   });
   const { shown: opening, first } = await api.openingShown().catch(() => ({ shown: false, first: false }));
-  stepsOwed = first;
+  isle.stepsOwed = first;
   // A new install has nothing new to be told: its first steps show the island (22/12).
   if (first) void api.islandSetNewsSeen(NEWS_ID).catch(() => { /* Told at its first open, then. */ });
   if (!opening || openingDone) reveal();
@@ -4189,8 +4073,8 @@ async function start(): Promise<void> {
   await listen<GithubStatus>(GITHUB_EVENT, (event) => {
     githubChanged = true;
     // A redraw under the pointer can lose a click: only for a change.
-    const same = githubShown(github) === githubShown(event.payload);
-    github = event.payload;
+    const same = githubShown(isle.github) === githubShown(event.payload);
+    isle.github = event.payload;
     // A review sent leaves with its request (#91); a reply, with its comment (#261).
     keepReviews(reviewsAsked());
     keepReplies(repliesRead());
@@ -4205,7 +4089,7 @@ async function start(): Promise<void> {
       }
       // What you wrote meanwhile waited for it.
       replyQueuesGo((agent, session) => staleHistory(agent, session), render);
-      outsideQueuesGo(snapshot.sessions, render);
+      outsideQueuesGo(isle.snapshot.sessions, render);
     }
     render();
   });
@@ -4216,7 +4100,7 @@ async function start(): Promise<void> {
     const says = (): string => JSON.stringify([cleanupWarned(), payload.measuring ? "" : cleanupSays()]);
     const before = says();
     setCleanup(payload);
-    if (view === "cleanup" || says() !== before) render();
+    if (isle.view === "cleanup" || says() !== before) render();
   });
   void api.cleanupView().then((now) => {
     setCleanup(now);
@@ -4234,10 +4118,10 @@ async function start(): Promise<void> {
     musicChanged = true;
     const before = `${musicKey()}|${musicWingKey()}`;
     const foot = musicFootKey();
-    setMusic(payload, view === "music");
+    setMusic(payload, isle.view === "music");
     // Closed, only what its bars or its cover say; folded with nobody looking, not even that.
     // Open on another page, only what its foot says (22/12): Spotify's memory, its place in the song, are the Music page's.
-    const drawn = view === null ? drawnMode === "peek" || `${musicKey()}|${musicWingKey()}` !== before : view === "music" || musicFootKey() !== foot;
+    const drawn = isle.view === null ? drawnMode === "peek" || `${musicKey()}|${musicWingKey()}` !== before : isle.view === "music" || musicFootKey() !== foot;
     if (drawn) musicDraw();
   });
   void api.musicView().then((now) => {
@@ -4249,7 +4133,7 @@ async function start(): Promise<void> {
   await listen<MusicSite>(MUSIC_SITE_EVENT, ({ payload }) => {
     siteChanged = true;
     setMusicSite(payload);
-    if (view === "music") musicDraw();
+    if (isle.view === "music") musicDraw();
   });
   void api.musicSite().then((now) => {
     if (!siteChanged) setMusicSite(now);
@@ -4264,7 +4148,7 @@ async function start(): Promise<void> {
     jiraChanged = true;
     const ended = setJira(payload);
     seeProposals(payload, jiraDropped);
-    if (ended && soundReady && !away && !(modeNow() === "open" && view === "jira")) playSound(ended === "done" ? "bot" : "botSad");
+    if (ended && isle.soundReady && !isle.away && !(modeNow() === "open" && isle.view === "jira")) playSound(ended === "done" ? "bot" : "botSad");
     render();
   });
   void api.jiraView().then((view) => {
@@ -4280,11 +4164,11 @@ async function start(): Promise<void> {
     // The ObsidianBot answered (F38): out of the small island, its kid says so, unless you are on Notes.
     const answered = botItems().at(-1);
     // Asked from the line, its answer is under it while you look (21/12).
-    if (ended && answered && !(modeNow() === "open" && view === "notes") && !(talkOpen && hearsBot(answered.conv))) {
-      obsSaid = { item: answered, until: Date.now() + OBS_SAID_MS };
+    if (ended && answered && !(modeNow() === "open" && isle.view === "notes") && !(isle.talkOpen && hearsBot(answered.conv))) {
+      isle.obsSaid = { item: answered, until: Date.now() + OBS_SAID_MS };
       window.setTimeout(render, OBS_SAID_MS + 30);
     }
-    if (ended && soundReady && !away && !(modeNow() === "open" && view === "notes")) playSound(ended === "done" ? "bot" : "botSad");
+    if (ended && isle.soundReady && !isle.away && !(modeNow() === "open" && isle.view === "notes")) playSound(ended === "done" ? "bot" : "botSad");
     // "Abre a nota X" (21/12): in Ferlo's panel, beside the conversation, even when Obsidian opens the rest.
     if (ended === "done" && answered?.open && !lineDropped(answered)) void openNote(answered.open.path, false, undefined, true);
     render();
@@ -4295,7 +4179,7 @@ async function start(): Promise<void> {
   // A bot found a credential (21/12): what was not seen before comes out.
   whenVaultRead((vault) => {
     if (!vault.error) credsCame("obs", fromNotes(vault.notes));
-    if (view === "catalog") render();
+    if (isle.view === "catalog") render();
   });
   await listen<JiraAlert[]>(JIRA_ALERTS_EVENT, ({ payload }) => credsCame("jira", fromAlerts(payload)));
   void api.jiraAlerts().then((all) => credsCame("jira", fromAlerts(all))).catch(() => { /* None seen yet, or not in this build. */ });
@@ -4323,7 +4207,7 @@ async function start(): Promise<void> {
   await listen<IslandTab>(ISLAND_SHOW_EVENT, ({ payload }) => {
     if (!ISLAND_TABS.includes(payload)) return;
     // The user's now: the update question or the first steps closing no longer let it go.
-    pinnedByItself = false;
+    isle.pinnedByItself = false;
     openOn(payload, false);
   });
   // The menu bar, Ferlo opened again, What's new and a failed update: its Settings, as a click would.
@@ -4336,26 +4220,26 @@ async function start(): Promise<void> {
   await listen<UpdateStatus>(UPDATES_EVENT, (event) => {
     updatesChanged = true;
     const was = onTest();
-    updates = event.payload;
+    isle.updates = event.payload;
     // Back on Main, "‹ Catalog" would lead nowhere.
-    if (!onTest() && (cameFrom === "catalog" || (cameFrom !== null && isNewSection(cameFrom)))) cameFrom = null;
+    if (!onTest() && (isle.cameFrom === "catalog" || (isle.cameFrom !== null && isNewSection(isle.cameFrom)))) isle.cameFrom = null;
     render();
     // After it: the screen is another one.
     if (onTest() !== was) buildChanged();
   });
   await listen<HooksStatus>(HOOKS_EVENT, (event) => {
-    ({ installed: hooksInstalled, outdated: hooksOld } = event.payload);
+    ({ installed: isle.hooksInstalled, outdated: isle.hooksOld } = event.payload);
     render();
   });
   let linkChanged = false;
   await listen<boolean>(LINK_EVENT, (event) => {
     linkChanged = true;
-    linkDown = event.payload;
+    isle.linkDown = event.payload;
     render();
   });
   void api.linkState().then((down) => {
     if (linkChanged) return;
-    linkDown = down;
+    isle.linkDown = down;
     if (down) render();
   }).catch(() => { /* Up until the server says otherwise. */ });
   let islandChanged = false;
@@ -4364,34 +4248,34 @@ async function start(): Promise<void> {
     applyLook(payload);
     // Not while the grip is held: the size it drags is the one shown.
     const size = payload.size ?? OPEN_SIZE;
-    if (!resizing && (size[0] !== openSize[0] || size[1] !== openSize[1])) {
-      openSize = size;
+    if (!resizing && (size[0] !== isle.openSize[0] || size[1] !== isle.openSize[1])) {
+      isle.openSize = size;
       applySize();
       render();
     }
-    if (payload.side !== sideNow) {
-      sideNow = payload.side;
+    if (payload.side !== isle.sideNow) {
+      isle.sideNow = payload.side;
       render();
     }
     setSoundPrefs(payload);
     setTaskPrefs(payload);
     setNotesPrefs(payload);
-    if (view === "catalog") render();
-    if (setCleanupPrefs(payload) && view === "cleanup") render();
+    if (isle.view === "catalog") render();
+    if (setCleanupPrefs(payload) && isle.view === "cleanup") render();
     if (setMusicPrefs(payload)) render();
     if (setAgentsPrefs(payload)) render();
     if (setJiraFavs(payload)) render();
-    if (setJiraModel(payload) && view === "jira") render();
-    if (payload.small !== smallIsland) {
-      smallIsland = payload.small;
+    if (setJiraModel(payload) && isle.view === "jira") render();
+    if (payload.small !== isle.smallIsland) {
+      isle.smallIsland = payload.small;
       render();
     }
-    joinNotices = payload.join_notices;
+    isle.joinNotices = payload.join_notices;
     setLively(payload.lively);
-    talksOn = payload.talks;
-    newsSeen = payload.news_seen;
-    youMet = payload.you_met;
-    talkModel = payload.talk_model;
+    isle.talksOn = payload.talks;
+    isle.newsSeen = payload.news_seen;
+    isle.youMet = payload.you_met;
+    isle.talkModel = payload.talk_model;
     const relabel = payload.language !== language();
     setLanguage(payload.language);
     if (relabel) {
@@ -4399,12 +4283,12 @@ async function start(): Promise<void> {
       for (const map of [unseen, requestNotices]) for (const [key, view] of map) map.set(key, view.again());
     }
     const resized = setMascotSize(payload.mascot_size);
-    if (!relabel && !resized && mascot === payload.mascot && position === payload.position) return;
-    draggable = payload.drags;
-    mascot = payload.mascot;
+    if (!relabel && !resized && isle.mascot === payload.mascot && isle.position === payload.position) return;
+    isle.draggable = payload.drags;
+    isle.mascot = payload.mascot;
     // The camera is only on top; Rust's word on it comes apart from this one.
     if (payload.position !== "top" && cutout) setCutout(null);
-    position = payload.position;
+    isle.position = payload.position;
     render();
   });
   let cutoutChanged = false;
@@ -4414,12 +4298,12 @@ async function start(): Promise<void> {
     render();
   });
   await listen<boolean>(HOVER_EVENT, async (event) => {
-    const turn = ++hoverTurn;
+    const turn = ++isle.hoverTurn;
     // Where it comes in, as the system sees it: on the cover, the mini player opens (21/12).
-    if (event.payload && !hovered) {
+    if (event.payload && !isle.hovered) {
       const at = await api.islandPointer().catch(() => null);
       // Gone meanwhile: the newer event says so.
-      if (turn !== hoverTurn) return;
+      if (turn !== isle.hoverTurn) return;
       if (at) seePointer(at);
     }
     setHovered(event.payload);
@@ -4427,7 +4311,7 @@ async function start(): Promise<void> {
   setRestHook((on) => {
     setClass(drawnMode === "open");
     // Awake again: its motions start now, on the page's beat.
-    if (!on && !away) onBeat(root);
+    if (!on && !isle.away) onBeat(root);
     setResting(on);
   });
   await listen<Gaze>(GAZE_EVENT, ({ payload }) => {
@@ -4448,7 +4332,7 @@ async function start(): Promise<void> {
     // the box, open, keeps its keys.
     const inView = root.querySelector<HTMLElement>(".permission")?.dataset.card ?? null;
     if (!askOpen() && cardKey(event, inView)) return;
-    if (view === "notices" && pinned && homeKey(event, root)) {
+    if (isle.view === "notices" && pinned && homeKey(event, root)) {
       event.preventDefault();
       return;
     }
@@ -4463,36 +4347,36 @@ async function start(): Promise<void> {
     if (!pinned || (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable]"))) return;
     event.preventDefault();
     // In a conversation's history, Esc closes its reply's menu, then goes back to the list (#262).
-    if (view === "agents" && historyOpen()) {
+    if (isle.view === "agents" && historyOpen()) {
       if (!historyEscape() && !replyEscape()) closeHistory();
       render();
       return;
     }
     // A talk box's menu (21/12) closes first.
-    if (view === "agents" && talkMenuOpen()) {
+    if (isle.view === "agents" && talkMenuOpen()) {
       setTalkMenu(null);
       return;
     }
     // In All, a question, a "…" open or "Select" goes first.
-    if (view === "agents" && agentsView() === "all" && allEscape()) {
+    if (isle.view === "agents" && agentsView() === "all" && allEscape()) {
       render();
       return;
     }
     // The open task first (#307).
-    if (view === "tasks" && closeTask(taskActions)) return;
-    if (view === "notes" && notesEscape()) return;
-    if (view === "jira" && closeDoc()) {
+    if (isle.view === "tasks" && closeTask(taskActions)) return;
+    if (isle.view === "notes" && notesEscape()) return;
+    if (isle.view === "jira" && closeDoc()) {
       render();
       return;
     }
-    if (view === "settings" && settingsEscape()) return;
+    if (isle.view === "settings" && settingsEscape()) return;
     // Ferlo's page: its model's menu, then back to where it was opened from (23/12).
-    if (view === "ferlo") {
+    if (isle.view === "ferlo") {
       if (!closeFerloMenu()) ferloBack();
       render();
       return;
     }
-    if ((view === "cleanup" && cleanupEscape()) || (view === "catalog" && catalogEscape())) {
+    if ((isle.view === "cleanup" && cleanupEscape()) || (isle.view === "catalog" && catalogEscape())) {
       render();
       return;
     }
@@ -4537,8 +4421,8 @@ async function start(): Promise<void> {
     const at: [number, number] = [event.clientX, event.clientY];
     seePointer(at);
     // From a balloon to the island, with no new mouseenter: it breathes.
-    if (pointerIn && !hovered && floatShown() && !press?.dragging && Date.now() >= droppedUntil && overDrawn(at)) {
-      hovered = true;
+    if (pointerIn && !isle.hovered && floatShown() && !press?.dragging && Date.now() >= droppedUntil && overDrawn(at)) {
+      isle.hovered = true;
       render();
       void watchCover();
     }
@@ -4557,14 +4441,14 @@ async function start(): Promise<void> {
   setReviewHooks(render, () => setPinned(true));
   // From the small island the mascot says it, "terminou, fecha" (P:4909); the undo waits in the open island.
   setPullHooks((url) => openPull(url), (url) => {
-    for (const { login, summary } of github?.enabled ? shownAccounts(github.accounts) : []) {
+    for (const { login, summary } of isle.github?.enabled ? shownAccounts(isle.github.accounts) : []) {
       const pull = summary.mine.find((p) => p.url === url);
       if (pull?.node_id) return { pull, login };
     }
     return null;
   });
   setReviewAskHooks(render, (say, back) => {
-    if (view === null) sayNext = say;
+    if (isle.view === null) isle.sayNext = say;
     toast(say, back);
   });
   setDocHooks(render, goToJira, toast);
@@ -4598,9 +4482,9 @@ async function start(): Promise<void> {
   });
   setAskHooks(render, (id) => {
     // Sent: the island stays open on the list, the new conversation outlined in it (#263), until a click elsewhere.
-    justSent = id;
+    isle.justSent = id;
     staleAll();
-    view = "agents";
+    isle.view = "agents";
     openPage(null);
     // Its conversation opens at once (21/12), before its agent lists it.
     openRequest(id);
@@ -4619,7 +4503,7 @@ async function start(): Promise<void> {
   await listen<RequestRecord>(REQUEST_DONE_EVENT, ({ payload }) => {
     // Its conversation is written by now: All reads once more, past the last event that asked it to; its history, if open.
     const session = payload.session ?? chatOf(payload.id)?.session;
-    if (payload.id === justSent && session) staleAll();
+    if (payload.id === isle.justSent && session) staleAll();
     if (session) staleHistory(payload.agent === "claude-code" ? "claude" : "codex", session);
     else if (payload.state === "failed") failedAlone.set(payload.id, payload);
     const view = doneNotice(payload);
@@ -4650,15 +4534,15 @@ async function start(): Promise<void> {
   }).catch(() => { /* The box and the replies wait for the first request's view. */ });
   await listen<Snapshot>(STATE_EVENT, (event) => {
     snapshotChanged = true;
-    const before = snapshot;
-    snapshot = event.payload;
+    const before = isle.snapshot;
+    isle.snapshot = event.payload;
     // Messages for a conversation begun elsewhere go once it stopped there (21/12).
-    outsideQueuesGo(snapshot.sessions, render);
+    outsideQueuesGo(isle.snapshot.sessions, render);
     listJustSent();
     // Every step of every agent comes here, and only Agents shows them (#305), in its rows' words (#316).
-    const onlySteps = besidesSteps(before) === besidesSteps(snapshot);
+    const onlySteps = besidesSteps(before) === besidesSteps(isle.snapshot);
     if (onlySteps && smallStepsInPlace()) return;
-    if (modeNow() === "open" && drawnMode === "open" && onlySteps && (view === "agents" ? stepsInPlace() : view !== "notices" || homeStepsInPlace())) {
+    if (modeNow() === "open" && drawnMode === "open" && onlySteps && (isle.view === "agents" ? stepsInPlace() : isle.view !== "notices" || homeStepsInPlace())) {
       guideFacesInPlace();
       // A face or a critter it changed starts its motion on the page's beat, as a redraw does.
       onBeat(root);
@@ -4666,8 +4550,8 @@ async function start(): Promise<void> {
     }
     render();
   });
-  const [initialSnapshot] = await Promise.all([api.snapshot(), refreshHooksStatus(), api.githubStatus().then((value) => { if (!githubChanged) github = value; }).catch(() => { /* GitHub is optional. */ }), api.githubPhotos().then((urls) => { if (!photosChanged) setPhotos(urls); }).catch(() => { /* Initials meanwhile. */ }), api.updatesStatus().then((value) => { if (!updatesChanged) updates = value; }).catch(() => { /* Without a status the first steps leave updates out until the next event. */ }), api.islandPrefs().then((value) => { if (!islandChanged) { applyLook(value); openSize = value.size ?? OPEN_SIZE; applySize(); setMascotSize(value.mascot_size); sideNow = value.side; ({ mascot, position, drags: draggable, join_notices: joinNotices } = value); setSoundPrefs(value); setTaskPrefs(value); setNotesPrefs(value); setAgentsPrefs(value); setJiraFavs(value); setJiraModel(value); setCleanupPrefs(value); setMusicPrefs(value); smallIsland = value.small; setLively(value.lively); talksOn = value.talks; newsSeen = value.news_seen; youMet = value.you_met; talkModel = value.talk_model; setLanguage(value.language); } }).catch(() => { /* Keep the island defaults. */ }), api.islandCutout().then((value) => { if (!cutoutChanged) setCutout(value); }).catch(() => { /* Keep the regular layout. */ })]);
-  if (!snapshotChanged) snapshot = initialSnapshot;
+  const [initialSnapshot] = await Promise.all([api.snapshot(), refreshHooksStatus(), api.githubStatus().then((value) => { if (!githubChanged) isle.github = value; }).catch(() => { /* GitHub is optional. */ }), api.githubPhotos().then((urls) => { if (!photosChanged) setPhotos(urls); }).catch(() => { /* Initials meanwhile. */ }), api.updatesStatus().then((value) => { if (!updatesChanged) isle.updates = value; }).catch(() => { /* Without a status the first steps leave updates out until the next event. */ }), api.islandPrefs().then((value) => { if (!islandChanged) { applyLook(value); isle.openSize = value.size ?? OPEN_SIZE; applySize(); setMascotSize(value.mascot_size); isle.sideNow = value.side; ({ mascot: isle.mascot, position: isle.position, drags: isle.draggable, join_notices: isle.joinNotices } = value); setSoundPrefs(value); setTaskPrefs(value); setNotesPrefs(value); setAgentsPrefs(value); setJiraFavs(value); setJiraModel(value); setCleanupPrefs(value); setMusicPrefs(value); isle.smallIsland = value.small; setLively(value.lively); isle.talksOn = value.talks; isle.newsSeen = value.news_seen; isle.youMet = value.you_met; isle.talkModel = value.talk_model; setLanguage(value.language); } }).catch(() => { /* Keep the island defaults. */ }), api.islandCutout().then((value) => { if (!cutoutChanged) setCutout(value); }).catch(() => { /* Keep the regular layout. */ })]);
+  if (!snapshotChanged) isle.snapshot = initialSnapshot;
   render();
   // In the language just read.
   void api.crashLast().then((crash) => {
@@ -4675,15 +4559,15 @@ async function start(): Promise<void> {
     requestNotices.set(CRASH, crashNotice(crash));
     render();
   }).catch(() => { /* Told at the next launch. */ });
-  soundReady = true;
+  isle.soundReady = true;
   void tasksTick();
   window.setInterval(() => void tasksTick(), TASKS_TICK_MS);
   // The mascot's own lines (20/12): drawn once their minutes come; folded and unchanged, the draw stops early.
   window.setInterval(() => {
-    if (drawnMode === "folded" && !away) render();
+    if (drawnMode === "folded" && !isle.away) render();
   }, 60_000);
   // What came while Ferlo was closed may be in already (#157).
-  if (welcomeOwed || cameAway) render();
+  if (isle.welcomeOwed || cameAway) render();
 }
 
 void start();
