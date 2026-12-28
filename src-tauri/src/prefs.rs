@@ -1,13 +1,13 @@
 //! Private preferences storage.
-pub use cortex_core::prefs::Prefs;
-use cortex_core::prefs::{
+pub use ferlo_core::prefs::Prefs;
+use ferlo_core::prefs::{
     checked_prefs_from_json, is_language, is_mascot, is_mascot_size, is_sound_family,
     is_sound_scope, prefs_to_json, DEFAULT_MASCOT, MAX_VOLUME,
 };
 use tauri::{AppHandle, Emitter};
 
 /// Island preferences shared by the webviews.
-pub const ISLAND_PREFS_EVENT: &str = "cortex://island-prefs";
+pub const ISLAND_PREFS_EVENT: &str = "ferlo://island-prefs";
 
 #[derive(serde::Serialize, Clone)]
 pub struct IslandPrefs {
@@ -29,7 +29,7 @@ pub struct IslandPrefs {
     pub color_body: String,
     pub color_bandana: String,
     /// What the cube wears (23/12), and its eyes' color, "black" or "white", when the pick would vanish.
-    pub dress: cortex_core::look::Dress,
+    pub dress: ferlo_core::look::Dress,
     pub dress_eyes: Option<&'static str>,
     /// The body as drawn: black or white when the eyes would vanish in the pick.
     pub body_shown: String,
@@ -108,9 +108,9 @@ pub struct IslandPrefs {
     /// Notas (21/12): the notes starred, in your order, and the credentials
     /// you said you changed (a note's path and a kind, never a value).
     pub note_favs: Vec<String>,
-    pub notes_changed: Vec<cortex_core::notes::health::Changed>,
+    pub notes_changed: Vec<ferlo_core::notes::health::Changed>,
     /// The cards and pages starred in the JiraBot (21/12), in your order.
-    pub jira_favs: Vec<cortex_core::jira::favs::Fav>,
+    pub jira_favs: Vec<ferlo_core::jira::favs::Fav>,
     /// The news walked through on the island (22/12); `None`, never.
     pub news_seen: Option<String>,
 }
@@ -124,17 +124,17 @@ pub struct OwnColors {
 
 impl From<&Prefs> for IslandPrefs {
     fn from(prefs: &Prefs) -> Self {
-        let colors = cortex_core::look::colors(
+        let colors = ferlo_core::look::colors(
             prefs.color_main.as_deref(),
             prefs.color_body.as_deref(),
             prefs.color_bandana.as_deref(),
         );
-        let warn = cortex_core::cleanup::warn::Choices::from(prefs);
+        let warn = ferlo_core::cleanup::warn::Choices::from(prefs);
         Self {
             mascot: prefs.mascot.as_deref().unwrap_or(DEFAULT_MASCOT).to_owned(),
             position: prefs.island_position.as_deref().unwrap_or("top").to_owned(),
             offset: prefs.island_offset,
-            drags: cortex_core::placement::drags(prefs.island_position.as_deref().unwrap_or("top")),
+            drags: ferlo_core::placement::drags(prefs.island_position.as_deref().unwrap_or("top")),
             screen: prefs.island_screen.clone(),
             sound: prefs.sound.unwrap_or(true),
             lively: prefs.lively.unwrap_or(true),
@@ -149,16 +149,16 @@ impl From<&Prefs> for IslandPrefs {
             body_fallback: colors.body_fallback,
             main_picked: colors.main_picked,
             own_colors: OwnColors {
-                main: cortex_core::look::MAIN,
-                body: cortex_core::look::BODY,
-                bandana: cortex_core::look::BANDANA,
+                main: ferlo_core::look::MAIN,
+                body: ferlo_core::look::BODY,
+                bandana: ferlo_core::look::BANDANA,
             },
             opening: prefs.opening.unwrap_or(true),
             opening_sound: prefs.opening_sound.unwrap_or(true),
             size: prefs.island_size,
             side: prefs
                 .island_side
-                .unwrap_or(cortex_core::placement::SIDE_WIDTH),
+                .unwrap_or(ferlo_core::placement::SIDE_WIDTH),
             mascot_size: prefs.mascot_size.as_deref().unwrap_or("small").to_owned(),
             join_notices: prefs.join_notices.unwrap_or(true),
             sound_family: prefs.sound_family.as_deref().unwrap_or("once").to_owned(),
@@ -181,12 +181,12 @@ impl From<&Prefs> for IslandPrefs {
             talk_model: prefs
                 .talk_model
                 .clone()
-                .unwrap_or_else(|| cortex_core::talk::DEFAULT_TALK_MODEL.into()),
-            chats_days: prefs.chats_days.unwrap_or(cortex_core::kept::DEFAULT_DAYS),
+                .unwrap_or_else(|| ferlo_core::talk::DEFAULT_TALK_MODEL.into()),
+            chats_days: prefs.chats_days.unwrap_or(ferlo_core::kept::DEFAULT_DAYS),
             bot_model: prefs
                 .bot_model
                 .clone()
-                .unwrap_or_else(|| cortex_core::notes::bot::DEFAULT_BOT_MODEL.into()),
+                .unwrap_or_else(|| ferlo_core::notes::bot::DEFAULT_BOT_MODEL.into()),
             jira_model: prefs
                 .jira_model
                 .clone()
@@ -220,7 +220,7 @@ pub fn island_prefs() -> IslandPrefs {
 /// `None` (a double click on the grip) is the size as it comes again.
 #[tauri::command]
 pub fn island_set_size(app: AppHandle, size: Option<[f64; 2]>) -> Result<(), String> {
-    let size = size.and_then(|[width, height]| cortex_core::placement::open_size(width, height));
+    let size = size.and_then(|[width, height]| ferlo_core::placement::open_size(width, height));
     let prefs = update(|p| p.island_size = size)?;
     emit(&app, IslandPrefs::from(&prefs));
     Ok(())
@@ -229,7 +229,7 @@ pub fn island_set_size(app: AppHandle, size: Option<[f64; 2]>) -> Result<(), Str
 /// The sidebar's line let go: its width, kept within its bounds.
 #[tauri::command]
 pub fn island_set_side(app: AppHandle, width: f64) -> Result<(), String> {
-    let prefs = update(|p| p.island_side = cortex_core::placement::side_width(width))?;
+    let prefs = update(|p| p.island_side = ferlo_core::placement::side_width(width))?;
     emit(&app, IslandPrefs::from(&prefs));
     Ok(())
 }
@@ -243,7 +243,7 @@ pub fn island_set_order(app: AppHandle, scope: String, order: Vec<String>) -> Re
     if scope == "jira" {
         let mut fits = true;
         let prefs = update(
-            |p| match cortex_core::jira::favs::reorder(&p.jira_favs, &order) {
+            |p| match ferlo_core::jira::favs::reorder(&p.jira_favs, &order) {
                 Some(favs) => p.jira_favs = favs,
                 None => fits = false,
             },
@@ -255,7 +255,7 @@ pub fn island_set_order(app: AppHandle, scope: String, order: Vec<String>) -> Re
         return Ok(());
     }
     if scope == "notes" {
-        let kept = cortex_core::notes::health::kept_favs(&order);
+        let kept = ferlo_core::notes::health::kept_favs(&order);
         if kept.is_none() && !order.is_empty() {
             return Err("Unknown order.".into());
         }
@@ -263,10 +263,10 @@ pub fn island_set_order(app: AppHandle, scope: String, order: Vec<String>) -> Re
         emit(&app, IslandPrefs::from(&prefs));
         return Ok(());
     }
-    if !cortex_core::guides::ORDER_SCOPES.contains(&scope.as_str()) {
+    if !ferlo_core::guides::ORDER_SCOPES.contains(&scope.as_str()) {
         return Err("Unknown order.".into());
     }
-    let kept = cortex_core::guides::kept_order(&order);
+    let kept = ferlo_core::guides::kept_order(&order);
     if kept.is_none() && !order.is_empty() {
         return Err("Unknown order.".into());
     }
@@ -376,7 +376,7 @@ pub fn island_set_quiet_hours(app: AppHandle, enabled: bool) -> Result<(), Strin
 /// Settings → Tasks and agenda (#307).
 #[tauri::command]
 pub fn tasks_set_lead(app: AppHandle, minutes: u16) -> Result<(), String> {
-    if !cortex_core::tasks::MEETING_LEADS.contains(&minutes) {
+    if !ferlo_core::tasks::MEETING_LEADS.contains(&minutes) {
         return Err("Unknown choice.".into());
     }
     let prefs = update(|p| p.task_lead = Some(minutes))?;
@@ -386,7 +386,7 @@ pub fn tasks_set_lead(app: AppHandle, minutes: u16) -> Result<(), String> {
 
 #[tauri::command]
 pub fn tasks_set_again(app: AppHandle, minutes: u8) -> Result<(), String> {
-    if !cortex_core::tasks::URGENT_AGAIN.contains(&minutes) {
+    if !ferlo_core::tasks::URGENT_AGAIN.contains(&minutes) {
         return Err("Unknown choice.".into());
     }
     let prefs = update(|p| p.task_again = Some(minutes))?;
@@ -405,7 +405,7 @@ pub fn tasks_set_quiet(app: AppHandle, enabled: bool) -> Result<(), String> {
 pub fn look_set_color(app: AppHandle, which: String, color: Option<String>) -> Result<(), String> {
     if color
         .as_deref()
-        .is_some_and(|c| !cortex_core::look::is_color(c))
+        .is_some_and(|c| !ferlo_core::look::is_color(c))
     {
         return Err("Not a color.".into());
     }
@@ -413,7 +413,7 @@ pub fn look_set_color(app: AppHandle, which: String, color: Option<String>) -> R
     if which == "main"
         && color
             .as_deref()
-            .is_some_and(|c| !cortex_core::look::shows_on_island(c))
+            .is_some_and(|c| !ferlo_core::look::shows_on_island(c))
     {
         return Err("Too dark to show on the island.".into());
     }
@@ -493,7 +493,7 @@ pub fn island_set_small(app: AppHandle, enabled: bool) -> Result<(), String> {
 /// Settings → Intelligence, or Ferlo's page (23/12): Ferlo's model when you talk to it (20/12).
 #[tauri::command]
 pub fn ai_set_talk_model(app: AppHandle, model: String) -> Result<(), String> {
-    if !cortex_core::talk::is_talk_model(&model) {
+    if !ferlo_core::talk::is_talk_model(&model) {
         return Err("unknown model".into());
     }
     let prefs = update(|p| p.talk_model = Some(model))?;
@@ -504,7 +504,7 @@ pub fn ai_set_talk_model(app: AppHandle, model: String) -> Result<(), String> {
 /// Settings → Intelligence: the ObsidianBot's model (20/12).
 #[tauri::command]
 pub fn ai_set_bot_model(app: AppHandle, model: String) -> Result<(), String> {
-    if !cortex_core::notes::bot::BOT_MODELS.contains(&model.as_str()) {
+    if !ferlo_core::notes::bot::BOT_MODELS.contains(&model.as_str()) {
         return Err("unknown model".into());
     }
     let prefs = update(|p| p.bot_model = Some(model))?;
@@ -515,7 +515,7 @@ pub fn ai_set_bot_model(app: AppHandle, model: String) -> Result<(), String> {
 /// The JiraBot's model, picked in its own menu, in Settings or by asking (23/12).
 #[tauri::command]
 pub fn ai_set_jira_model(app: AppHandle, model: String) -> Result<(), String> {
-    if model.is_empty() || !cortex_core::requests::valid_model(&model) {
+    if model.is_empty() || !ferlo_core::requests::valid_model(&model) {
         return Err("unknown model".into());
     }
     let prefs = update(|p| p.jira_model = Some(model))?;
@@ -525,10 +525,10 @@ pub fn ai_set_jira_model(app: AppHandle, model: String) -> Result<(), String> {
 
 /// "Sobre você" (23/12), from its page or the first conversation, which is
 /// then over; `None` leaves that part as it is, "" takes it out. Something
-/// shaped like a credential is refused, never kept (`cortex_core::you::SECRET`).
+/// shaped like a credential is refused, never kept (`ferlo_core::you::SECRET`).
 #[tauri::command]
 pub fn you_set(app: AppHandle, name: Option<String>, about: Option<String>) -> Result<(), String> {
-    use cortex_core::you;
+    use ferlo_core::you;
     let name = name.map(|text| {
         let kept = you::name(&text);
         if kept.is_none() && !text.trim().is_empty() {
@@ -561,7 +561,7 @@ pub fn ai_set_guide_model(
 ) -> Result<(), String> {
     if model
         .as_deref()
-        .is_some_and(|m| !cortex_core::requests::valid_model(m))
+        .is_some_and(|m| !ferlo_core::requests::valid_model(m))
     {
         return Err("unknown model".into());
     }
@@ -585,7 +585,7 @@ pub fn island_set_talks(app: AppHandle, enabled: bool) -> Result<(), String> {
 /// The island's tour of what is new ended, skipped or closed (22/12): not shown again for `id`.
 #[tauri::command]
 pub fn island_set_news_seen(app: AppHandle, id: String) -> Result<(), String> {
-    if !cortex_core::prefs::is_version(&id) {
+    if !ferlo_core::prefs::is_version(&id) {
         return Err("invalid news id".into());
     }
     let prefs = update(|p| p.news_seen = Some(id))?;
@@ -596,18 +596,18 @@ pub fn island_set_news_seen(app: AppHandle, id: String) -> Result<(), String> {
 pub fn load() -> Prefs {
     let read = || -> Result<Option<String>, String> {
         let path = crate::hooks::data_dir()?.join("prefs.json");
-        crate::files::read_bounded(&path, cortex_core::prefs::MAX_PREFS_BYTES)
+        crate::files::read_bounded(&path, ferlo_core::prefs::MAX_PREFS_BYTES)
             .map_err(|e| e.to_string())
     };
     match read() {
         Ok(Some(text)) => checked_prefs_from_json(&text).unwrap_or_else(|| {
-            eprintln!("cortex: invalid preferences; using defaults");
+            eprintln!("ferlo: invalid preferences; using defaults");
             Prefs::default()
         }),
         // Absent on first launch; too large means not ours. Both mean defaults.
         Ok(None) => Prefs::default(),
         Err(e) => {
-            eprintln!("cortex: cannot load preferences: {e}");
+            eprintln!("ferlo: cannot load preferences: {e}");
             Prefs::default()
         }
     }
@@ -619,7 +619,7 @@ pub fn load_valid() -> Option<Prefs> {
 }
 
 fn load_valid_at(path: &std::path::Path) -> Option<Prefs> {
-    match crate::files::read_bounded(path, cortex_core::prefs::MAX_PREFS_BYTES) {
+    match crate::files::read_bounded(path, ferlo_core::prefs::MAX_PREFS_BYTES) {
         Ok(Some(text)) => checked_prefs_from_json(&text),
         // Too large reads as nothing too: only a missing file is the defaults.
         Ok(None) if !path.exists() => Some(Prefs::default()),
@@ -640,13 +640,13 @@ pub fn update(change: impl FnOnce(&mut Prefs)) -> Result<Prefs, String> {
 /// on from the defaults. One that cannot be read now (a disk error, its
 /// permissions) refuses the change: nothing is saved over it.
 fn update_at(path: &std::path::Path, change: impl FnOnce(&mut Prefs)) -> Result<Prefs, String> {
-    let read = match crate::files::read_bounded(path, cortex_core::prefs::MAX_PREFS_BYTES) {
+    let read = match crate::files::read_bounded(path, ferlo_core::prefs::MAX_PREFS_BYTES) {
         Ok(Some(text)) => checked_prefs_from_json(&text),
         Ok(None) if !path.exists() => Some(Prefs::default()),
         Ok(None) => None,
         Err(e) if e.kind() == std::io::ErrorKind::InvalidData => None,
         Err(e) => {
-            eprintln!("cortex: cannot read preferences: {e}");
+            eprintln!("ferlo: cannot read preferences: {e}");
             return Err("Preferences could not be read; nothing saved.".into());
         }
     };
@@ -659,10 +659,10 @@ fn update_at(path: &std::path::Path, change: impl FnOnce(&mut Prefs)) -> Result<
                 .map_or(0, |d| d.as_nanos());
             let aside = path.with_extension(format!("json.bad-{at}"));
             std::fs::rename(path, &aside).map_err(|e| {
-                eprintln!("cortex: cannot set the preferences aside: {e}");
+                eprintln!("ferlo: cannot set the preferences aside: {e}");
                 "Preferences could not be read; nothing saved.".to_string()
             })?;
-            eprintln!("cortex: unreadable preferences kept in {}", aside.display());
+            eprintln!("ferlo: unreadable preferences kept in {}", aside.display());
             Prefs::default()
         }
     };
@@ -698,7 +698,7 @@ mod tests {
         assert!(load_valid_at(&p).is_some());
         update_at(&p, |prefs| prefs.sound = Some(false)).unwrap();
         assert_eq!(load_valid_at(&p).and_then(|prefs| prefs.sound), Some(false));
-        let size = usize::try_from(cortex_core::prefs::MAX_PREFS_BYTES).unwrap() + 1;
+        let size = usize::try_from(ferlo_core::prefs::MAX_PREFS_BYTES).unwrap() + 1;
         std::fs::write(&p, vec![b' '; size]).unwrap();
         assert!(load_valid_at(&p).is_none());
         std::fs::write(&p, b"{\"version\": 99}").unwrap();

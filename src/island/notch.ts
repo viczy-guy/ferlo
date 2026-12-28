@@ -59,7 +59,7 @@ export function byUrgency(sessions: SessionView[], tone: (s: SessionView) => Ton
 }
 
 /**
- * The agents Cortex knows by name, each with its own glyph on a 16-point
+ * The agents Ferlo knows by name, each with its own glyph on a 16-point
  * grid, one path (#195). The glyphs are ours, drawn to recall each maker's
  * mark without copying it (the maintainer's call): the makers' logos are
  * their trademarks, and are never shown as they are. `solid` fills the path.

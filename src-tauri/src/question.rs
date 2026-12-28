@@ -24,7 +24,7 @@ pub enum Question<'a> {
         line: &'a str,
     },
     /// A call the protection blocked runs once: its tool, its folder and its
-    /// command or path, whole ([`cortex_core::protection::MAX_RELEASE`]).
+    /// command or path, whole ([`ferlo_core::protection::MAX_RELEASE`]).
     Release {
         tool: &'a str,
         folder: &'a str,

@@ -16,7 +16,7 @@ import { dropField, fillField, textField } from "../notices/field";
 
 const BASE = "base";
 const LEVELS: readonly SecLevel[] = ["free", "ask", "block"];
-/** As `cortex_core::protection`'s caps. */
+/** As `ferlo_core::protection`'s caps. */
 const MAX_NAME = 60;
 const MAX_ENTRY = 200;
 const MAX_INSTRUCTIONS = 2000;
@@ -47,7 +47,7 @@ let spot: { note: string; why: SecBlocked["why"]; detail: string } | null = null
 let spotSeen = false;
 /** Allowed once, by their `at_ms` and conversation: when. */
 const released = new Map<string, number>();
-/** As `cortex_core::protection::ONCE_MS`: past it, the relay no longer lets it through. */
+/** As `ferlo_core::protection::ONCE_MS`: past it, the relay no longer lets it through. */
 const ONCE_MS = 10 * 60_000;
 const isReleased = (b: SecBlocked): boolean => Date.now() - (released.get(blockKey(b)) ?? -Infinity) < ONCE_MS;
 /** The fields drawn, to start them anew from the file when the section opens. */

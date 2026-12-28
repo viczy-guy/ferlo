@@ -1,6 +1,6 @@
 # Visão do produto e fases
 
-Este documento diz para onde o Cortex vai e em que ordem. Ele é um plano: quase
+Este documento diz para onde o Ferlo vai e em que ordem. Ele é um plano: quase
 nada daqui existe ainda. O que o app faz hoje está em [`docs/SPEC.md`](../SPEC.md);
 o que cada fase entrega, em issues, está nos [marcos](https://github.com/viczy-guy/ferlo/milestones).
 
@@ -39,11 +39,11 @@ nova no lugar da [ADR 0002](../adr/0002-no-server.md).
 | A0 | v0.2.0 | Consolidação: socket com limites, instaladores abertos em máquinas limpas | Publicada em 21/11/2026 |
 | A1 | [v0.2.x](https://github.com/viczy-guy/ferlo/milestone/5) | Manutenção: SPEC em dia, duas cópias abertas, encerrar o app com facilidade, Actions atualizadas | A SPEC e o app não divergem |
 | A2 | [v0.3.0](https://github.com/viczy-guy/ferlo/milestone/6) | Nova ilha: formato do recorte da câmera, posições, até 4 agentes com cor de estado, mascote, sons, tela de abertura | A ilha é vista sem procurar |
-| A2b | [v0.4.0](https://github.com/viczy-guy/ferlo/milestone/15) | Avisos na ilha: uma cor e uma frase curta por acontecimento (azul pediram sua revisão, verde pronto, âmbar agente precisa de você, vermelho PR ou action falhou, ou plan que destrói); a frase fica uns segundos, passar o mouse lista os avisos | Ser marcado como revisor acende a ilha em azul com a frase. Desenho: `Cortex-plano/avisos.html` |
-| A2c | [v0.5.0](https://github.com/viczy-guy/ferlo/milestone/19) | Mascote vivo: segue o mouse, pisca, cochila e reage ao clique e às cores; mascotes novos (caveira, ninja, mochi coelho, mochi samurai) | O mascote olha para onde está o mouse sem custar CPU parado. Desenho: `Cortex-plano/mascote.html` |
-| A2d | [v0.6.0](https://github.com/viczy-guy/ferlo/milestone/20) | Portal do Settings e primeira abertura: barra lateral com uma página por assunto, Overview e o espaço de criar agentes; a abertura termina antes da ilha, e o Settings abre para conectar o Claude Code e o GitHub | Uma instalação nova chega ao Claude Code e ao GitHub sem procurar. Desenho: `Cortex-plano/portal.html` |
-| A2e | [v0.7.0](https://github.com/viczy-guy/ferlo/milestone/22) | Enquanto você estava fora: nada toca para uma sala vazia; ao voltar, a ilha fica rosa com um resumo, See all e Dismiss | Nada que aconteceu longe da máquina passa despercebido. Desenho: `Cortex-plano/fora.html` |
-| A2f | [v0.8.0](https://github.com/viczy-guy/ferlo/milestone/23) | Planos do Atlantis: a ilha acompanha o plan até o apply, com as contas, uma frase, a lista e os alertas (dados, produção, drift), vários PRs ao mesmo tempo | Um plan que troca algo em produção aparece vermelho com o resumo, sem abrir o PR. Desenho: `Cortex-plano/atlantis.html` |
+| A2b | [v0.4.0](https://github.com/viczy-guy/ferlo/milestone/15) | Avisos na ilha: uma cor e uma frase curta por acontecimento (azul pediram sua revisão, verde pronto, âmbar agente precisa de você, vermelho PR ou action falhou, ou plan que destrói); a frase fica uns segundos, passar o mouse lista os avisos | Ser marcado como revisor acende a ilha em azul com a frase. Desenho: `Ferlo-plano/avisos.html` |
+| A2c | [v0.5.0](https://github.com/viczy-guy/ferlo/milestone/19) | Mascote vivo: segue o mouse, pisca, cochila e reage ao clique e às cores; mascotes novos (caveira, ninja, mochi coelho, mochi samurai) | O mascote olha para onde está o mouse sem custar CPU parado. Desenho: `Ferlo-plano/mascote.html` |
+| A2d | [v0.6.0](https://github.com/viczy-guy/ferlo/milestone/20) | Portal do Settings e primeira abertura: barra lateral com uma página por assunto, Overview e o espaço de criar agentes; a abertura termina antes da ilha, e o Settings abre para conectar o Claude Code e o GitHub | Uma instalação nova chega ao Claude Code e ao GitHub sem procurar. Desenho: `Ferlo-plano/portal.html` |
+| A2e | [v0.7.0](https://github.com/viczy-guy/ferlo/milestone/22) | Enquanto você estava fora: nada toca para uma sala vazia; ao voltar, a ilha fica rosa com um resumo, See all e Dismiss | Nada que aconteceu longe da máquina passa despercebido. Desenho: `Ferlo-plano/fora.html` |
+| A2f | [v0.8.0](https://github.com/viczy-guy/ferlo/milestone/23) | Planos do Atlantis: a ilha acompanha o plan até o apply, com as contas, uma frase, a lista e os alertas (dados, produção, drift), vários PRs ao mesmo tempo | Um plan que troca algo em produção aparece vermelho com o resumo, sem abrir o PR. Desenho: `Ferlo-plano/atlantis.html` |
 | A2g | [v0.9.0](https://github.com/viczy-guy/ferlo/milestone/21) | Inglês e português em todo o app, com escolha no Settings | Trocar o idioma muda todas as janelas sem reiniciar |
 | A3 | [v0.10.0](https://github.com/viczy-guy/ferlo/milestone/7) | Atualiza sozinho: atualização sem clique, canal de teste e canal estável (as telas de atualização saíram na 0.3.2; o nome novo espera o maintainer, #85) | Uma versão chega a todas as máquinas sem ninguém clicar |
 | A4 | [v0.11.0](https://github.com/viczy-guy/ferlo/milestone/8) | Pedir pela ilha: caixa de pedido, com escolha do agente, do modelo e da pasta; com ela, o Explain dos planos do Atlantis (#162) | Dá-se uma ordem a um agente sem abrir o terminal |
@@ -243,7 +243,6 @@ máquinas, não do app.
 
 ## Em aberto
 
-- O registro dos nomes escolhidos em 23/11/2026, **Thalon** (o app) e **Thalon Hub**
-  (a plataforma): domínio e consulta de marca. A troca no app é a fase A3 (#85).
+- O registro do nome **Ferlo**: domínio e consulta de marca.
 - Como ligar um agente ao outro quando o primeiro chama o segundo pelo terminal.
 - Os termos de uso das assinaturas de IA para agentes que rodam em servidor.

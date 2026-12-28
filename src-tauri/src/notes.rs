@@ -8,7 +8,7 @@
 //! island offers to read it again. The folders hidden in Settings (21/12)
 //! are never listed, read, searched, linked nor sent to the bot; their list,
 //! in a file of Ferlo's own, unreadable means no note is read. What a note
-//! is and means is `cortex_core::notes`'s. Only the island calls in here,
+//! is and means is `ferlo_core::notes`'s. Only the island calls in here,
 //! and Settings for the vault (`capabilities/`). The bot's tags and moves
 //! (21/12) are written in `organize.rs`, and the changes it proposes (23/12)
 //! in `ops.rs`, through the same checks.
@@ -22,9 +22,9 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
-use cortex_core::notes::markdown::{self, Doc, Entered};
-use cortex_core::notes::secrets::{self, Secret};
-use cortex_core::notes::{
+use ferlo_core::notes::markdown::{self, Doc, Entered};
+use ferlo_core::notes::secrets::{self, Secret};
+use ferlo_core::notes::{
     self as core, Indexed, Names, Searched, VaultView, MAX_DEPTH, MAX_INDEX_BYTES, MAX_NOTES,
     MAX_NOTE_BYTES,
 };
@@ -575,7 +575,7 @@ fn image_at(index: &Index, path: &str) -> Result<String, String> {
         Ok(None) if file.exists() => return Err(TOO_BIG.into()),
         _ => return Err(INVALID.into()),
     };
-    cortex_core::photos::data_url(&bytes, core::MAX_IMAGE_BYTES).ok_or_else(|| INVALID.to_owned())
+    ferlo_core::photos::data_url(&bytes, core::MAX_IMAGE_BYTES).ok_or_else(|| INVALID.to_owned())
 }
 
 /// What is being written, drawn: the links found in the vault as last read.
@@ -752,7 +752,7 @@ pub async fn notes_pick_vault(app: AppHandle) -> Result<Option<String>, String> 
             );
         }
         let path = real.to_string_lossy().into_owned();
-        if !cortex_core::prefs::is_folder_path(&path) {
+        if !ferlo_core::prefs::is_folder_path(&path) {
             return Err("That folder's path is too long.".into());
         }
         let prefs = crate::prefs::update(|p| p.notes_vault = Some(path.clone()))?;

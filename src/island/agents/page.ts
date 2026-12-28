@@ -23,7 +23,7 @@ import { openBotChat } from "../notes/notes";
 import { securityCount, shieldGlyph } from "../security/security";
 import { guideIcon, guideIds, guideLead, guideOf, type Kit, myGuides, openPage } from "./agents";
 
-/** As the box's (`MAX_PROMPT_CHARS` in cortex-core). */
+/** As the box's (`MAX_PROMPT_CHARS` in ferlo-core). */
 const MAX_PROMPT = 20_000;
 /** Lines shown per guide before "mostrar mais". */
 const SHOWN = 3;

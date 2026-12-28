@@ -1,6 +1,6 @@
 //! Cleaning (#310): what takes your disk and your memory, looked at when you
 //! open its section, and what you marked and confirmed moved to the Trash.
-//! What may be listed, marked or stopped is cortex-core's (`cleanup.rs`).
+//! What may be listed, marked or stopped is ferlo-core's (`cleanup.rs`).
 //! The island asks for a folder or a program by what it was shown: one that
 //! is not in what Ferlo itself found is refused. Only the island calls in
 //! here (`capabilities/default.json`).
@@ -11,14 +11,14 @@ pub(crate) mod folders;
 mod mac;
 pub(crate) mod watch;
 
-use cortex_core::cleanup::heavy::{self, Heavy};
-use cortex_core::cleanup::memory::Memory;
-use cortex_core::cleanup::places::Places;
-use cortex_core::cleanup::programs::App;
-use cortex_core::cleanup::warn::{Seen, Warnings, Watch};
-use cortex_core::cleanup::{self as core, Disk, Folder, MAX_CLEANED, OLD_DOWNLOAD_MS};
-use cortex_core::transcripts::Agent;
 use disk::Outcome;
+use ferlo_core::cleanup::heavy::{self, Heavy};
+use ferlo_core::cleanup::memory::Memory;
+use ferlo_core::cleanup::places::Places;
+use ferlo_core::cleanup::programs::App;
+use ferlo_core::cleanup::warn::{Seen, Warnings, Watch};
+use ferlo_core::cleanup::{self as core, Disk, Folder, MAX_CLEANED, OLD_DOWNLOAD_MS};
+use ferlo_core::transcripts::Agent;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::io::{Read, Write};
@@ -28,7 +28,7 @@ use std::sync::{mpsc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 
-const EVENT: &str = "cortex://cleanup";
+const EVENT: &str = "ferlo://cleanup";
 /// The folders are measured again after this, or when you ask.
 const FRESH: Duration = Duration::from_secs(10 * 60);
 /// While measuring, what was found so far is shown this often.
@@ -208,7 +208,7 @@ fn one_look() -> MutexGuard<'static, ()> {
 
 #[cfg(target_os = "macos")]
 fn look_at_programs(app: &AppHandle) {
-    use cortex_core::cleanup::programs::{apps, left};
+    use ferlo_core::cleanup::programs::{apps, left};
     let _one = one_look();
     let (programs, bytes, memory) = (mac::programs(), mac::memory_by_program(), mac::memory_now());
     let me = std::process::id();
@@ -552,7 +552,7 @@ pub async fn cleanup_stop(app: AppHandle, pid: u32, name: String) -> Result<bool
             if programs.is_empty() {
                 return Ok(false);
             }
-            let left = cortex_core::cleanup::programs::left(&programs, std::process::id());
+            let left = ferlo_core::cleanup::programs::left(&programs, std::process::id());
             let same = left.into_iter().find(|one| {
                 let since = now.saturating_sub(one.age_secs * 1_000);
                 one.pid == pid
@@ -631,7 +631,7 @@ pub async fn cleanup_quit(app: AppHandle, pid: u32, name: String) -> Result<bool
     tauri::async_runtime::spawn_blocking(move || {
         #[cfg(target_os = "macos")]
         {
-            use cortex_core::cleanup::programs::bundle_of;
+            use ferlo_core::cleanup::programs::bundle_of;
             let programs = mac::programs();
             let mut now = programs.iter().filter(|p| p.pid == pid);
             let same = now.any(|p| bundle_of(&p.path) == Some(&seen.bundle));

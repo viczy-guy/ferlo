@@ -18,7 +18,7 @@ pub fn poll_due(slept_secs: u64, away: bool, failing: bool) -> bool {
 pub const DEVICE_URL: &str = "https://github.com/login/device";
 pub const CLI_URL: &str = "https://cli.github.com/";
 
-/// The release page of a Cortex version (Settings → About → "What's new").
+/// The release page of a Ferlo version (Settings → About → "What's new").
 pub fn release_notes_url(version: &str) -> String {
     format!("https://github.com/viczy-guy/ferlo/releases/tag/v{version}")
 }
@@ -163,7 +163,7 @@ const MAX_OPINIONS: usize = 10;
 const MAX_TITLE_CHARS: usize = 200;
 const MAX_REPO_CHARS: usize = 140;
 const MAX_LOGIN_CHARS: usize = 64;
-/// The one query Cortex sends through `gh api graphql`. GitHub counts one
+/// The one query Ferlo sends through `gh api graphql`. GitHub counts one
 /// request per connection on each node and charges a point per 100, rounded:
 /// it stays under 150 to cost 1 point a check (#260).
 pub const QUERY: &str = r#"query {

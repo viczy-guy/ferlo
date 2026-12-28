@@ -12,7 +12,7 @@ import { errorLine, group, pageTitle, row, section, sectionFoot, segmented, setT
 import { momentMascot } from "../../shared/mascot-moments";
 import { onChange, S } from "../state";
 
-/** As `cortex_core::suggestion::MAX_TEXT`. */
+/** As `ferlo_core::suggestion::MAX_TEXT`. */
 const MAX = 2000;
 const KINDS: readonly SuggestionKind[] = ["idea", "broken", "other"];
 

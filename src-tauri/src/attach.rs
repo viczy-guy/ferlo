@@ -1,12 +1,12 @@
 //! What you attach in a chat (23/12), kept in Ferlo's own folder, readable
 //! by you only: a folder for each file, `<data>/attachments/<id>/<name>`.
 //! The island only knows the id. One leaves with its conversation
-//! (`cortex_core::attach::goes`).
+//! (`ferlo_core::attach::goes`).
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use cortex_core::attach::{self as core, Attached, Kind, Loaded, MAX_BYTES, MAX_FILES, MAX_SENT};
+use ferlo_core::attach::{self as core, Attached, Kind, Loaded, MAX_BYTES, MAX_FILES, MAX_SENT};
 use serde::Serialize;
 use tauri::ipc::{InvokeBody, Request};
 use tauri::AppHandle;
@@ -249,7 +249,7 @@ pub(crate) fn tidy() {
         let mut chats = Vec::new();
         for file in [crate::chats::JIRA, crate::chats::NOTES, crate::talk::FILE] {
             let path = dir.join(file);
-            match crate::files::read_bounded(&path, cortex_core::kept::MAX_BYTES) {
+            match crate::files::read_bounded(&path, ferlo_core::kept::MAX_BYTES) {
                 Ok(Some(text)) if serde_json::from_str::<serde_json::Value>(&text).is_ok() => {
                     chats.push(text);
                 }
@@ -262,7 +262,7 @@ pub(crate) fn tidy() {
         Ok(())
     };
     if let Err(error) = tidied() {
-        eprintln!("cortex: attachments kept: {error}");
+        eprintln!("ferlo: attachments kept: {error}");
     }
 }
 
@@ -274,7 +274,7 @@ fn leave(root: &Path, goes: impl Fn(&str) -> bool) {
         let id = entry.file_name().to_string_lossy().into_owned();
         if core::came_ms(&id).is_some() && goes(&id) {
             if let Err(error) = std::fs::remove_dir_all(entry.path()) {
-                eprintln!("cortex: cannot delete an attachment: {error}");
+                eprintln!("ferlo: cannot delete an attachment: {error}");
             }
         }
     }

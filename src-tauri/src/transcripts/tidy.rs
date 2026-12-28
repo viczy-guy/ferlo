@@ -6,11 +6,11 @@
 //! never deleted.
 
 use super::{every, files};
-use cortex_core::transcripts::tidy::{
+use ferlo_core::transcripts::tidy::{
     conversation_key, hidden_changed, hidden_from_json, hidden_to_json, may_trash, Trashed,
     MAX_HIDDEN, MAX_TRASHED,
 };
-use cortex_core::transcripts::Agent;
+use ferlo_core::transcripts::Agent;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::io::ErrorKind;
@@ -236,7 +236,7 @@ pub(crate) fn move_to_trash(path: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cortex_core::transcripts::tidy::QUIET_MS;
+    use ferlo_core::transcripts::tidy::QUIET_MS;
     use std::time::SystemTime;
 
     const ID: &str = "4ef046cc-ad8a-42ff-9978-3822d04228f4";

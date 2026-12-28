@@ -166,7 +166,7 @@ pub(super) fn from_message(app: &AppHandle, key: &str, job: &mut Job) -> Result<
         }
         let found = people(&hub, &name).unwrap_or_default();
         let all = [found.before, found.people].concat();
-        let mut known: Vec<cortex_core::people::Found> = Vec::new();
+        let mut known: Vec<ferlo_core::people::Found> = Vec::new();
         for one in all {
             if !known.iter().any(|k| k.login == one.login) {
                 known.push(one);

@@ -2,8 +2,8 @@
 //! they take, and moving one. No link is ever followed, and what is moved is
 //! looked at again first: it may have changed since it was shown.
 
-use cortex_core::cleanup::places::{List, Places};
-use cortex_core::cleanup::{busy, keeps_cache, listed, skipped_at_home, Kind};
+use ferlo_core::cleanup::places::{List, Places};
+use ferlo_core::cleanup::{busy, keeps_cache, listed, skipped_at_home, Kind};
 use std::collections::{HashMap, HashSet};
 use std::fs::Metadata;
 use std::io::ErrorKind;

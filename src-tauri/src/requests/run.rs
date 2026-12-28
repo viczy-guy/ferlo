@@ -126,8 +126,8 @@ fn spawn(app: &AppHandle, job: Job) {
                 .iter()
                 .map(|(file, _)| file.to_string_lossy().into_owned())
                 .collect();
-            let note = job.pull.as_ref().map_or("", |_| cortex_core::pull::NOTE);
-            let prompt = job.prompt.clone() + &cortex_core::attach::told_paths(&files) + note;
+            let note = job.pull.as_ref().map_or("", |_| ferlo_core::pull::NOTE);
+            let prompt = job.prompt.clone() + &ferlo_core::attach::told_paths(&files) + note;
             // Its own thread: a CLI busy printing must not stall this write.
             std::thread::spawn(move || {
                 let _ = stdin.write_all(prompt.as_bytes());
@@ -250,7 +250,7 @@ fn start_process(path: &Path, job: &Job) -> Result<std::process::Child, String> 
             if !relay.is_file() {
                 return Err(MISSING_RELAY.into());
             }
-            let settings = cortex_core::hooks::request_settings(
+            let settings = ferlo_core::hooks::request_settings(
                 &relay.to_string_lossy(),
                 &job.id,
                 job.ultracode,
@@ -287,7 +287,7 @@ fn start_process(path: &Path, job: &Job) -> Result<std::process::Child, String> 
                 .filter(|(_, picture)| *picture)
                 .map(|(file, _)| file.to_string_lossy().into_owned())
                 .collect();
-            cortex_core::attach::codex_pictures(&mut args, &pictures);
+            ferlo_core::attach::codex_pictures(&mut args, &pictures);
         }
     }
     let mut command = Command::new(path);
@@ -306,8 +306,8 @@ fn start_process(path: &Path, job: &Job) -> Result<std::process::Child, String> 
             .map(|out| String::from_utf8_lossy(&out).into_owned())
             .unwrap_or_default();
         command.env(
-            cortex_core::pull::NO_PUSH,
-            cortex_core::pull::no_push(&remotes),
+            ferlo_core::pull::NO_PUSH,
+            ferlo_core::pull::no_push(&remotes),
         );
     }
     // Dev aid: the agent's own home (its sign-in) while Ferlo runs from a

@@ -5,7 +5,7 @@
 //! system asks (#311).
 
 use crate::question::Question;
-use cortex_core::{
+use ferlo_core::{
     prefs::{language, Prefs},
     suggestion::Kind,
 };
@@ -201,7 +201,7 @@ fn system_locale() -> String {
     }
     // SAFETY: no arguments, a plain query.
     let id = unsafe { GetUserDefaultUILanguage() };
-    cortex_core::prefs::locale_of_langid(id).into()
+    ferlo_core::prefs::locale_of_langid(id).into()
 }
 
 /// The locale the desktop session runs in.

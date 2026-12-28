@@ -5,7 +5,7 @@
  * on GitHub. Run plan and Apply… ask Atlantis by a comment Rust words, as
  * the account shown, for the plan shown (ADR 0007); Apply… asks first, in
  * the box itself. Atlantis decides the rest. The facts come from
- * `cortex_core::atlantis`; only the words and what was asked are kept here.
+ * `ferlo_core::atlantis`; only the words and what was asked are kept here.
  */
 
 import { button, el } from "../../shared/dom";

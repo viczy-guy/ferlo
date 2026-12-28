@@ -7,8 +7,8 @@
 
 use std::path::{Path, PathBuf};
 
-use cortex_core::notes::moves::{self, MoveAsk};
-use cortex_core::notes::{self as core, tags};
+use ferlo_core::notes::moves::{self, MoveAsk};
+use ferlo_core::notes::{self as core, tags};
 use tauri::AppHandle;
 
 use super::bot::{Done, Moves, Tagged};

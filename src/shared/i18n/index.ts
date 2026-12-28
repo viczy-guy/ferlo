@@ -32,7 +32,7 @@ export function t<K extends Key>(key: K, ...args: Args<K>): string {
 }
 
 /**
- * Rust's own fixed messages (src-tauri, and cortex-core's step labels), in
+ * Rust's own fixed messages (src-tauri, and ferlo-core's step labels), in
  * Portuguese; anything else (a path, the system's own words) is shown as it
  * came.
  */

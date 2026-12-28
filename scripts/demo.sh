@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Simulate a Claude Code session against a running Cortex, without touching
+# Simulate a Claude Code session against a running Ferlo, without touching
 # any real agent or settings file. Useful to try the island and to develop.
 #
 #   scripts/demo.sh            # a session, then a permission request

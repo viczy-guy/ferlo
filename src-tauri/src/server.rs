@@ -7,7 +7,7 @@
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
-use cortex_core::{Decision, DecisionResponse, HookEvent};
+use ferlo_core::{Decision, DecisionResponse, HookEvent};
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::io::{
     AsyncBufRead, AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader,
@@ -16,13 +16,13 @@ use tokio::sync::{Notify, Semaphore};
 
 use crate::state::{AppState, Blocking};
 
-pub const RULES_EVENT: &str = "cortex://rules";
+pub const RULES_EVENT: &str = "ferlo://rules";
 
-pub const STATE_EVENT: &str = "cortex://state";
+pub const STATE_EVENT: &str = "ferlo://state";
 
 /// Whether the link with the agents is down (decision 51), on its own: the
 /// hooks' status can fail to read while it changes.
-pub const LINK_EVENT: &str = "cortex://link";
+pub const LINK_EVENT: &str = "ferlo://link";
 
 /// Server-side guard: a parked connection is answered `Ask` after this long
 /// even if the janitor missed it. Longer than the relay's 110 s, shorter than
@@ -30,11 +30,11 @@ pub const LINK_EVENT: &str = "cortex://link";
 const DECISION_GUARD: Duration = Duration::from_secs(118);
 
 /// Largest accepted line; everything beyond is hostile or broken.
-const MAX_LINE: usize = cortex_core::event::MAX_EVENT_BYTES + 1024;
+const MAX_LINE: usize = ferlo_core::event::MAX_EVENT_BYTES + 1024;
 
 /// Connections served at once. A hook's connection lasts milliseconds, or
 /// until its card is answered. Beyond this a new one is closed unread, and
-/// its agent carries on as if Cortex were not running.
+/// its agent carries on as if Ferlo were not running.
 const MAX_CONNECTIONS: usize = 64;
 static CONNECTIONS: Semaphore = Semaphore::const_new(MAX_CONNECTIONS);
 
@@ -120,7 +120,7 @@ where
             let island = event.request.clone();
             let (guard_after, fallback) = match island {
                 Some(_) => (
-                    Duration::from_millis(cortex_core::requests::CARD_WAIT_MS)
+                    Duration::from_millis(ferlo_core::requests::CARD_WAIT_MS)
                         + Duration::from_secs(5),
                     Decision::Deny,
                 ),
@@ -170,7 +170,7 @@ where
                 emit_state(&app);
             }
             // The relay logged a block: the island reads its log again (#14).
-            if event.protection == Some(cortex_core::protection::Level::Block) {
+            if event.protection == Some(ferlo_core::protection::Level::Block) {
                 let _ = app.emit(crate::protection::EVENT, ());
             }
         }
@@ -247,11 +247,11 @@ pub async fn keep_serving(app: AppHandle) {
         again = true;
         if let Err(err) = &stopped {
             if first && is_already_served(err) {
-                eprintln!("cortex: another copy is already running; this one quits");
+                eprintln!("ferlo: another copy is already running; this one quits");
                 app.exit(0);
                 return;
             }
-            eprintln!("cortex: hook endpoint stopped: {err}");
+            eprintln!("ferlo: hook endpoint stopped: {err}");
         }
         let now = now_ms();
         if SERVING.swap(false, Ordering::Relaxed) {
@@ -260,10 +260,10 @@ pub async fn keep_serving(app: AppHandle) {
         }
         failures = failures.saturating_add(1);
         let since = *down_since.get_or_insert(now);
-        if cortex_core::link::tell(since, now) && !LINK_DOWN.swap(true, Ordering::Relaxed) {
+        if ferlo_core::link::tell(since, now) && !LINK_DOWN.swap(true, Ordering::Relaxed) {
             let _ = app.emit(LINK_EVENT, true);
         }
-        let wait = Duration::from_millis(cortex_core::link::retry_after_ms(failures));
+        let wait = Duration::from_millis(ferlo_core::link::retry_after_ms(failures));
         let _ = tokio::time::timeout(wait, TRY_NOW.notified()).await;
     }
 }
@@ -322,7 +322,7 @@ pub async fn serve(app: AppHandle, again: bool) -> std::io::Result<()> {
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
     bound(&app);
 
-    let look = Duration::from_millis(cortex_core::link::LOOK_EVERY_MS);
+    let look = Duration::from_millis(ferlo_core::link::LOOK_EVERY_MS);
     let mut next_look = tokio::time::Instant::now() + look;
     loop {
         // `accept` is cancel-safe: the deadline only lets the file be looked at on time.
@@ -406,7 +406,7 @@ pub async fn serve(app: AppHandle, again: bool) -> std::io::Result<()> {
 mod pipe_security {
     use std::ffi::c_void;
 
-    /// Full access for the pipe's owner, the user running Cortex, and no entry
+    /// Full access for the pipe's owner, the user running Ferlo, and no entry
     /// for anyone else.
     const OWNER_ONLY: &str = "D:P(A;;GA;;;OW)";
     const SDDL_REVISION_1: u32 = 1;
@@ -471,7 +471,7 @@ mod pipe_security {
     }
 }
 
-/// Another Cortex already serves the hook endpoint. Asked first thing at
+/// Another Ferlo already serves the hook endpoint. Asked first thing at
 /// launch, so a second copy quits before it shows anything (#73). `serve`
 /// asks again where the endpoint is claimed, which closes the gap between two
 /// launches a moment apart.
@@ -494,7 +494,7 @@ pub fn is_already_served(err: &std::io::Error) -> bool {
 fn already_served_error() -> std::io::Error {
     std::io::Error::new(
         std::io::ErrorKind::AddrInUse,
-        "another copy of Cortex serves the hook endpoint",
+        "another copy of Ferlo serves the hook endpoint",
     )
 }
 
@@ -573,7 +573,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn only_a_listening_socket_counts_as_another_copy() {
-        let dir = std::env::temp_dir().join(format!("cortex-probe-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("ferlo-probe-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("probe.sock");
         let path_str = path.to_str().unwrap();
@@ -601,7 +601,7 @@ mod tests {
     #[test]
     fn only_an_existing_pipe_counts_as_another_copy() {
         use tokio::net::windows::named_pipe::ServerOptions;
-        let path = format!(r"\\.\pipe\cortex-probe-{}", std::process::id());
+        let path = format!(r"\\.\pipe\ferlo-probe-{}", std::process::id());
         assert!(!answers(&path), "no pipe at all");
         block_on(async {
             let server = ServerOptions::new()

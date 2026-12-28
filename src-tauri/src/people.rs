@@ -6,10 +6,10 @@ use std::path::{Path, PathBuf};
 
 use tauri::{AppHandle, Manager};
 
-use cortex_core::people::{
+use ferlo_core::people::{
     find_query, find_repos, find_words, parse_found, Found, People, Person, Tell,
 };
-use cortex_core::robots::{parse_comments, RobotComment, COMMENTS_QUERY};
+use ferlo_core::robots::{parse_comments, RobotComment, COMMENTS_QUERY};
 
 use crate::github::{self, GithubState};
 
@@ -150,8 +150,8 @@ mod tests {
         assert_eq!(load_at(&path), People::default());
         let mut people = People::default();
         people.set_new(true, Tell::Hide);
-        for i in 0..cortex_core::people::MAX_CHOSEN {
-            let name = Some("\u{1f431}".repeat(cortex_core::people::MAX_NAME_CHARS));
+        for i in 0..ferlo_core::people::MAX_CHOSEN {
+            let name = Some("\u{1f431}".repeat(ferlo_core::people::MAX_NAME_CHARS));
             let login = format!("{i:0>39}");
             people.set(Person {
                 login,

@@ -29,7 +29,7 @@ export interface PageKit {
   back: () => void;
 }
 
-/** As `cortex_core::talk::DEFAULT_TALK_MODEL`. */
+/** As `ferlo_core::talk::DEFAULT_TALK_MODEL`. */
 const DEFAULT = "haiku";
 const CLAUDE = ["haiku", "sonnet", "opus"] as const;
 /** The line's field: the same as the closed island's, so what you wrote follows you. */

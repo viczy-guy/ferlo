@@ -95,11 +95,11 @@ pub enum Registered {
     Card(Box<PendingApproval>),
     /// An Always rule answers it: reply `Allow` right away.
     AutoAllow,
-    /// Nothing Cortex can show for it: reply `Ask`, the terminal handles it.
+    /// Nothing Ferlo can show for it: reply `Ask`, the terminal handles it.
     Skip,
 }
 
-/// An "Always allow" rule, stored locally by Cortex.
+/// An "Always allow" rule, stored locally by Ferlo.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AlwaysRule {
     pub tool_name: String,
@@ -161,7 +161,7 @@ const SHELL_TOOL: &str = "Bash";
 /// Characters that let one command line run more than its first program:
 /// chaining, pipes, redirection, substitution, grouping, line continuation.
 /// A command containing any of them never gets (or matches) an Always rule.
-/// Quoted occurrences are refused too: Cortex does not parse shell quoting.
+/// Quoted occurrences are refused too: Ferlo does not parse shell quoting.
 const SHELL_META: &[char] = &[
     ';', '&', '|', '<', '>', '(', ')', '{', '}', '$', '`', '\\', '\n', '\r',
 ];

@@ -9,7 +9,7 @@ import { el, shape, sheets } from "../../shared/dom";
 import { badge, frameSeed } from "./faces";
 import { CHATS, type CritterState, FAMILY, type Kind, MAPS } from "./shape";
 
-export { botFrame, botKid, modelFace } from "./faces";
+export { botFrame, botKid } from "./faces";
 export { type CritterState, critterState, guideKind, guideState } from "./shape";
 
 type Cell = [number, number];

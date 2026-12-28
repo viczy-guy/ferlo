@@ -2,9 +2,9 @@
 //! what is done with them: asked to end or to quit, never forced.
 
 use super::output;
-use cortex_core::cleanup::heavy::idle_secs;
-use cortex_core::cleanup::memory::{by_program, memory, Memory};
-use cortex_core::cleanup::programs::{app_of, read, App, Program};
+use ferlo_core::cleanup::heavy::idle_secs;
+use ferlo_core::cleanup::memory::{by_program, memory, Memory};
+use ferlo_core::cleanup::programs::{app_of, read, App, Program};
 use std::collections::HashMap;
 use std::io::Read;
 use std::path::Path;
@@ -109,7 +109,7 @@ pub fn folders(pids: &[u32]) -> HashMap<u32, String> {
     let args = ["-a", "-d", "cwd", "-p", &pids, "-Fpn"];
     // It answers for the ones it can, and says no when one is gone.
     let text = output(Path::new("/usr/sbin/lsof"), &args, WAIT);
-    cortex_core::cleanup::programs::folders(&text.map(|(_, text)| text).unwrap_or_default())
+    ferlo_core::cleanup::programs::folders(&text.map(|(_, text)| text).unwrap_or_default())
 }
 
 fn joined(pids: &[u32], with: &str) -> String {
@@ -249,7 +249,7 @@ pub fn empty_trash() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cortex_core::cleanup::programs::left;
+    use ferlo_core::cleanup::programs::left;
     use std::process::{Command, Stdio};
 
     /// Run apart by the test below: Apple's own programs hide their marks.

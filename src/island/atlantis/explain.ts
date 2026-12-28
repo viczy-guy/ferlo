@@ -11,12 +11,12 @@ import { api, type Explanation, type Plan } from "../../shared/ipc";
 type Explained = { state: "asking" } | { state: "done"; value: Explanation } | { state: "failed"; error: string };
 
 const explained = new Map<string, Explained>();
-/** As `cortex_core::explain::explain_key`: the plan run, its comment once read, the language. */
+/** As `ferlo_core::explain::explain_key`: the plan run, its comment once read, the language. */
 const keyOf = (url: string, plan: Plan): string => `${url}\n${plan.planned_at}\n${plan.comment_url ?? ""}\n${language()}`;
 /** While one runs, a second ask (after a reload) waits for it this long between tries. */
 const BUSY_RETRY_MS = 3000;
 
-/** A plan that changes something, once planned: as `cortex_core::explain::can_explain`. */
+/** A plan that changes something, once planned: as `ferlo_core::explain::can_explain`. */
 function canExplain(plan: Plan): boolean {
   const planned = plan.stage === "planned" || plan.stage === "applying" || plan.stage === "applied";
   return planned && (plan.add > 0 || plan.change > 0 || plan.replace > 0 || plan.destroy > 0);

@@ -1,6 +1,6 @@
 //! Opt-in GitHub polling through the user's CLI credentials.
 use crate::prefs::{self, Prefs};
-use cortex_core::{
+use ferlo_core::{
     atlantis::{with_detail, Stage},
     github::{
         account_is_shown, active_account, device_code, has_account, is_valid_login, is_valid_token,
@@ -33,7 +33,7 @@ use std::{
 use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::Notify;
 
-pub const GITHUB_EVENT: &str = "cortex://github";
+pub const GITHUB_EVENT: &str = "ferlo://github";
 const GH_TIMEOUT: Duration = Duration::from_secs(20);
 const MAX_STDOUT: u64 = 2 * 1024 * 1024;
 const MAX_DIAGNOSTICS: u64 = 64 * 1024;
@@ -60,7 +60,7 @@ pub struct AccountStatus {
     pub message: Option<String>,
     pub summary: Option<GithubSummary>,
     /// On the first answer after launch only: the keys of the notices that
-    /// came while Cortex was closed (#157).
+    /// came while Ferlo was closed (#157).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub new_since_last_run: Vec<String>,
 }
@@ -145,7 +145,7 @@ pub struct GithubState {
 /// What asks for your review ([`GithubState::asked`]).
 #[derive(Default)]
 pub struct Asked {
-    pub pulls: Vec<(String, cortex_core::github::PullRequest)>,
+    pub pulls: Vec<(String, ferlo_core::github::PullRequest)>,
     /// The accounts shown that did not answer.
     pub silent: Vec<String>,
 }
@@ -233,9 +233,9 @@ impl GithubState {
         login: &str,
         url: &str,
         id: &str,
-    ) -> Option<cortex_core::github::PullRequest> {
+    ) -> Option<ferlo_core::github::PullRequest> {
         self.read_now(login, |summary| {
-            cortex_core::review::asking(summary, url, id).cloned()
+            ferlo_core::review::asking(summary, url, id).cloned()
         })
     }
 
@@ -246,9 +246,9 @@ impl GithubState {
         login: &str,
         url: &str,
         id: &str,
-    ) -> Option<cortex_core::github::PullRequest> {
+    ) -> Option<ferlo_core::github::PullRequest> {
         self.read_now(login, |summary| {
-            cortex_core::review::yours(summary, url, id).cloned()
+            ferlo_core::review::yours(summary, url, id).cloned()
         })
     }
 
@@ -288,9 +288,9 @@ impl GithubState {
         login: &str,
         key: &str,
         url: &str,
-    ) -> Option<cortex_core::reply::Place> {
+    ) -> Option<ferlo_core::reply::Place> {
         self.read_now(login, |summary| {
-            cortex_core::reply::place_of(summary, key, url)
+            ferlo_core::reply::place_of(summary, key, url)
         })
     }
 
@@ -302,11 +302,11 @@ impl GithubState {
         login: &str,
         url: &str,
         planned_at: &str,
-        ask: cortex_core::atlantis::ask::Ask,
+        ask: ferlo_core::atlantis::ask::Ask,
         project: Option<&str>,
     ) -> Option<(String, String)> {
         self.read_now(login, |summary| {
-            cortex_core::atlantis::ask::place(summary, url, planned_at, ask, project)
+            ferlo_core::atlantis::ask::place(summary, url, planned_at, ask, project)
         })
     }
 
@@ -375,7 +375,7 @@ impl GithubState {
 
     /// The pull request at this address, as last read, with its plan:
     /// "Explain" (#162) reads the plan Ferlo holds, never one it is handed.
-    pub fn pull(&self, url: &str) -> Option<cortex_core::github::PullRequest> {
+    pub fn pull(&self, url: &str) -> Option<ferlo_core::github::PullRequest> {
         let inner = self.lock();
         inner
             .status
@@ -841,12 +841,12 @@ fn add_notices(gh: &Path, token: &str, summary: &mut GithubSummary, first: bool)
                 Ok(text) => {
                     let answer = read_answer(text).filter(|a| matches!(a.status, 200 | 304));
                     if answer.is_none() {
-                        eprintln!("cortex: notifications not read: unexpected response from gh");
+                        eprintln!("ferlo: notifications not read: unexpected response from gh");
                     }
                     answer
                 }
                 Err(GhError(err)) => {
-                    eprintln!("cortex: notifications not read: {err}");
+                    eprintln!("ferlo: notifications not read: {err}");
                     None
                 }
             };
@@ -910,7 +910,7 @@ fn add_notices(gh: &Path, token: &str, summary: &mut GithubSummary, first: bool)
         memory = MEMORY.lock().unwrap_or_else(|e| e.into_inner());
         for (path, quote) in due.iter().zip(read) {
             if quote.is_none() {
-                eprintln!("cortex: words of a GitHub notice not read");
+                eprintln!("ferlo: words of a GitHub notice not read");
             }
             memory.quotes.record(&login, path, quote, now);
         }
@@ -918,7 +918,7 @@ fn add_notices(gh: &Path, token: &str, summary: &mut GithubSummary, first: bool)
     summary.quotes = memory.quotes.words(&login, &paths);
     // Only pull requests with an Atlantis run past its plan, changed since
     // their comments were read (#161); merged ones once applied, which an
-    // apply merges before Cortex may have read their plan.
+    // apply merges before Ferlo may have read their plan.
     let applied = summary.merged.iter().filter(|p| {
         p.plan
             .as_ref()
@@ -943,7 +943,7 @@ fn add_notices(gh: &Path, token: &str, summary: &mut GithubSummary, first: bool)
             .ok()
             .and_then(|text| parse_plans(&text, &authors));
         if read.is_none() {
-            eprintln!("cortex: pull request plans not read");
+            eprintln!("ferlo: pull request plans not read");
         }
         for (i, entry) in due.iter().enumerate() {
             let outcome = read.as_ref().map(|details| details[i].clone());
@@ -986,7 +986,7 @@ fn add_notices(gh: &Path, token: &str, summary: &mut GithubSummary, first: bool)
             .ok()
             .and_then(|text| parse_said(&text, due.len()));
         if read.is_none() {
-            eprintln!("cortex: robots' comments not read");
+            eprintln!("ferlo: robots' comments not read");
         }
         memory = MEMORY.lock().unwrap_or_else(|e| e.into_inner());
         for (i, (url, updated_at)) in due.iter().enumerate() {
@@ -1582,7 +1582,7 @@ fn save_known(keys: &Known) -> Result<(), String> {
 pub async fn poller(app: AppHandle) {
     let state = app.state::<GithubState>();
     // What the last run saw: the first answers after launch name what came
-    // while Cortex was closed (#157). Not once the user changed anything
+    // while Ferlo was closed (#157). Not once the user changed anything
     // (turning GitHub on, showing an account), which is no coming back.
     let launch_revision = state.lock().revision;
     let loaded = if state.enabled() { load_known() } else { None };
@@ -1720,9 +1720,9 @@ pub async fn poller(app: AppHandle) {
             match tauri::async_runtime::spawn_blocking(move || save_known(&write)).await {
                 Ok(Ok(())) => saved = known,
                 Ok(Err(err)) => {
-                    eprintln!("cortex: GitHub notices not kept for the next launch: {err}")
+                    eprintln!("ferlo: GitHub notices not kept for the next launch: {err}")
                 }
-                Err(_) => eprintln!("cortex: GitHub notices not kept for the next launch"),
+                Err(_) => eprintln!("ferlo: GitHub notices not kept for the next launch"),
             }
         }
         // The photos of the people and the robots in sight (#90, #308),
@@ -1861,8 +1861,8 @@ mod tests {
 
     #[test]
     fn a_reply_goes_only_beside_a_comment_an_account_read_now_showed() {
-        use cortex_core::notices::{notices, parse_marks, parse_quote};
-        use cortex_core::reply::Place;
+        use ferlo_core::notices::{notices, parse_marks, parse_quote};
+        use ferlo_core::reply::Place;
         let mut summary = GithubSummary {
             login: "voce".into(),
             mine: vec![],

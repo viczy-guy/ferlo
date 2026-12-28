@@ -15,8 +15,8 @@ use std::sync::mpsc::{self, SyncSender, TrySendError};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
-use cortex_core::requests::Agent as Runner;
-use cortex_core::transcripts::Agent;
+use ferlo_core::requests::Agent as Runner;
+use ferlo_core::transcripts::Agent;
 use portable_pty::{native_pty_system, Child, CommandBuilder, MasterPty, PtySize};
 use serde::Deserialize;
 use tauri::ipc::{Channel, InvokeResponseBody};
@@ -199,7 +199,7 @@ fn open(
     }
     restrict_library_search()?;
     let failed = |what: &str, error: &dyn std::fmt::Display| {
-        eprintln!("cortex: terminal: {what}: {error}");
+        eprintln!("ferlo: terminal: {what}: {error}");
         FAILED.to_owned()
     };
     let pair = native_pty_system()
@@ -596,7 +596,7 @@ fn restrict_library_search() -> Result<(), String> {
             unsafe { SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_DEFAULT_DIRS) != 0 }
         });
         if !restricted {
-            eprintln!("cortex: terminal: the library search could not be restricted");
+            eprintln!("ferlo: terminal: the library search could not be restricted");
             return Err(FAILED.into());
         }
     }

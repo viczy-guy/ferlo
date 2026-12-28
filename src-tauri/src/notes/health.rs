@@ -2,11 +2,11 @@
 //! system's Trash once you confirmed (a reviewed write, see AGENTS.md), and
 //! the credentials you said you changed are kept in the preferences, as a
 //! note's path and the credential's kind, never its value. Which notes are
-//! empty, and what was said, is `cortex_core::notes::health`'s.
+//! empty, and what was said, is `ferlo_core::notes::health`'s.
 
 use std::path::Path;
 
-use cortex_core::notes::{self as core};
+use ferlo_core::notes::{self as core};
 use serde::Serialize;
 use tauri::AppHandle;
 

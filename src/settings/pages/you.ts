@@ -1,7 +1,7 @@
 /**
  * Settings → About you (23/12): what Ferlo calls you, and what helps it
  * answer you, in your words. Rust refuses a password or a key pasted here
- * (`cortex_core::you`).
+ * (`ferlo_core::you`).
  */
 
 import { button, el } from "../../shared/dom";
@@ -10,7 +10,7 @@ import { api } from "../../shared/ipc";
 import { errorLine, group, pageTitle, sectionFoot, setText, stackRow, textArea, wholePaste } from "../../shared/ui/kit";
 import { apply, S } from "../state";
 
-/** As `cortex_core::you`. */
+/** As `ferlo_core::you`. */
 const MAX_NAME = 40;
 const MAX_ABOUT = 1_000;
 

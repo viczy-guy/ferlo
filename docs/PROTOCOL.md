@@ -1,7 +1,7 @@
-# Cortex — agent integration protocol
+# Ferlo — agent integration protocol
 
 Any tool that can write to a Unix domain socket (macOS, Linux) or a named pipe
-(Windows) can send events to Cortex and get its own pill in the island.
+(Windows) can send events to Ferlo and get its own pill in the island.
 
 ## Endpoints
 
@@ -30,9 +30,9 @@ Newline-terminated JSON, one event per line:
 - `cortex_agent` (optional): `^[a-z0-9-]{1,24}$`. Routes the event to a pill
   with that name; absent or invalid falls back to `claude-code`.
 - Unknown fields are ignored. Malformed lines are dropped. An event never
-  crashes or blocks Cortex.
+  crashes or blocks Ferlo.
 - `cortex_request` (internal): the relay of a run Ferlo started from the
-  island adds it (ADR 0006). Cortex honors it only for a request it started
+  island adds it (ADR 0006). Ferlo honors it only for a request it started
   and that still runs; for any other it is ignored.
 - `cortex_project` (internal): the relay adds Claude Code's
   `CLAUDE_PROJECT_DIR`, so a card can tell a file outside the project. The
@@ -42,7 +42,7 @@ Newline-terminated JSON, one event per line:
 
 ## Blocking events (approvals and questions)
 
-Two events keep the connection open; Cortex replies on it with a single JSON
+Two events keep the connection open; Ferlo replies on it with a single JSON
 line once the user decides:
 
 | Event | Card | Reply |
@@ -53,9 +53,9 @@ line once the user decides:
 `ask` means "no decision": the agent asks in its own terminal. For multi-select
 questions the answer is the chosen labels joined by `", "`.
 
-If Cortex is not running, the user does not decide within 110 s, or the
+If Ferlo is not running, the user does not decide within 110 s, or the
 connection closes (the user answered in the terminal), the card disappears, the
-relay exits with no output and the agent carries on by itself. **Cortex never
+relay exits with no output and the agent carries on by itself. **Ferlo never
 blocks an agent.**
 
 The relay translates these replies to the Claude Code hook output formats

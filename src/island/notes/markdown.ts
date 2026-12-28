@@ -1,5 +1,5 @@
 /**
- * A note drawn as Obsidian shows it (20/12): what `cortex_core::notes::markdown`
+ * A note drawn as Obsidian shows it (20/12): what `ferlo_core::notes::markdown`
  * read, block by block, with `el()` only. A [[link]] opens its note, an
  * address its page, a checkbox writes its mark.
  */

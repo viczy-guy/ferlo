@@ -6,7 +6,7 @@ use crate::{
     github::{self, GhError, GithubState},
     language, prefs,
 };
-use cortex_core::suggestion::{self, Kind};
+use ferlo_core::suggestion::{self, Kind};
 use std::{
     path::Path,
     sync::atomic::{AtomicBool, Ordering},

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/cortex-core", "crates/cortex-hook", "src-tauri"]
+members = ["crates/ferlo-core", "crates/cortex-hook", "src-tauri"]
 
 [workspace.package]
 version = "0.13.0"

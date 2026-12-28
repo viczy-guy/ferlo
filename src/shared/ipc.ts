@@ -1,6 +1,6 @@
 /**
  * Typed contract with the Rust core. The interfaces mirror the `Serialize`
- * shapes in `cortex-core` / `cortex-app`, and `api` is the only place the UI
+ * shapes in `ferlo-core` / `cortex-app`, and `api` is the only place the UI
  * calls into Rust — if a command or field changes, `npm run check` fails here
  * instead of the UI silently breaking.
  */
@@ -272,19 +272,19 @@ export interface Crash {
   place: string;
 }
 
-export const RULES_EVENT = "cortex://rules";
-export const HOOKS_EVENT = "cortex://hooks";
+export const RULES_EVENT = "ferlo://rules";
+export const HOOKS_EVENT = "ferlo://hooks";
 /** Whether the link with the agents is down (decision 51). */
-export const LINK_EVENT = "cortex://link";
+export const LINK_EVENT = "ferlo://link";
 
 /** Pointer entered (`true`) or left (`false`) the island — macOS only. */
-export const HOVER_EVENT = "cortex://hover";
+export const HOVER_EVENT = "ferlo://hover";
 
 /** A click in another app while a card waits — macOS only. */
-export const OUTSIDE_CLICK_EVENT = "cortex://outside-click";
+export const OUTSIDE_CLICK_EVENT = "ferlo://outside-click";
 
 /** Name of the state event emitted by the Rust side. */
-export const STATE_EVENT = "cortex://state";
+export const STATE_EVENT = "ferlo://state";
 
 export type IslandPosition = "top" | "left" | "right" | "bottom-left" | "bottom-right";
 
@@ -293,7 +293,7 @@ export interface IslandCutout {
   height: number;
 }
 
-export const ISLAND_CUTOUT_EVENT = "cortex://island-cutout";
+export const ISLAND_CUTOUT_EVENT = "ferlo://island-cutout";
 
 export interface IslandScreen {
   name: string;
@@ -409,7 +409,7 @@ export interface IslandPrefs {
   you_about: string;
   you_met: boolean;
 }
-/** A guide of yours (20/12), as `cortex_core::guides::Guide`: its face's color is one of `GUIDE_COLORS`. */
+/** A guide of yours (20/12), as `ferlo_core::guides::Guide`: its face's color is one of `GUIDE_COLORS`. */
 export interface Guide {
   id: string;
   name: string;
@@ -425,13 +425,13 @@ export const GUIDE_COLORS = ["cyan", "violet", "emerald", "amber", "pink"] as co
 export type GuideColor = (typeof GUIDE_COLORS)[number];
 /** `notes`: Notas' favorites, notes' paths; `jira`: the JiraBot's favorites, by their addresses (21/12). */
 export type OrderScope = "side" | "guides" | "bots" | "notes" | "jira";
-/** As `cortex_core::prefs::SOUND_FAMILIES` (#259): glass, wood, or today's notes once. */
+/** As `ferlo_core::prefs::SOUND_FAMILIES` (#259): glass, wood, or today's notes once. */
 export type SoundFamily = "glass" | "wood" | "once";
 export const SOUND_FAMILIES: readonly SoundFamily[] = ["glass", "wood", "once"];
-/** As `cortex_core::prefs::SOUND_SCOPES` (#259): every notice, amber and red only, or none. */
+/** As `ferlo_core::prefs::SOUND_SCOPES` (#259): every notice, amber and red only, or none. */
 export type SoundScope = "all" | "needs" | "none";
 export const SOUND_SCOPES: readonly SoundScope[] = ["all", "needs", "none"];
-/** As `cortex_core::notices::NOTICE_SWITCHES` (#260): GitHub's notices Settings can turn off. */
+/** As `ferlo_core::notices::NOTICE_SWITCHES` (#260): GitHub's notices Settings can turn off. */
 export type NoticeSwitch = "mention" | "comment" | "changes_requested" | "assigned" | "merged";
 export const NOTICE_SWITCHES: readonly NoticeSwitch[] = ["mention", "comment", "changes_requested", "assigned", "merged"];
 /** Which switch turns each of GitHub's notices off, as `NoticeKind::switch`; the rest have none. */
@@ -443,10 +443,10 @@ export const NOTICE_SWITCH: Partial<Record<GithubNotice["kind"], NoticeSwitch>> 
   merged: "merged",
   merged_unapplied: "merged",
 };
-/** The open island's sections What's new can point at, as `cortex_core::prefs::ISLAND_TABS`; "notices" is Home. */
+/** The open island's sections What's new can point at, as `ferlo_core::prefs::ISLAND_TABS`; "notices" is Home. */
 export type IslandTab = "notices" | "agents" | "prs" | "atlantis";
 /** Settings' parts: each one a place to open Settings at (`SETTINGS_PLACES`). Its cards hold them (`CARDS`, src/settings/parts.ts). */
-/** Ferlo's own model when you talk to it (20/12); "none" keeps it on the Mac. Since 23/12 a Codex model too, as `codex:` and its id (`cortex_core::talk::is_talk_model`). */
+/** Ferlo's own model when you talk to it (20/12); "none" keeps it on the Mac. Since 23/12 a Codex model too, as `codex:` and its id (`ferlo_core::talk::is_talk_model`). */
 export const TALK_MODELS = ["haiku", "sonnet", "opus", "none"] as const;
 export type TalkModel = (typeof TALK_MODELS)[number] | `codex:${string}`;
 /** The ObsidianBot's models (20/12): Sonnet unless chosen. */
@@ -493,9 +493,9 @@ export const MASCOT_SIZE: Record<MascotSize, { width: number; notch: number }> =
 };
 export type LookColor = "main" | "body" | "bandana";
 export type OpeningSwitch = "animation" | "sound";
-export const ISLAND_PREFS_EVENT = "cortex://island-prefs";
+export const ISLAND_PREFS_EVENT = "ferlo://island-prefs";
 /** The island opens on its Settings, at a part of them; `null`, where they were left. */
-export const SETTINGS_AT_EVENT = "cortex://settings-at";
+export const SETTINGS_AT_EVENT = "ferlo://settings-at";
 
 /** Where the lively mascot looks (#145): sent when it changes, and once a minute while the mouse moves. */
 export interface Gaze {
@@ -507,8 +507,8 @@ export interface Gaze {
   /** `false` while the screen is locked: nothing may repaint (#51). */
   awake: boolean;
 }
-export const GAZE_EVENT = "cortex://gaze";
-export const ISLAND_SCREENS_EVENT = "cortex://island-screens";
+export const GAZE_EVENT = "ferlo://gaze";
+export const ISLAND_SCREENS_EVENT = "ferlo://island-screens";
 
 export interface AutostartStatus {
   enabled: boolean;
@@ -536,20 +536,20 @@ export interface UpdateFailure {
   message: string;
 }
 
-export const UPDATES_EVENT = "cortex://updates";
+export const UPDATES_EVENT = "ferlo://updates";
 /** Updating now would stop the island's conversations: the island asks first (#265). */
-export const UPDATE_ASK_EVENT = "cortex://update-ask";
+export const UPDATE_ASK_EVENT = "ferlo://update-ask";
 /** The island opens on this tab (`island_show`, #265). */
-export const ISLAND_SHOW_EVENT = "cortex://island-show";
+export const ISLAND_SHOW_EVENT = "ferlo://island-show";
 /** The install's refusals (`updates::STARTED`, `CARDS`, `GONE`): something of the island's started while the update screen showed, a card waits for an answer, the package went. */
 export const UPDATE_STARTED = "started";
 export const UPDATE_CARDS = "cards";
 export const UPDATE_GONE = "gone";
-export const OPENING_CLOSED_EVENT = "cortex://opening-closed";
+export const OPENING_CLOSED_EVENT = "ferlo://opening-closed";
 /** Nobody is looking (`true`: locked, idle ten minutes, asleep) or somebody is back (#157). */
-export const AWAY_EVENT = "cortex://away";
+export const AWAY_EVENT = "ferlo://away";
 /** Where a reply is (#261): held, Undo open until `until_ms` (the clock's time); sending, Undo too late. */
-export const REPLY_EVENT = "cortex://reply";
+export const REPLY_EVENT = "ferlo://reply";
 export interface ReplyTurn {
   ticket: number;
   phase: "held" | "sending";
@@ -687,12 +687,12 @@ export interface RequestsView {
   /** The requests "Review now" can review (20/12): their changes are still in memory. */
   reviewable: string[];
 }
-export const REQUESTS_EVENT = "cortex://requests";
+export const REQUESTS_EVENT = "ferlo://requests";
 /** Where each analysis of a pull request is (#305). */
 export const ANALYSIS_EVENT = "analysis";
-export const REQUEST_REVIEW_EVENT = "cortex://request-review";
-export const REQUEST_DONE_EVENT = "cortex://request-done";
-export const REQUEST_UNANSWERED_EVENT = "cortex://request-unanswered";
+export const REQUEST_REVIEW_EVENT = "ferlo://request-review";
+export const REQUEST_DONE_EVENT = "ferlo://request-done";
+export const REQUEST_UNANSWERED_EVENT = "ferlo://request-unanswered";
 /** One thing that happened (#305): its title, its time and where it leads; never a conversation's words. */
 export interface DayEntry {
   key: string;
@@ -715,7 +715,7 @@ export interface Day {
   /** The notices marked done, by their keys. */
   done: string[];
 }
-/** A task (#307), as `cortex_core::tasks` keeps it: its days "2026-12-16", its hours "14:05", its moments "2026-12-16T14:05", where you are. */
+/** A task (#307), as `ferlo_core::tasks` keeps it: its days "2026-12-16", its hours "14:05", its moments "2026-12-16T14:05", where you are. */
 export interface Task {
   id: string;
   title: string;
@@ -748,13 +748,13 @@ export interface TasksView {
   next: string;
   added: { id: string; moved: boolean } | null;
 }
-/** Who can review a pull request of yours (decision 64), as `cortex_core::review::Reviewers`. */
+/** Who can review a pull request of yours (decision 64), as `ferlo_core::review::Reviewers`. */
 export interface Reviewers {
   suggested: { login: string; name?: string }[];
   people: { login: string; name?: string }[];
   asked: string[];
 }
-/** The Jira bot's conversation (#309), as `cortex_core::jira` keeps it. */
+/** The Jira bot's conversation (#309), as `ferlo_core::jira` keeps it. */
 export interface JiraStep {
   did: "card" | "cards" | "comments" | "moves" | "projects" | "page" | "pages";
   /** The card's key, or the words it looked for; empty when neither. */
@@ -807,8 +807,8 @@ export interface JiraItem {
   open: string | null;
   error: string | null;
 }
-export const JIRA_EVENT = "cortex://jira";
-/** A conversation "+" put away (21/12), as `cortex_core::jira::past::Past`. */
+export const JIRA_EVENT = "ferlo://jira";
+/** A conversation "+" put away (21/12), as `ferlo_core::jira::past::Past`. */
 export interface JiraPast {
   /** Its first question's id. */
   id: number;
@@ -823,7 +823,7 @@ export interface JiraPastView {
   past: JiraPast[];
 }
 
-/** Notes (20/12), as `cortex_core::notes`: the vault picked in Settings. */
+/** Notes (20/12), as `ferlo_core::notes`: the vault picked in Settings. */
 export interface NoteListed {
   path: string;
   title: string;
@@ -909,8 +909,8 @@ export interface JiraAlert {
   done: boolean;
 }
 /** The alerts changed: the whole list. */
-export const JIRA_ALERTS_EVENT = "cortex://jira-alerts";
-/** A card or page starred in the JiraBot, as `cortex_core::jira::favs::Fav`: kept in the preferences. */
+export const JIRA_ALERTS_EVENT = "ferlo://jira-alerts";
+/** A card or page starred in the JiraBot, as `ferlo_core::jira::favs::Fav`: kept in the preferences. */
 export interface JiraFav {
   url: string;
   /** A card's key, or a page's id. */
@@ -967,7 +967,7 @@ export interface BotItem {
   /** Kept from before Ferlo opened: how many notes its Permitir changed, or its proposal gone. */
   before: { done: number } | "dropped" | null;
 }
-/** A change the ObsidianBot proposes (23/12), as `cortex_core::notes::ops::Op`: its steps, or why it cannot be done. */
+/** A change the ObsidianBot proposes (23/12), as `ferlo_core::notes::ops::Op`: its steps, or why it cannot be done. */
 export interface BotOp {
   kind: "create" | "edit" | "append" | "rename" | "move" | "folder" | "link" | "merge" | "split" | "trash";
   path: string;
@@ -990,8 +990,8 @@ export interface BotDone {
   done: number;
   left: NoteRef[];
 }
-export const OBSBOT_EVENT = "cortex://obsbot";
-/** The JiraBot's rewrite, as `cortex_core::jira::doc::Proposal`: its blocks as Markdown. */
+export const OBSBOT_EVENT = "ferlo://obsbot";
+/** The JiraBot's rewrite, as `ferlo_core::jira::doc::Proposal`: its blocks as Markdown. */
 export interface JiraProposal {
   kind: "card" | "page";
   site: string;
@@ -999,7 +999,7 @@ export interface JiraProposal {
   title: string | null;
   texts: string[];
 }
-/** A card or page beside the JiraBot (20/12), as `cortex_core::jira::doc::Doc`. */
+/** A card or page beside the JiraBot (20/12), as `ferlo_core::jira::doc::Doc`. */
 export interface JiraDoc {
   /** "card:acme.atlassian.net:PROJ-9". */
   id: string;
@@ -1042,8 +1042,8 @@ export interface JiraDocs {
   docs: JiraDoc[];
   work: JiraWork | null;
 }
-export const JIRA_DOCS_EVENT = "cortex://jira-docs";
-/** A folder that could go to the Trash (#310), as `cortex_core::cleanup::Folder`. */
+export const JIRA_DOCS_EVENT = "ferlo://jira-docs";
+/** A folder that could go to the Trash (#310), as `ferlo_core::cleanup::Folder`. */
 export interface CleanupFolder {
   kind: "xcode" | "rust" | "node" | "downloaded" | "apps";
   path: string;
@@ -1087,7 +1087,7 @@ export interface CleanupView {
   /** What it tells by itself (#312), until it is over or put away; `left`, by its pid. */
   warnings: { memory: boolean; disk: boolean; left: number[] };
 }
-/** As `cortex_core::cleanup::heavy::Heavy`. */
+/** As `ferlo_core::cleanup::heavy::Heavy`. */
 export interface CleanupHeavy {
   kind: "app" | "agent" | "program" | "old";
   name: string;
@@ -1096,9 +1096,9 @@ export interface CleanupHeavy {
   from: string | null;
   quit: number | null;
 }
-/** One of Cleanup's warnings, as `cortex_core::cleanup::warn::About`. */
+/** One of Cleanup's warnings, as `ferlo_core::cleanup::warn::About`. */
 export type CleanupWarning = keyof CleanupView["warnings"];
-/** As `cortex_core::cleanup::warn::DISK_UNDER`, in GB. */
+/** As `ferlo_core::cleanup::warn::DISK_UNDER`, in GB. */
 export const DISK_UNDER = [10, 20, 50] as const;
 /** What became of what you confirmed; `docker` and `trash`, null when not asked for. */
 export interface Cleaned {
@@ -1109,9 +1109,9 @@ export interface Cleaned {
   docker: boolean | null;
   trash: boolean | null;
 }
-export const CLEANUP_EVENT = "cortex://cleanup";
+export const CLEANUP_EVENT = "ferlo://cleanup";
 
-/** The protection's notes (#14), as `cortex_core::protection` keeps them; a level left out is "free". */
+/** The protection's notes (#14), as `ferlo_core::protection` keeps them; a level left out is "free". */
 export const SEC_KINDS = ["secrets", "history", "production", "delete", "install", "outside", "push", "mine"] as const;
 export type SecKind = (typeof SEC_KINDS)[number];
 export type SecLevel = "free" | "ask" | "block";
@@ -1150,9 +1150,9 @@ export interface SecBlocked {
   release: boolean;
 }
 /** A block the relay logged: read the log again. */
-export const PROTECTION_EVENT = "cortex://protection";
+export const PROTECTION_EVENT = "ferlo://protection";
 
-export const MUSIC_EVENT = "cortex://music";
+export const MUSIC_EVENT = "ferlo://music";
 export interface MusicTrack {
   id: string;
   name: string;
@@ -1163,7 +1163,7 @@ export interface MusicTrack {
   /** Where its small cover is: `musicCovers` brings it. */
   cover: string | null;
 }
-/** As `cortex_core::music::Repeat`. */
+/** As `ferlo_core::music::Repeat`. */
 export const REPEATS = ["off", "list", "one"] as const;
 export type MusicRepeat = (typeof REPEATS)[number];
 /** As `MusicView` in src-tauri's music.rs (#314). */
@@ -1201,10 +1201,10 @@ export type MusicAsk =
   | { do: "skip"; to: string; by: number; past: number };
 export type MusicChoice = "shown" | "bars" | "window" | "closes";
 
-export const MUSIC_SITE_EVENT = "cortex://music-site";
-/** Where Spotify's site sends you back to: what you register with your app there. `back` in cortex-core's music/site.rs. */
+export const MUSIC_SITE_EVENT = "ferlo://music-site";
+/** Where Spotify's site sends you back to: what you register with your app there. `back` in ferlo-core's music/site.rs. */
 export const MUSIC_BACK = "http://127.0.0.1:8888/callback";
-/** As `List` in cortex-core's music/site.rs. */
+/** As `List` in ferlo-core's music/site.rs. */
 export interface MusicList {
   uri: string;
   kind: "playlist" | "album" | "liked";
@@ -1213,7 +1213,7 @@ export interface MusicList {
   read: number;
 }
 /**
- * As `Song` in cortex-core's music/roll.rs: asked for in its list, gone on to,
+ * As `Song` in ferlo-core's music/roll.rs: asked for in its list, gone on to,
  * or asked for alone. With no `id`, a file of yours: nobody else can ask for it.
  */
 export interface RollSong extends MusicTrack {
@@ -1244,7 +1244,7 @@ export interface CleanupFolders {
   never: string[];
 }
 export type CleanupList = keyof CleanupFolders;
-/** What the talk line is (20/12, 21/12), as `cortex_core::talk::intent` reads it; `many`, the model splits it (22/12); `follow`, it points back: the model reads it with the conversation (23/12). */
+/** What the talk line is (20/12, 21/12), as `ferlo_core::talk::intent` reads it; `many`, the model splits it (22/12); `follow`, it points back: the model reads it with the conversation (23/12). */
 export type TalkIntent =
   | { kind: "remind" | "question" | "work" | "help" | "jira" | "clean" | "many" | "follow" }
   | { kind: "music"; play: "play" | "pause" | "next" | "previous" }
@@ -1253,7 +1253,7 @@ export type TalkIntent =
   /** `text` goes to the tasks; the rest is how they read it, shown before it is made. */
   | { kind: "task"; text: string; title: string; priority: Task["priority"]; day: string | null; time: string | null }
   | { kind: "pr"; number: number | null; approve: boolean };
-/** A step the model chose from Ferlo's closed list (22/12), as `cortex_core::talk::Step` checked it. */
+/** A step the model chose from Ferlo's closed list (22/12), as `ferlo_core::talk::Step` checked it. */
 export type TalkStep =
   | { do: "task"; text: string; title: string; priority: Task["priority"]; day: string | null; time: string | null }
   | { do: "note" | "notes" | "jira" | "agent"; text: string }
@@ -1271,7 +1271,7 @@ export type TalkStep =
   | { do: "task_rename" | "task_note" | "task_step"; text: string; to: string }
   /** A note, a card or a page, by the words that name it (23/12). */
   | { do: "open_note" | "open_card"; text: string }
-  /** Ferlo's own (23/12): a setting, its key and value checked by Rust (`cortex_core::talk::settings`); or its page in Settings. */
+  /** Ferlo's own (23/12): a setting, its key and value checked by Rust (`ferlo_core::talk::settings`); or its page in Settings. */
   | { do: "set"; key: string; value: string }
   | { do: "settings"; page: SettingsPage }
   /** A card, a page or a note into your favorites, or out of them. */
@@ -1281,9 +1281,9 @@ export type TalkStep =
   | { do: "agent_delete"; text: string }
   | { do: "chats_delete"; of: Chatty[]; days: number | null }
   | { do: "protect"; rule: SecKind; level: SecLevel };
-/** Who has conversations to delete, as `cortex_core::talk::Chatty`. */
+/** Who has conversations to delete, as `ferlo_core::talk::Chatty`. */
 export type Chatty = "jira" | "obsidian" | "ferlo";
-/** What the line said of an agent of yours, as `cortex_core::talk::Draft`; its model by its name. */
+/** What the line said of an agent of yours, as `ferlo_core::talk::Draft`; its model by its name. */
 export interface GuideDraft {
   name: string | null;
   base: RequestAgent | null;
@@ -1292,13 +1292,13 @@ export interface GuideDraft {
   read_only: boolean | null;
   instructions: string | null;
 }
-/** What goes to the model with a line, so it knows the app (23/12), as `cortex_core::talk::Told`. */
+/** What goes to the model with a line, so it knows the app (23/12), as `ferlo_core::talk::Told`. */
 export interface TalkTold {
   settings: Record<string, string>;
   guides: string[];
   around: string[];
 }
-/** As `cortex_core::talk::Page`: the sections' own names. */
+/** As `ferlo_core::talk::Page`: the sections' own names. */
 export type TalkPage = "notices" | "tasks" | "notes" | "jira" | "atlantis" | "prs" | "cleanup" | "catalog" | "music" | "agents" | "settings" | "ferlo";
 /** Ferlo's answer, from the fast model; `work`: the question needs an agent at the code; `steps`, what Ferlo does for it. */
 export interface TalkSaid {
@@ -1310,7 +1310,7 @@ export interface TalkSaid {
   /** The line itself asks for a change: one that can be undone goes at once (23/12). */
   asks: boolean;
 }
-/** A turn of a conversation with Ferlo (23/12), as `cortex_core::talk::chats::Turn`: what each step did or a bot answered in `did`. */
+/** A turn of a conversation with Ferlo (23/12), as `ferlo_core::talk::chats::Turn`: what each step did or a bot answered in `did`. */
 export interface TalkTurn {
   me: string;
   said: string;
@@ -1339,10 +1339,10 @@ export interface TalkListed {
   star: boolean;
 }
 /** Every conversation was deleted in Settings: the ones held here go too. */
-export const CHATS_CLEARED_EVENT = "cortex://chats-cleared";
-/** Days a conversation stays, as `cortex_core::kept::DAYS`; 0, for ever. */
+export const CHATS_CLEARED_EVENT = "ferlo://chats-cleared";
+/** Days a conversation stays, as `ferlo_core::kept::DAYS`; 0, for ever. */
 export const CHATS_DAYS = [7, 30, 90, 0] as const;
-/** What a click does to the tasks, as `cortex_core::tasks::Change` reads it. */
+/** What a click does to the tasks, as `ferlo_core::tasks::Change` reads it. */
 export type TaskChange =
   | { do: "add"; text: string }
   | { do: "add_at"; text: string; day: string; time: string }
@@ -1351,10 +1351,10 @@ export type TaskChange =
   | { do: "done"; id: string; done: boolean }
   | { do: "later"; id: string; minutes: number }
   | { do: "tomorrow" | "told" | "delete"; id: string };
-/** Settings' choices, as `MEETING_LEADS` and `URGENT_AGAIN` in cortex-core. */
+/** Settings' choices, as `MEETING_LEADS` and `URGENT_AGAIN` in ferlo-core. */
 export const MEETING_LEADS = [0, 10, 30] as const;
 export const URGENT_AGAIN = [5, 10, 15] as const;
-/** A suggestion's kind (#250), as `cortex_core::suggestion::Kind` reads it. */
+/** A suggestion's kind (#250), as `ferlo_core::suggestion::Kind` reads it. */
 export type SuggestionKind = "idea" | "broken" | "other";
 
 export const api = {
@@ -1775,7 +1775,7 @@ export interface AtlantisLive {
   since: string;
   url: string | null;
 }
-/** A changed file of a conversation's folder (`cortex_core::project`). */
+/** A changed file of a conversation's folder (`ferlo_core::project`). */
 export interface FolderFile {
   path: string;
   state: "new" | "edited" | "gone";
@@ -1800,7 +1800,7 @@ export interface FolderShown {
   editable: boolean;
 }
 /** A pull request on its way went on (25/12): a `PullView`. */
-export const PULL_EVENT = "cortex://pull";
+export const PULL_EVENT = "ferlo://pull";
 export interface PullMade {
   number: number;
   url: string;
@@ -1879,13 +1879,13 @@ export interface TerminalResume {
 
 /** What the terminal sends: what the shell printed (bytes; a large piece may come as a list of numbers), or that it ended. */
 export type TerminalOutput = ArrayBuffer | number[] | { exit: number };
-/** Claude Code's three answers about a plan (#162), from `cortex_core::explain`. */
+/** Claude Code's three answers about a plan (#162), from `ferlo_core::explain`. */
 export interface Explanation {
   changes: string;
   risks: string;
   undo: string;
 }
-/** A pull request's latest Atlantis run (#161), from `cortex_core::atlantis`. */
+/** A pull request's latest Atlantis run (#161), from `ferlo_core::atlantis`. */
 export interface Plan {
   stage: "planning" | "planned" | "plan_failed" | "locked" | "applying" | "applied" | "apply_failed";
   add: number;
@@ -2050,7 +2050,7 @@ export interface GithubNotice {
     | "merged"
     | "merged_unapplied"
     | "opened";
-  /** Where it happened: "cortex #128 · checks". */
+  /** Where it happened: "ferlo #128 · checks". */
   detail: string;
   url: string;
   /** The pull request's number and short title (0 and "" for a failed action); "approved" names them in its phrase. */
@@ -2106,7 +2106,7 @@ export interface AccountStatus {
   state: "ok" | "error" | "signed_out" | "hidden";
   message: string | null;
   summary: GithubSummary | null;
-  /** On the first answer after launch only: the notices that came while Cortex was closed (#157). */
+  /** On the first answer after launch only: the notices that came while Ferlo was closed (#157). */
   new_since_last_run?: string[];
 }
 export type GithubTask =
@@ -2128,11 +2128,11 @@ export interface GithubStatus {
 }
 export const GITHUB_DEVICE_URL = "https://github.com/login/device";
 export const GITHUB_CLI_URL = "https://cli.github.com/";
-/** Must match `release_notes_url` in cortex-core: `open_url` accepts only that page. */
+/** Must match `release_notes_url` in ferlo-core: `open_url` accepts only that page. */
 export const releaseNotesUrl = (version: string): string => `https://github.com/viczy-guy/ferlo/releases/tag/v${version}`;
-export const GITHUB_EVENT = "cortex://github";
+export const GITHUB_EVENT = "ferlo://github";
 /** Every photo, whenever one arrives (#90). */
-export const GITHUB_PHOTOS_EVENT = "cortex://github-photos";
+export const GITHUB_PHOTOS_EVENT = "ferlo://github-photos";
 /** A status as drawn: `fetched_at_ms` changes on every check (5 s) but is never shown. */
 export const githubShown = (status: GithubStatus | null): string =>
   JSON.stringify(status, (key, value: unknown) => (key === "fetched_at_ms" ? undefined : value));

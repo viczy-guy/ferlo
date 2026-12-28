@@ -66,7 +66,7 @@ mod tests {
     use super::*;
     fn path(label: &str) -> std::path::PathBuf {
         std::env::temp_dir()
-            .join(format!("cortex-files-{label}-{}", std::process::id()))
+            .join(format!("ferlo-files-{label}-{}", std::process::id()))
             .join("test.json")
     }
     #[test]

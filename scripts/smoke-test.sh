@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Smoke test of an installed Cortex, for machines nobody is looking at (CI):
+# Smoke test of an installed Ferlo, for machines nobody is looking at (CI):
 # start the app, then ask it for a decision through the relay it ships.
 #
 #   scripts/smoke-test.sh <path to the installed app binary>
 #
 # The relay is silent by design, so the proof that app and relay talk is an
 # Always rule seeded before launch: a matching PermissionRequest comes back
-# "allow" at once, and only a running Cortex that loaded the rule answers.
+# "allow" at once, and only a running Ferlo that loaded the rule answers.
 # Passing means: the app starts and stays up, it copied its bundled relay to
 # the data directory (the path the hooks use), and the socket or pipe works.
 #

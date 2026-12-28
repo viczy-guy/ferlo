@@ -14,7 +14,7 @@ use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
-use cortex_core::music::{
+use ferlo_core::music::{
     read, script, small, Answer, Ask, Due, Lets, Player, Playing, Repeat, Said, Track,
 };
 use serde::Serialize;
@@ -23,7 +23,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::prefs::{self, IslandPrefs};
 use crate::state::now_ms;
 
-const EVENT: &str = "cortex://music";
+const EVENT: &str = "ferlo://music";
 /// An album's cover, at the middle size.
 const MAX_COVER_BYTES: usize = 200 * 1024;
 /// The small ones, of the songs in sight: asked for this many at a time, and
@@ -148,10 +148,10 @@ pub fn spawn(app: &AppHandle) {
         .unwrap_or_else(|e| e.into_inner()) = Some(to);
     let app = app.clone();
     let started = std::thread::Builder::new()
-        .name("cortex-music".into())
+        .name("ferlo-music".into())
         .spawn(move || Deck::new(app).run(&from));
     if let Err(err) = started {
-        eprintln!("cortex: the music will not show: {err}");
+        eprintln!("ferlo: the music will not show: {err}");
     }
 }
 

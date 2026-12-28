@@ -30,8 +30,8 @@ assert.equal(names("a", 2).length, 2, "no more than asked for");
 
 const text = (path) => readFileSync(path, "utf8");
 const keysIn = (source, list, each) => [...source.slice(source.indexOf(list)).split(/^[\]}];/m)[0].matchAll(each)].map(([, key]) => key).sort();
-const inRust = keysIn(text("crates/cortex-core/src/talk/settings.rs"), "SETTINGS", /^ {4}\(?\s*"(\w+)",/gm);
+const inRust = keysIn(text("crates/ferlo-core/src/talk/settings.rs"), "SETTINGS", /^ {4}\(?\s*"(\w+)",/gm);
 const inTalk = keysIn(text("src/island/talk/own.ts"), "const SETTINGS", /^ {2}(\w+): /gm);
 assert.ok(inRust.length >= 47, `only ${inRust.length} read from Rust's list`);
-assert.deepEqual(inTalk, inRust, "own.ts and cortex_core::talk::settings have the same settings");
+assert.deepEqual(inTalk, inRust, "own.ts and ferlo_core::talk::settings have the same settings");
 console.log("settings: ok");

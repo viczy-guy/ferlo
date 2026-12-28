@@ -1,8 +1,8 @@
 //! Home's day on disk (#305): `day.json` in Ferlo's data folder, read as the
 //! island starts and written by it alone, only on this computer. What it
-//! holds, and how much of it, is `cortex_core::day`'s.
+//! holds, and how much of it, is `ferlo_core::day`'s.
 
-use cortex_core::day::{day_from_json, day_to_json, Day, MAX_BYTES};
+use ferlo_core::day::{day_from_json, day_to_json, Day, MAX_BYTES};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 

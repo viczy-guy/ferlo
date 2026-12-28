@@ -423,7 +423,7 @@ name = "cortex-app"
 version = "0.13.0"
 dependencies = [
  "block2",
- "cortex-core",
+ "ferlo-core",
  "portable-pty",
  "serde",
  "serde_json",
@@ -436,18 +436,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "cortex-core"
-version = "0.13.0"
-dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "cortex-hook"
 version = "0.13.0"
 dependencies = [
- "cortex-core",
+ "ferlo-core",
  "serde_json",
 ]
 
@@ -823,6 +815,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1e6853b52649d4ac5c0bd02320cddc5ba956bdb407c4b75a2c6b75bf51500f8c"
 dependencies = [
  "simd-adler32",
+]
+
+[[package]]
+name = "ferlo-core"
+version = "0.13.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

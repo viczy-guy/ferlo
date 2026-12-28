@@ -177,7 +177,7 @@ pub fn make_island_panel(app: &AppHandle) -> Result<(), String> {
 
     // A click in any other app folds the island, even over a waiting card.
     // Mouse monitors need no accessibility permission (key monitors do), and
-    // clicks on Cortex's own windows never reach a global monitor.
+    // clicks on Ferlo's own windows never reach a global monitor.
     let outside = app.clone();
     let on_click = RcBlock::new(move |_: NonNull<NSEvent>| {
         // Wake the web view only when there is a card to fold away, or an
@@ -198,14 +198,14 @@ pub fn make_island_panel(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// A menu-bar item with Settings, Send a suggestion and Quit. Cortex is a background app, so it
+/// A menu-bar item with Settings, Send a suggestion and Quit. Ferlo is a background app, so it
 /// is not in the Force Quit window; this menu is native and still works when
 /// the island's web view does not respond (#76).
 pub fn add_menu_bar_item(app: &AppHandle, lang: &str) -> tauri::Result<()> {
     use tauri::tray::TrayIconBuilder;
 
     let menu = menu_bar_menu(app, lang)?;
-    TrayIconBuilder::with_id("cortex")
+    TrayIconBuilder::with_id("ferlo")
         .icon(menu_bar_icon())
         .icon_as_template(true)
         .tooltip("Ferlo")
@@ -242,7 +242,7 @@ fn menu_bar_menu(app: &AppHandle, lang: &str) -> tauri::Result<tauri::menu::Menu
 
 /// The menu-bar item in another language (#154).
 pub fn set_menu_bar_language(app: &AppHandle, lang: &str) {
-    if let (Some(tray), Ok(menu)) = (app.tray_by_id("cortex"), menu_bar_menu(app, lang)) {
+    if let (Some(tray), Ok(menu)) = (app.tray_by_id("ferlo"), menu_bar_menu(app, lang)) {
         let _ = tray.set_menu(Some(menu));
     }
 }
@@ -434,7 +434,7 @@ pub(crate) fn take_the_new_name() {
     else {
         return;
     };
-    let Some((old, new)) = cortex_core::autostart::old_named_bundle(&exe) else {
+    let Some((old, new)) = ferlo_core::autostart::old_named_bundle(&exe) else {
         return;
     };
     if std::path::Path::new(&new).exists() || std::fs::rename(old, &new).is_err() {
@@ -451,10 +451,10 @@ pub(crate) fn take_the_new_name() {
     {
         Ok(_) => std::process::exit(0),
         Err(err) => {
-            eprintln!("cortex: not started from {new}: {err}");
+            eprintln!("ferlo: not started from {new}: {err}");
             // Back where the system's entries point.
             if let Err(err) = std::fs::rename(&new, old) {
-                eprintln!("cortex: {new} not renamed back: {err}");
+                eprintln!("ferlo: {new} not renamed back: {err}");
             }
         }
     }

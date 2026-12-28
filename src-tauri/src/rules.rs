@@ -1,9 +1,9 @@
 //! Always rules on disk: `<data dir>/rules.json`, readable by this user only.
-//! The format and its validation are pure and live in `cortex_core::approval`.
+//! The format and its validation are pure and live in `ferlo_core::approval`.
 
 use std::path::Path;
 
-use cortex_core::{rules_from_json, rules_to_json, AlwaysRule};
+use ferlo_core::{rules_from_json, rules_to_json, AlwaysRule};
 
 const MAX_FILE_BYTES: u64 = 1024 * 1024;
 
@@ -11,7 +11,7 @@ pub fn load() -> Vec<AlwaysRule> {
     match crate::hooks::data_dir() {
         Ok(dir) => load_at(&dir.join("rules.json")),
         Err(error) => {
-            eprintln!("cortex: cannot locate rules: {error}");
+            eprintln!("ferlo: cannot locate rules: {error}");
             Vec::new()
         }
     }
@@ -26,7 +26,7 @@ fn load_at(path: &Path) -> Vec<AlwaysRule> {
         Ok(Some(text)) => rules_from_json(&text),
         Ok(None) => Vec::new(),
         Err(error) => {
-            eprintln!("cortex: cannot read {}: {error}", path.display());
+            eprintln!("ferlo: cannot read {}: {error}", path.display());
             Vec::new()
         }
     }
@@ -51,7 +51,7 @@ mod tests {
             Self(
                 std::env::temp_dir()
                     .join(format!(
-                        "cortex-rules-{}-{}-{}",
+                        "ferlo-rules-{}-{}-{}",
                         std::process::id(),
                         SystemTime::now()
                             .duration_since(UNIX_EPOCH)

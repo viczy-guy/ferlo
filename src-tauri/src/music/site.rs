@@ -9,16 +9,16 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
-use cortex_core::music::roll::{roll, Roll};
-use cortex_core::music::site::{self, From, How, Keys, List, Next, Page, Problem};
-use cortex_core::music::{Ask, Track};
+use ferlo_core::music::roll::{roll, Roll};
+use ferlo_core::music::site::{self, From, How, Keys, List, Next, Page, Problem};
+use ferlo_core::music::{Ask, Track};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
 use super::spotify;
 use crate::prefs;
 
-const EVENT: &str = "cortex://music-site";
+const EVENT: &str = "ferlo://music-site";
 /// How long you have to let Ferlo in, in the browser.
 const ENTER_FOR: Duration = Duration::from_secs(5 * 60);
 const WAIT: Duration = Duration::from_secs(20);
@@ -194,7 +194,7 @@ impl Reader {
         let keys = keys(&site::again_form(&client, &kept))?;
         if let Some(next) = keys.kept.as_ref().filter(|next| **next != kept) {
             if !spotify::keep(next) {
-                eprintln!("cortex: the Keychain did not keep Spotify's new key");
+                eprintln!("ferlo: the Keychain did not keep Spotify's new key");
             }
         }
         self.may(&keys);
@@ -544,7 +544,7 @@ fn let_in(app: &AppHandle, turn: u64, client: &str) -> Result<bool, String> {
     let challenge = site::letters(&challenge);
     let url = site::enter_url(&at(site::ACCOUNTS), client, port, &mark, &challenge);
     if stand_in().is_some() {
-        eprintln!("cortex: enter at {url}");
+        eprintln!("ferlo: enter at {url}");
     } else {
         crate::github::open_in_browser(&url)?;
     }

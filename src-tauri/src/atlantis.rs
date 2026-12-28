@@ -7,7 +7,7 @@ use crate::{
     github::{self, GhError, GithubState},
     review::Writing,
 };
-use cortex_core::{
+use ferlo_core::{
     atlantis::ask::{self, Ask},
     reply,
 };

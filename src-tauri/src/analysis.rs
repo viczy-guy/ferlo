@@ -9,10 +9,10 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
-use cortex_core::analysis::{self as core, Analysis, Kept, Told, MAX_KEPT, MAX_KEPT_BYTES};
-use cortex_core::atlantis::Stage;
-use cortex_core::github::PullRequest;
-use cortex_core::people::Tell;
+use ferlo_core::analysis::{self as core, Analysis, Kept, Told, MAX_KEPT, MAX_KEPT_BYTES};
+use ferlo_core::atlantis::Stage;
+use ferlo_core::github::PullRequest;
+use ferlo_core::people::Tell;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -183,7 +183,7 @@ fn persist(kept: &[Kept]) {
         }
     });
     if let Err(error) = written {
-        eprintln!("cortex: analyses not saved: {error}");
+        eprintln!("ferlo: analyses not saved: {error}");
     }
 }
 
@@ -355,7 +355,7 @@ pub fn analysis_again(app: AppHandle, url: String) {
 /// Turns it on or off, in Settings or on the island's offer ("Not now" is
 /// off). Off, what was read is forgotten.
 #[tauri::command(async)]
-pub fn analysis_turn(app: AppHandle, on: bool) -> cortex_core::requests::Reviewer {
+pub fn analysis_turn(app: AppHandle, on: bool) -> ferlo_core::requests::Reviewer {
     let reviewer = requests::set_pulls(&app, on);
     if on {
         look(&app);
@@ -374,7 +374,7 @@ pub fn analysis_turn(app: AppHandle, on: bool) -> cortex_core::requests::Reviewe
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cortex_core::github::parse_summary;
+    use ferlo_core::github::parse_summary;
     use serde_json::json;
 
     fn asked(number: u64, head: char, planning: bool) -> (String, PullRequest) {

@@ -11,10 +11,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Duration;
 
-use cortex_core::attach::{self, Attached, Kind, Loaded};
-use cortex_core::talk::chats::{Chat, Chats, Listed, Turn, MAX_BYTES};
-use cortex_core::talk::{self as core, Intent, Said, TalkBy, Told};
-use cortex_core::tasks::clock::At;
+use ferlo_core::attach::{self, Attached, Kind, Loaded};
+use ferlo_core::talk::chats::{Chat, Chats, Listed, Turn, MAX_BYTES};
+use ferlo_core::talk::{self as core, Intent, Said, TalkBy, Told};
+use ferlo_core::tasks::clock::At;
 use tauri::AppHandle;
 
 use crate::{explain, requests};
@@ -188,7 +188,7 @@ pub async fn talk_chat(id: u64) -> Result<Option<Chat>, String> {
     in_file(move |chats| Ok(chats.get(id).cloned())).await
 }
 
-/// Kept, masked and capped by `cortex_core`, in place of the one with its id.
+/// Kept, masked and capped by `ferlo_core`, in place of the one with its id.
 #[tauri::command]
 pub async fn talk_chat_save(chat: Chat) -> Result<Vec<Listed>, String> {
     in_file(move |chats| {

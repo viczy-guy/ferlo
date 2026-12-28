@@ -4,11 +4,11 @@
 use std::sync::Mutex;
 
 #[cfg(target_os = "macos")]
-use cortex_core::placement::page_origin;
-use cortex_core::placement::{
+use ferlo_core::placement::page_origin;
+use ferlo_core::placement::{
     dragged, drags, is_position, island_origin, island_width, top_snap, Rect, CENTER,
 };
-use cortex_core::prefs::is_screen_name;
+use ferlo_core::prefs::is_screen_name;
 use tauri::{AppHandle, Emitter, Manager};
 
 #[cfg(target_os = "macos")]
@@ -22,25 +22,25 @@ pub(crate) const ISLAND_WIDTH: f64 = 460.0;
 /// grip (#221) as large as `MAX_OPEN`, plus the room a menu or the taller
 /// terminal adds; the screen bounds it first.
 pub(crate) const ISLAND_MIN_WIDTH: f64 = 40.0;
-pub(crate) const ISLAND_MAX_WIDTH: f64 = cortex_core::placement::MAX_OPEN;
+pub(crate) const ISLAND_MAX_WIDTH: f64 = ferlo_core::placement::MAX_OPEN;
 /// The window height in `tauri.conf.json`, until the UI asks for its own.
 pub(crate) const ISLAND_START_HEIGHT: f64 = 50.0;
 pub(crate) const ISLAND_MIN_HEIGHT: f64 = 6.0;
-pub(crate) const ISLAND_MAX_HEIGHT: f64 = cortex_core::placement::MAX_OPEN + 200.0;
+pub(crate) const ISLAND_MAX_HEIGHT: f64 = ferlo_core::placement::MAX_OPEN + 200.0;
 
 /// Pointer entered (`true`) or left (`false`) the island. Emitted on macOS,
 /// where the web view gets no hover events in a window that is never key;
 /// elsewhere the UI uses the DOM's own.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub const HOVER_EVENT: &str = "cortex://hover";
+pub const HOVER_EVENT: &str = "ferlo://hover";
 
 /// The user clicked in another app while a card was waiting, or while the
 /// island was pinned open (#173). Emitted on macOS, where the island is never
 /// key and so never sees a blur; elsewhere the UI uses the window's own blur.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub const OUTSIDE_CLICK_EVENT: &str = "cortex://outside-click";
+pub const OUTSIDE_CLICK_EVENT: &str = "ferlo://outside-click";
 
-pub(crate) const ISLAND_CUTOUT_EVENT: &str = "cortex://island-cutout";
+pub(crate) const ISLAND_CUTOUT_EVENT: &str = "ferlo://island-cutout";
 
 /// Only macOS knows of a camera cutout.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]

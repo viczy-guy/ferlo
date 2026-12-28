@@ -1,4 +1,4 @@
-//! What starts Cortex at login (#81), one entry per system, built here so the
+//! What starts Ferlo at login (#81), one entry per system, built here so the
 //! escaping is tested. The shell only writes it. Each entry runs this
 //! executable with [`AUTOSTART_ARG`].
 
@@ -159,7 +159,7 @@ pub fn desktop_entry(exe: &str) -> Option<String> {
         return None;
     }
     Some(format!(
-        "[Desktop Entry]\nType=Application\nName=Cortex\nExec=\"{exe}\" {AUTOSTART_ARG}\nNoDisplay=true\nX-GNOME-Autostart-enabled=true\n"
+        "[Desktop Entry]\nType=Application\nName=Ferlo\nExec=\"{exe}\" {AUTOSTART_ARG}\nNoDisplay=true\nX-GNOME-Autostart-enabled=true\n"
     ))
 }
 

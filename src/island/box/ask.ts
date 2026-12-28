@@ -71,7 +71,7 @@ const state = {
   chosen: false,
 };
 
-/** The reviewer as it comes (`Reviewer::default` in cortex-core): nobody adjusted it. */
+/** The reviewer as it comes (`Reviewer::default` in ferlo-core): nobody adjusted it. */
 const asItCame = (r: Reviewer): boolean =>
   [...r.looks].sort().join() === "logic,security,tests" && r.strictness === "normal" && r.model === "same" && r.instruction === "";
 

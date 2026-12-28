@@ -32,7 +32,7 @@ picture, with drawings, is in [docs/visao](visao/README.md) (in Portuguese).
       everything, and the place where creating agents will go. The first
       launch lets the welcome screen play out, then opens Settings to connect
       Claude Code and GitHub. Pull requests are checked every 15 seconds;
-      updates every minute while Cortex is being tested.
+      updates every minute while Ferlo is being tested.
 - [x] **A2e · v0.7.0 — While you were away.** Nothing rings while nobody is
       looking (app closed, screen locked, ten minutes idle); coming back turns
       the island pink with a summary of what happened, with See all and
@@ -101,7 +101,7 @@ No phase, no commitment.
 - **Email in the island** — read, filter and act on mail without leaving your flow
 - **Network sentinel** — notify when the connection degrades, goes offline or recovers
 - **Resource sentinel** — alerts on abnormal RAM and disk usage
-- **GitHub without `gh`** — Cortex's own "Sign in with GitHub" (OAuth device
+- **GitHub without `gh`** — Ferlo's own "Sign in with GitHub" (OAuth device
   flow, token in the OS keychain) for people who do not want the GitHub CLI
 - Chat with AI providers (API key or through the CLI subscription you already pay)
 - More service pills: Vercel, n8n, …

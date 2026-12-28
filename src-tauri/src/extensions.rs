@@ -6,7 +6,7 @@
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-use cortex_core::extensions::{self as core, Extensions, Plugin, MAX_ITEMS};
+use ferlo_core::extensions::{self as core, Extensions, Plugin, MAX_ITEMS};
 use serde::Serialize;
 use tauri::AppHandle;
 
@@ -193,11 +193,11 @@ fn read_small(home: &Path, path: &Path, max: u64) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cortex_core::extensions::Item;
+    use ferlo_core::extensions::Item;
 
     #[test]
     fn your_helpers_are_read_from_their_front_matter_and_links_are_not() {
-        let claude = std::env::temp_dir().join(format!("cortex-helpers-{}", std::process::id()));
+        let claude = std::env::temp_dir().join(format!("ferlo-helpers-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&claude);
         let agents = claude.join("agents");
         std::fs::create_dir_all(&agents).unwrap();
@@ -214,7 +214,7 @@ mod tests {
         std::fs::write(agents.join("notes.txt"), "---\nname: no\n---\n").unwrap();
         std::fs::write(agents.join("bare.md"), "no front matter").unwrap();
         let outside =
-            std::env::temp_dir().join(format!("cortex-helpers-out-{}.md", std::process::id()));
+            std::env::temp_dir().join(format!("ferlo-helpers-out-{}.md", std::process::id()));
         std::fs::write(&outside, "---\nname: outside\n---\n").unwrap();
         #[cfg(unix)]
         std::os::unix::fs::symlink(&outside, agents.join("link.md")).unwrap();

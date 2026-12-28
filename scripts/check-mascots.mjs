@@ -32,7 +32,7 @@ assert.equal(cubeState("green", false), "ok");
 assert.equal(cubeState("gray", false), "ok");
 
 // The hats (23/12): the ones Rust saves, each drawn small too, in colors the theme has.
-const rustHats = /pub const HATS[^=]*= \[([^\]]*)\]/.exec(readFileSync("crates/cortex-core/src/look.rs", "utf8"))[1];
+const rustHats = /pub const HATS[^=]*= \[([^\]]*)\]/.exec(readFileSync("crates/ferlo-core/src/look.rs", "utf8"))[1];
 assert.deepEqual([...rustHats.matchAll(/"(\w+)"/g)].map(([, hat]) => hat), [...HATS]);
 const tokens = readFileSync("src/theme/tokens.css", "utf8");
 for (const hat of HATS) {

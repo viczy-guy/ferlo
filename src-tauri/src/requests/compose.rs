@@ -103,7 +103,7 @@ mod tests {
 
     #[test]
     fn the_walk_lists_files_by_their_path_and_skips_hidden_and_built_folders() {
-        let root = std::env::temp_dir().join(format!("cortex-mention-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("ferlo-mention-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         for dir in ["src/deep", ".git", "node_modules/x"] {
             std::fs::create_dir_all(root.join(dir)).unwrap();
@@ -127,7 +127,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_folder_made_a_link_out_of_the_trusted_one_is_not_read() {
-        let base = std::env::temp_dir().join(format!("cortex-inside-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("ferlo-inside-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let (root, outside) = (base.join("root"), base.join("outside"));
         std::fs::create_dir_all(root.join("src")).unwrap();
