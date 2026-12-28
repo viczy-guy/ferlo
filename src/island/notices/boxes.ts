@@ -28,6 +28,8 @@ export interface BoxActions {
   replier: (notice: GithubNotice) => string | undefined;
   /** A page on GitHub, the notice staying. */
   open: (url: string) => void;
+  /** Lets it go without opening it; none, no Ignore. */
+  ignore?: (notice: ViewNotice) => void;
 }
 
 /** A notice's box; `lit`, a click led to it. */
@@ -100,13 +102,15 @@ function errorLine(text: string): HTMLElement {
 function githubBox(notice: ViewNotice, github: GithubNotice, actions: BoxActions): HTMLElement[] {
   const pull = actions.pull(github.url, github.kind === "review");
   const open = (label: "box.open" | "box.seeError"): HTMLElement => button("btn-neutral", t(label), () => actions.act(notice));
+  const ignore = actions.ignore;
+  const foot = (top: { title: string }, ...nodes: HTMLElement[]): HTMLElement => buttons(top, ...(ignore ? [button("btn-neutral", t("prs.ignore"), () => ignore(notice))] : []), ...nodes);
   switch (github.kind) {
     case "review": {
       // Only who asked asks; GitHub may not say who (a team's request).
       const say = pull?.requested_by ? t("box.review", pull.requested_by) : notice.say;
       const top = head(prIcon(), say, pull ? pullWhere(pull) : notice.detail, waited(pull?.requested_at));
       // Its place is its row in PRs, with Approve… (#91): this one GitHub did not list.
-      return [top, el("p", "box-words", github.title), buttons(top, open("box.open"))];
+      return [top, el("p", "box-words", github.title), foot(top, open("box.open"))];
     }
     case "approved": {
       const by = pull?.approved_by ?? [];
@@ -121,17 +125,17 @@ function githubBox(notice: ViewNotice, github: GithubNotice, actions: BoxActions
       // Green and applied too: only the merge is left, on GitHub (#163).
       const mine = actions.mine(github.url);
       if (mine && readyToMerge(mine)) return [top, cel, mergeLine(pullWhere(mine), () => actions.act(notice))];
-      return [top, cel, buttons(top, open("box.open"))];
+      return [top, cel, foot(top, open("box.open"))];
     }
     case "failed": {
       const top = head(prIcon(), notice.say, pull ? pullWhere(pull) : notice.detail, "");
       const parts = [top];
       if (pull?.check_runs) parts.push(checkChips(pull.check_runs));
-      return [...parts, buttons(top, open("box.seeError"))];
+      return [...parts, foot(top, open("box.seeError"))];
     }
     case "action": {
       const top = head(prIcon(), notice.say, notice.detail, "");
-      return [top, buttons(top, open("box.seeError"))];
+      return [top, foot(top, open("box.seeError"))];
     }
     // What GitHub's notifications mark, and changes asked (#260): who, and their words.
     case "mention":
@@ -150,7 +154,7 @@ function githubBox(notice: ViewNotice, github: GithubNotice, actions: BoxActions
       const login = github.reply ? (notice.replier ?? actions.replier(github)) : undefined;
       const panel = login ? replyPanel(github, login, actions.open, () => actions.act(notice)) : null;
       if (panel) return [...parts, panel];
-      return [...parts, buttons(top, open("box.open"), ...(login ? [replyButton(github, login)] : []))];
+      return [...parts, foot(top, open("box.open"), ...(login ? [replyButton(github, login)] : []))];
     }
     // A pull request you approved, merged: what went in, and whether Atlantis applied it.
     case "merged":
@@ -170,12 +174,12 @@ function githubBox(notice: ViewNotice, github: GithubNotice, actions: BoxActions
       cel.append(disc, what);
       const parts = [top, cel];
       if (github.kind === "merged_unapplied") parts.push(el("p", "box-warn", t("box.unapplied")));
-      return [...parts, buttons(top, open("box.open"))];
+      return [...parts, foot(top, open("box.open"))];
     }
     // Atlantis's have their card (#173): this one Atlantis does not show.
     default: {
       const top = head(atlantisIcon(), notice.say, notice.detail, "");
-      return [top, buttons(top, open("box.open"))];
+      return [top, foot(top, open("box.open"))];
     }
   }
 }

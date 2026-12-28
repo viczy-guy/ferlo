@@ -122,6 +122,7 @@ fn each_kind_of_notice_comes_from_its_own_state() {
         workflow: "CI".into(),
         reference: reference.into(),
         updated_at: "2026-11-23T16:38:01Z".into(),
+        page: None,
     };
     // The second is #128 failing: its own notice says so.
     s.failed_runs = vec![run("main"), run("feat/128")];
@@ -467,6 +468,75 @@ fn only_unread_failed_runs_count_and_odd_entries_are_dropped() {
         .collect();
     assert_eq!(found, [("CI", "main"), ("Release", "v0.3.2")]);
     assert!(parse_failed_runs("{}").is_empty());
+}
+
+#[test]
+fn a_failed_action_is_over_once_it_passed_or_its_branch_is_gone() {
+    let run = |reference: &str| FailedRun {
+        id: "1".into(),
+        repo: "acme/shop".into(),
+        workflow: "CI".into(),
+        reference: reference.into(),
+        updated_at: "2026-12-28T10:00:00Z".into(),
+        page: None,
+    };
+    let suite = |workflow: &str, conclusion: Value, page: &str| json!({"status": "COMPLETED", "conclusion": conclusion, "workflowRun": {"url": page, "workflow": {"name": workflow}}});
+    let commit = |suites: Value| json!({"target": {"checkSuites": {"nodes": suites}}});
+    let page = "https://github.com/acme/shop/actions/runs/52308193024";
+    let elsewhere = "https://evil.example/acme/shop/actions/runs/1";
+    let cases = [
+        // Its branch is gone.
+        (json!({"branch": null, "tag": null}), RunNow::Over),
+        // Run again on the same commit, and passed.
+        (
+            json!({"branch": commit(json!([suite("CI", json!("FAILURE"), page), suite("CI", json!("SUCCESS"), page)])), "tag": null}),
+            RunNow::Over,
+        ),
+        // Another workflow passed: this one still failed, and its page is known.
+        (
+            json!({"branch": commit(json!([suite("CI", json!("FAILURE"), page), suite("Lint", json!("SUCCESS"), page)])), "tag": null}),
+            RunNow::Failed(page.into()),
+        ),
+        // Running again: not told either way.
+        (
+            json!({"branch": commit(json!([suite("CI", Value::Null, page)])), "tag": null}),
+            RunNow::Unknown,
+        ),
+        // An annotated tag.
+        (
+            json!({"branch": null, "tag": {"target": {"target": commit(json!([suite("CI", json!("SUCCESS"), page)]))["target"]}}}),
+            RunNow::Over,
+        ),
+        // Nothing of its workflow there, a page that is not GitHub's, a repository that cannot be read.
+        (
+            json!({"branch": commit(json!([])), "tag": null}),
+            RunNow::Unknown,
+        ),
+        (
+            json!({"branch": commit(json!([suite("CI", json!("FAILURE"), elsewhere)])), "tag": null}),
+            RunNow::Unknown,
+        ),
+        (Value::Null, RunNow::Unknown),
+    ];
+    let runs: Vec<_> = cases.iter().map(|_| run("fix/login")).collect();
+    let data: serde_json::Map<String, Value> = cases
+        .iter()
+        .enumerate()
+        .map(|(i, (repo, _))| (format!("r{i}"), repo.clone()))
+        .collect();
+    let read = parse_runs_now(
+        &json!({"data": data, "errors": [{"type": "NOT_FOUND"}]}).to_string(),
+        &runs,
+    );
+    assert_eq!(read, Some(cases.into_iter().map(|(_, now)| now).collect()));
+    assert_eq!(
+        parse_runs_now("{\"message\":\"Bad credentials\"}", &runs),
+        None
+    );
+    // Names go as variables, whole: a long branch asked by its first letters would look gone.
+    let long = "a".repeat(120);
+    assert!(runs_fields(&[run(&long)]).contains(&format!("b0=refs/heads/{long}")));
+    assert!(!runs_query(1).contains("acme"));
 }
 
 #[test]

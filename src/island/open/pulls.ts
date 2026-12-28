@@ -7,7 +7,7 @@ import { endedByDay } from "../github/ended";
 import { endedRows, ownRows, type PullActions, quietRows, reviewRows } from "../github/pulls";
 import { noticeBox } from "../notices/boxes";
 import { keepFocus } from "../history/history";
-import { isAtlantis } from "../notices/notices";
+import { isAtlantis, type ViewNotice } from "../notices/notices";
 import { pullOf } from "../needs/needs";
 import { reviewsSeen, isle } from "../state";
 import { boxActions } from "../actions";
@@ -65,11 +65,17 @@ export function pullItems(accounts: ReturnType<typeof shownAccounts>, reviews: R
   const { listed, hidden } = quietPulls();
   const merged = new Set(accounts.flatMap(({ summary }) => summary.approved_merged.map((p) => p.url)));
   const others = waiting.needs.flatMap((need) => need.notices).filter((n) => n.github && !isAtlantis(n) && !inPulls(n.github.url));
+  const ignore = (notices: ViewNotice[]): void => {
+    const [lead] = notices;
+    if (lead) markDone({ key: lead.key, tone: lead.tone, lead, notices }, t("prs.ignored", notices.length));
+  };
+  const othersTitle = el("div", "main-title", `${t("prs.others")} `);
+  if (others.length > 1) othersTitle.append(button("btn-text", t("prs.ignoreAll"), () => ignore(others)));
   return [
     ...(isle.github ? whoPanel(accounts.map(({ summary }) => summary), isle.github.people, render) : []),
     el("div", "main-title", t("prs.review", reviews.count)),
     reviewRows(reviews.rows, reviews.more, actions),
-    ...(others.length > 0 ? [el("div", "main-title", t("prs.others")), ...others.map((n) => noticeBox(n, boxActions, isLit(n.key)))] : []),
+    ...(others.length > 0 ? [othersTitle, ...others.map((n) => noticeBox(n, { ...boxActions, ignore: (one) => ignore([one]) }, isLit(n.key)))] : []),
     el("div", "main-title", t("prs.mine", mine)),
     ownRows(accounts, actions),
     ...(ended.today.length > 0 ? [el("div", "main-title", t("prs.endedToday", ended.today.length)), endedList(ended.today)] : []),

@@ -26,6 +26,9 @@ struct Memory {
     /// Each account's failed actions, and what its notifications mark
     /// (#260), kept between reads and when one fails.
     runs: BTreeMap<String, Vec<FailedRun>>,
+    /// Where each of them stood when last asked, by its key: one that is
+    /// over never comes back because a later question failed.
+    runs_now: BTreeMap<String, BTreeMap<String, RunNow>>,
     marks: BTreeMap<String, Vec<Mark>>,
     /// When each account may read its notifications again: GitHub's
     /// `X-Poll-Interval`, which "Refresh now" does not skip either.
@@ -44,6 +47,7 @@ struct Memory {
 static MEMORY: Mutex<Memory> = Mutex::new(Memory {
     plans: PlanCache::new(),
     runs: BTreeMap::new(),
+    runs_now: BTreeMap::new(),
     marks: BTreeMap::new(),
     runs_due: BTreeMap::new(),
     etags: BTreeMap::new(),
@@ -129,7 +133,39 @@ fn add_notices(gh: &Path, token: &str, summary: &mut GithubSummary, first: bool)
             .runs_due
             .insert(login.clone(), now.saturating_add(wait * 1000));
     }
-    summary.failed_runs = memory.runs.get(&login).cloned().unwrap_or_default();
+    // GitHub keeps a failure's notice until it is read: the ones that passed
+    // since, or whose branch is gone, are left out.
+    let mut runs = memory.runs.get(&login).cloned().unwrap_or_default();
+    if answers.is_some() && !runs.is_empty() {
+        drop(memory);
+        let read = graphql_partly(gh, token, &runs_query(runs.len()), &runs_fields(&runs))
+            .ok()
+            .and_then(|text| parse_runs_now(&text, &runs));
+        memory = MEMORY.lock().unwrap_or_else(|e| e.into_inner());
+        match read {
+            Some(now) => {
+                let known = memory.runs_now.entry(login.clone()).or_default();
+                known.retain(|key, _| runs.iter().any(|run| run.key() == *key));
+                for (run, now) in runs.iter().zip(now) {
+                    if now != RunNow::Unknown {
+                        known.insert(run.key(), now);
+                    }
+                }
+            }
+            None => eprintln!("ferlo: failed actions not checked"),
+        }
+    }
+    if let Some(known) = memory.runs_now.get(&login) {
+        runs.retain_mut(|run| match known.get(&run.key()) {
+            Some(RunNow::Over) => false,
+            Some(RunNow::Failed(page)) => {
+                run.page = Some(page.clone());
+                true
+            }
+            _ => true,
+        });
+    }
+    summary.failed_runs = runs;
     summary.marks = memory.marks.get(&login).cloned().unwrap_or_default();
     // The words behind them (#260): a few a check, each once; the marks'
     // first, and all of them for the island's first answer, whose notices

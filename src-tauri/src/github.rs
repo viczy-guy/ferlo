@@ -9,9 +9,9 @@ use ferlo_core::{
     },
     notices::{
         is_notice_switch, keep_switched_on, known_from_json, known_to_json, notifications_path,
-        parse_failed_runs, parse_marks, parse_plans, parse_quote, plan_query, read_answer,
-        remember, review_path, FailedRun, Known, LastRun, Mark, PlanCache, QuoteCache,
-        MAX_KNOWN_BYTES, MAX_MARKS, MAX_QUOTE_FETCH,
+        parse_failed_runs, parse_marks, parse_plans, parse_quote, parse_runs_now, plan_query,
+        read_answer, remember, review_path, runs_fields, runs_query, FailedRun, Known, LastRun,
+        Mark, PlanCache, QuoteCache, RunNow, MAX_KNOWN_BYTES, MAX_MARKS, MAX_QUOTE_FETCH,
     },
     people::{self, People},
     photos::{faces, Face},

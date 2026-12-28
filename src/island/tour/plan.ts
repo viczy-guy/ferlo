@@ -7,8 +7,10 @@ import type { Section } from "../side/side";
 
 /** One id per release line: a dev build of 0.13 does not show it again. */
 export const NEWS_ID = "0.13";
+/** Kept in its place on a new install: the same tour, told as a first look (28/12). */
+export const FIRST_LOOK = "0";
 
-export type StepId = "hello" | "mascot" | "side" | "home" | "agents" | "jira" | "music" | "settings" | "done";
+export type StepId = "hello" | "mascot" | "side" | "home" | "tasks" | "notes" | "jira" | "prs" | "agents" | "music" | "settings" | "done";
 
 export interface Step {
   id: StepId;
@@ -23,8 +25,11 @@ export const STEPS: readonly Step[] = [
   { id: "mascot", target: ".side-head" },
   { id: "side", target: ".side" },
   { id: "home", page: "notices", target: ".main--notices" },
-  { id: "agents", page: "agents", target: ".main--agents" },
+  { id: "tasks", page: "tasks", target: ".main--tasks" },
+  { id: "notes", page: "notes", target: ".main--notes" },
   { id: "jira", page: "jira", target: ".main--jira" },
+  { id: "prs", page: "prs", target: ".main--prs" },
+  { id: "agents", page: "agents", target: ".main--agents" },
   { id: "music", page: "music", target: ".main--music" },
   { id: "settings", page: "settings", target: ".main--settings" },
   { id: "done" },

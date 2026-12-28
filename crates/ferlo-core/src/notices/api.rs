@@ -154,18 +154,18 @@ pub fn parse_failed_runs(json: &str) -> Vec<FailedRun> {
                 .strip_suffix(" branch")
                 .or_else(|| rest.strip_suffix(" tag"))
                 .unwrap_or(rest);
-            let clean = |s: &str| -> String {
-                s.chars()
-                    .filter(|c| !c.is_control())
-                    .take(MAX_DETAIL_CHARS)
-                    .collect()
-            };
             Some(FailedRun {
                 id: id.into(),
                 repo: repo.into(),
-                workflow: clean(workflow.trim()),
-                reference: clean(reference.trim()),
+                workflow: run_words(workflow),
+                reference: reference
+                    .trim()
+                    .chars()
+                    .filter(|c| !c.is_control())
+                    .take(255)
+                    .collect(),
                 updated_at: updated_at.into(),
+                page: None,
             })
         })
         .fold(Vec::<FailedRun>::new(), |mut runs, run| {
@@ -178,6 +178,102 @@ pub fn parse_failed_runs(json: &str) -> Vec<FailedRun> {
         })
         .into_iter()
         .take(MAX_RUNS)
+        .collect()
+}
+
+/// One GraphQL request for where the branch or tag of `count` failed runs
+/// stands now, passed as [`runs_fields`] (never pasted into the query).
+pub fn runs_query(count: usize) -> String {
+    let vars: Vec<String> = (0..count)
+        .map(|i| format!("$o{i}: String!, $n{i}: String!, $b{i}: String!, $t{i}: String!"))
+        .collect();
+    let fields: String = (0..count)
+        .map(|i| {
+            format!(
+                " r{i}: repository(owner: $o{i}, name: $n{i}) {{ branch: ref(qualifiedName: $b{i}) {{ target {{ ...suites }} }} tag: ref(qualifiedName: $t{i}) {{ target {{ ...suites ... on Tag {{ target {{ ...suites }} }} }} }} }}"
+            )
+        })
+        .collect();
+    format!("query({}) {{{fields} }} fragment suites on Commit {{ checkSuites(last: 30) {{ nodes {{ status conclusion workflowRun {{ url workflow {{ name }} }} }} }} }}", vars.join(", "))
+}
+
+/// The variables of [`runs_query`], as "name=value".
+pub fn runs_fields(runs: &[FailedRun]) -> Vec<String> {
+    runs.iter()
+        .enumerate()
+        .flat_map(|(i, run)| {
+            let (owner, name) = run.repo.split_once('/').unwrap_or_default();
+            [
+                format!("o{i}={owner}"),
+                format!("n{i}={name}"),
+                format!("b{i}=refs/heads/{}", run.reference),
+                format!("t{i}=refs/tags/{}", run.reference),
+            ]
+        })
+        .collect()
+}
+
+/// Where each of `runs` stands, in their order; `None` when it is not a
+/// GraphQL response. GitHub answers the others when one repository cannot be
+/// read: that one is not known.
+pub fn parse_runs_now(json: &str, runs: &[FailedRun]) -> Option<Vec<RunNow>> {
+    let v: Value = serde_json::from_str(json).ok()?;
+    let data = v.get("data")?.as_object()?;
+    let now = |i: usize, run: &FailedRun| {
+        let repo = &data.get(&format!("r{i}"))?.as_object()?;
+        let (branch, tag) = (repo.get("branch")?, repo.get("tag")?);
+        if branch.is_null() && tag.is_null() {
+            return Some(RunNow::Over);
+        }
+        let target = &(if branch.is_null() { tag } else { branch })["target"];
+        // An annotated tag stands before its commit.
+        let commit = if target["target"].is_object() {
+            &target["target"]
+        } else {
+            target
+        };
+        // The newest of its workflow on the latest commit: run again there, only that one counts.
+        let last = commit["checkSuites"]["nodes"]
+            .as_array()?
+            .iter()
+            .rfind(|suite| {
+                suite["workflowRun"]["workflow"]["name"]
+                    .as_str()
+                    .is_some_and(|name| run_words(name) == run.workflow)
+            })?;
+        match last["conclusion"].as_str()? {
+            "SUCCESS" | "NEUTRAL" | "SKIPPED" => Some(RunNow::Over),
+            _ => last["workflowRun"]["url"]
+                .as_str()
+                .filter(|url| is_run_page(url, &run.repo))
+                .map(|url| RunNow::Failed(url.to_owned())),
+        }
+    };
+    Some(
+        runs.iter()
+            .enumerate()
+            .map(|(i, run)| now(i, run).unwrap_or(RunNow::Unknown))
+            .collect(),
+    )
+}
+
+/// The page of one run of `repo`, and of no other.
+fn is_run_page(url: &str, repo: &str) -> bool {
+    url.strip_prefix("https://github.com/")
+        .and_then(|rest| rest.split_once("/actions/runs/"))
+        .is_some_and(|(of, id)| {
+            of.eq_ignore_ascii_case(repo)
+                && (1..=20).contains(&id.len())
+                && id.bytes().all(|b| b.is_ascii_digit())
+        })
+}
+
+/// A workflow's name as a notice says it.
+fn run_words(text: &str) -> String {
+    text.trim()
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(MAX_DETAIL_CHARS)
         .collect()
 }
 
