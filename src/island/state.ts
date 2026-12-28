@@ -1,8 +1,9 @@
-import type { GithubStatus, BotItem, IslandPosition, Snapshot, TalkModel, UpdateStatus } from "../shared/ipc";
+import type { GithubStatus, BotItem, IslandPosition, NoticeSwitch, RequestRecord, SessionView, Snapshot, TalkModel, UpdateStatus } from "../shared/ipc";
 import type { Mascot } from "../shared/mascots";
 import type { Tone } from "./notch";
 import type { NewSection } from "./catalog/catalog";
 import type { Teller } from "./out/who";
+import type { ViewNotice } from "./notices/notices";
 import { type Arrivals, EMPTY } from "./notices/arrivals";
 import type { Section } from "./side/side";
 import { SIDE_NORMAL } from "./side/width";
@@ -10,6 +11,24 @@ import { NEWS_ID } from "./tour/plan";
 
 /** The open island as it comes: `OPEN_SIZE` in ferlo-core's placement. */
 export const OPEN_SIZE: [number, number] = [660, 600];
+/** The open island's padding above and below what it holds (side.css). */
+export const OPEN_PADDING = 24;
+/** How much wider the open island grows while the side panel is open (20/12); the code's, `codeWidth`. */
+export const PANEL_W = 460;
+
+/** `MAX_OPEN` in ferlo-core's placement: the grip drags it this large at most, the screen first. */
+export const MAX_OPEN = 1600;
+/** How long the island takes to open or fold: the `--island` time in tokens.css (#244). */
+export const MORPH_MS = 360;
+/** The closed island's spring (21/12): how long, and how far past its size it goes. */
+export const SPRING_MS = 500;
+export const SPRING_OVER = 0.12;
+/** How long the pointer must be gone before the peek folds. */
+export const HIDE_DELAY_MS = 350;
+/** How long each thing that waits stays on the pill, with more than one. */
+export const TURN_MS = 2600;
+
+export const root = document.getElementById("island")!;
 
 /** The view state written by more than one part of the island, or by main.ts, which nothing imports: an imported `let` cannot be set from another file. */
 export const isle = {
@@ -126,3 +145,67 @@ export const isle = {
   /** The pointer's comings and goings: a look at where it came in, answered after it left or the island folded, opens nothing. */
   hoverTurn: 0,
 };
+
+export const smallNow = (): boolean => isle.smallIsland && !standing();
+/** On the small island at the top, what comes out goes over the desktop (21/12). */
+export const floatsNow = (): boolean => smallNow() && isle.position === "top";
+
+/** Each session's last event when the user last clicked it, or the island. */
+export const seen = new Map<string, number>();
+/** Cards already rung for: a new card rings even when its session was amber already. */
+export const rungCards = new Set<string>();
+/** Green (finished) or red (failed) sessions nobody clicked yet, kept after the session is gone. */
+export const unseen = new Map<string, ViewNotice>();
+/** GitHub notices marked done, on disk too (#305); forgotten once the notice goes, so its return is news. */
+export const seenNotices = new Set<string>();
+/** Each account's GitHub notices already there; an account's first answer is not news. */
+export const knownNotices = new Map<string, Set<string>>();
+/** The notices of each account hidden since: what was marked done of them stays so until it is shown again. shortcut: only while Ferlo runs; on disk, if a restart in between bothers. */
+export const hiddenNotices = new Map<string, Set<string>>();
+/** The notices each account's last answer had turned off (#260): turned back on, what stood is not news. */
+export const offBefore = new Map<string, readonly NoticeSwitch[]>();
+/** And the notices your choice of who tells kept quiet in it (#308): told again, they are no news either. */
+export const hushedBefore = new Map<string, ReadonlySet<string>>();
+
+/** Each session's state, to speak on a change that has a phrase. */
+export const previousStates = new Map<string, SessionView["state"]>();
+
+/** Requests asked from the island that ended or waited (#86): standing until clicked. */
+export const requestNotices = new Map<string, ViewNotice>();
+/** Requests that failed before their agent started a conversation, whole as they ended (#263): the view shortens older ones, or no longer has them. */
+export const failedAlone = new Map<string, RequestRecord>();
+/** The ones that just came: spoken once, as a session's change of state is. */
+export const requestSpoken: ViewNotice[] = [];
+
+export const ENTER_MS = 300;
+
+/** As the `lit` animation lasts in side.css. */
+export const LIT_MS = 1800;
+/** The test build is the one in use, picked in Settings → General: the same app, with everything new. */
+export const onTest = (): boolean => isle.updates?.testing === true;
+export const REPLY_MS = 5000;
+
+export const UNDO_MS = 4500;
+
+/** Review requests that came as news: NEW in PRs until opened or seen there (#179). */
+export const arrived = new Set<string>();
+/** The new ones PRs showed: once the island folds, they are not new anymore. */
+export const reviewsSeen = new Set<string>();
+
+/** A click stays a click: a drag starts once the pointer went this far, pressed. */
+export const DRAG_POINTS = 6;
+
+/**
+ * How the island is drawn: folded to its pill, which only breathes under the
+ * pointer; a peek under it, the talk with Ferlo once it is clicked (23/12) or
+ * the mini player while the pointer is on the cover; the pill grown into a
+ * card, when an agent is stopped on one; or open, its sidebar and a section,
+ * on the next click.
+ */
+export type Mode = "folded" | "peek" | "card" | "open";
+
+/** At the left or right edge the island stands (#183) and opens along it (#189); the bottom corners lie as on top. */
+export const standing = (): boolean => isle.position === "left" || isle.position === "right";
+
+/** In a bottom corner the island hangs from the window's corner: a larger window shows it just the same (#301). */
+export const cornered = (): boolean => isle.position === "bottom-left" || isle.position === "bottom-right";
