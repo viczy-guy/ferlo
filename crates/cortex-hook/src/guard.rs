@@ -425,7 +425,9 @@ mod tests {
             Some(Guarded::Deny { .. })
         ));
         // One for Ferlo's own notes: its guard is never allowed once.
-        let own = format!("cat {}", dir.0.join(protection::FILE).display());
+        // Bash's own way to write a path, on Windows too: there a `\` is an escape.
+        let file = dir.0.join(protection::FILE).display().to_string();
+        let own = format!("cat {}", file.replace('\\', "/"));
         let event = pre(&own);
         let input = &event["tool_input"];
         let forged = Once {
