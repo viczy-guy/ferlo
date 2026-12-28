@@ -160,7 +160,7 @@ function shapeOf(kit: Kit): string {
   const parts = sessions.filter(waits).map((s) => `w ${rowOf(s, kit).join(" ")}`);
   for (const id of guideIds(sessions)) {
     const mine = sessions.filter((s) => guideOf(s) === id && !waits(s));
-    // Not its face's look: a step changes that face in place (main.ts).
+    // Not its face's look: a step changes that face in place (draw.ts).
     parts.push(`g ${id} ${more.has(id)}`, ...mine.slice(0, more.has(id) ? undefined : SHOWN).map((s) => rowOf(s, kit).join(" ")));
   }
   return parts.join("\n");

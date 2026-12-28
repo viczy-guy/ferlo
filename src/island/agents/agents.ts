@@ -103,7 +103,7 @@ export function guideIcon(id: string, state?: CritterState, size?: number): HTML
   const mine = guides.find((g) => g.id === id);
   const node = mine ? agentIcon(mine.base, mine.name, state, size) : agentIcon(id, undefined, state, size);
   if (mine) node.classList.add(COLOR_CLASS[mine.color]);
-  // Steps drawn in place check it still shows its conversations (main.ts).
+  // Steps drawn in place check it still shows its conversations (draw.ts).
   if (state) node.dataset.guide = id;
   return node;
 }

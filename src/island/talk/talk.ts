@@ -510,7 +510,7 @@ async function runStep(run: Run, turn: Heard, actions: TalkActions): Promise<voi
   }
 }
 
-/** The JiraBot's question `id` is the line's newest: its balloon gives way (main.ts); another question's does not. */
+/** The JiraBot's question `id` is the line's newest: its balloon gives way (mode.ts); another question's does not. */
 export function hearsJira(id: number): boolean {
   const does = state.chat.turns.at(-1)?.does;
   return (does?.kind === "jira" && does.jira.id === id) || (does?.kind === "chain" && does.runs.some((run) => run.jira?.id === id));
