@@ -349,7 +349,7 @@ pub(crate) fn graphql(
     graphql_with(gh, &token, query, fields)
 }
 
-pub(super) fn graphql_with(
+pub(crate) fn graphql_with(
     gh: &Path,
     token: &str,
     query: &str,

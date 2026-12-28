@@ -94,7 +94,7 @@ fn is_slug(slug: &str) -> bool {
     crate::github::is_valid_login(slug)
 }
 
-fn when(v: &Value) -> Option<&str> {
+pub(crate) fn when(v: &Value) -> Option<&str> {
     v.as_str().filter(|t| (20..=25).contains(&t.len()))
 }
 
@@ -398,7 +398,7 @@ impl SaidCache {
 const MAX_COMMENTS: usize = SAID_COMMENTS + SAID_THREADS;
 const MAX_TITLE_CHARS: usize = 160;
 const MAX_TEXT_CHARS: usize = 1200;
-const MAX_PATH_CHARS: usize = 200;
+pub(crate) const MAX_PATH_CHARS: usize = 200;
 const CODE_LINES: usize = 4;
 const MAX_CODE_CHARS: usize = 160;
 
@@ -495,7 +495,7 @@ pub fn is_comment_of(url: &str, pull: &str) -> bool {
     })
 }
 
-fn one_line(text: &str, max: usize) -> String {
+pub(crate) fn one_line(text: &str, max: usize) -> String {
     let clean: String = text
         .chars()
         .map(|c| if c.is_control() { ' ' } else { c })
@@ -565,6 +565,29 @@ fn read_body(body: &str) -> (Option<String>, Option<Severity>, String) {
         .filter(|c| *c == '\n' || !c.is_control())
         .collect();
     (title, severity, truncate(text.trim(), MAX_TEXT_CHARS))
+}
+
+/// A person's words read as text the same way, with nothing they wrote left
+/// out: their headings and what they folded too.
+pub(crate) fn plain(body: &str, max: usize) -> String {
+    let text = without_html(&body.replace("<details", "<div"));
+    let mut fenced = false;
+    let mut lines = Vec::new();
+    for line in text.lines().map(str::trim_end) {
+        if line.trim_start().starts_with("```") {
+            fenced = !fenced;
+        } else if fenced {
+            lines.push(line.to_owned());
+        } else {
+            let line = line
+                .strip_prefix('#')
+                .map_or(line, |rest| rest.trim_start_matches('#').trim_start());
+            lines.push(without_marks(line));
+        }
+    }
+    let text = lines.join("\n");
+    let kept = text.chars().filter(|c| *c == '\n' || !c.is_control());
+    truncate(kept.collect::<String>().trim(), max)
 }
 
 /// "Medium Severity", "Severity: high".

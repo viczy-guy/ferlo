@@ -18,7 +18,7 @@ import type { Cleaned, CleanupFolders, CleanupList, CleanupView, CleanupWarning 
 import type { Protection, SecBlocked } from "./ipc/protection";
 import type { MusicAsk, MusicChoice, MusicSite, MusicView } from "./ipc/music";
 import type { Attached, TalkChat, TalkIntent, TalkListed, TalkSaid, TalkTold, TalkTurn } from "./ipc/talk";
-import type { Explanation, FolderLook, FolderSaved, FolderShown, GithubStatus, Person, PullDraft, PullOrder, PullPeople, PullView, PullWords, RobotComment, Tell, TerminalOutput, TerminalResume } from "./ipc/github";
+import type { Explanation, FolderLook, FolderSaved, FolderShown, GithubStatus, Person, PullDraft, PullOrder, PullPeople, PullView, PullWhole, PullWords, RobotComment, Tell, TerminalOutput, TerminalResume } from "./ipc/github";
 
 export * from "./ipc/sessions";
 export * from "./ipc/island";
@@ -60,9 +60,16 @@ export const api = {
   githubFindPeople: (query: string) => invoke<{ login: string; name?: string }[]>("github_find_people", { query }),
   /** What a robot wrote on a pull request, read now as `login`. */
   githubRobotComments: (login: string, url: string, robot: string) => invoke<RobotComment[]>("github_robot_comments", { login, url, robot }),
-  /** Approves the pull request asking `login` for its review, or asks for changes with `text` (#91): only on a click (ADR 0007). */
-  githubReview: (login: string, url: string, id: string, verdict: "approve" | "request_changes", text: string) =>
-    invoke<void>("github_review", { login, url, id, verdict, text }),
+  /** A pull request `login` sees, whole: its description, changes, checks and conversation. */
+  githubPull: (login: string, url: string, id: string) => invoke<PullWhole>("github_pull", { login, url, id }),
+  /** `text` on its conversation, as `login`: only on a click (ADR 0007). */
+  githubComment: (login: string, url: string, id: string, text: string) => invoke<void>("github_comment", { login, url, id, text }),
+  /**
+   * Approves the pull request asking `login` for its review, or asks for changes with `text` (#91): only on a
+   * click (ADR 0007). An approval is of the commit `head`, and only once every file Ferlo read of it is in `seen`.
+   */
+  githubReview: (login: string, url: string, id: string, verdict: "approve" | "request_changes", text: string, head: string, seen: string[]) =>
+    invoke<void>("github_review", { login, url, id, verdict, text, head, seen }),
   /** Who can review `login`'s own pull request (decision 64): GitHub's suggestions, who is asked, who of its repository matches `query`. */
   githubReviewers: (login: string, url: string, id: string, query: string) => invoke<Reviewers>("github_reviewers", { login, url, id, query }),
   /** Asks `reviewers` to review `login`'s own pull request, as `login`: only once the island's question named them. */

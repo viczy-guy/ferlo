@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { cares, readyToMerge } from "../src/island/github/cares.ts";
 import { endedByDay } from "../src/island/github/ended.ts";
 import { ATLANTIS, openStop, stopsOf } from "../src/island/github/stops.ts";
+import { filesOf, left, nextPiece, pieces } from "../src/island/github/seen.ts";
 import { found, knownNow, whoKey } from "../src/island/github/who.ts";
 
 const plan = (stage, destroy, replace, production = false) => ({ stage, add: 1, change: 0, destroy, replace, production });
@@ -50,6 +51,27 @@ assert.equal(readyToMerge(mine("approved", "failing")), false, "checks failing")
 assert.equal(readyToMerge(mine("required", "passing")), false, "not approved");
 assert.equal(readyToMerge(mine("changes_requested", "passing")), false);
 assert.equal(readyToMerge(mine("approved", "passing", null, true)), false, "a draft");
+
+// A pull request beside its list (28/12): Approve… waits for every file, the ones only GitHub shows too.
+{
+  const file = (path, mark, whole = true) => ({ key: path, path, mark, whole });
+  const all = pieces({ files: [file("a.ts", "1 a.ts"), file("b.png", "2 b.png", false), file("c.ts", "3 c.ts")], rest: { count: 7, mark: "head +7" } });
+  assert.equal(filesOf(all), 10);
+  assert.equal(left(all, new Set()), 10);
+  assert.deepEqual(all.map(({ here }) => here), [true, false, true, false], "opened, only what shows whole is seen");
+  const seen = new Set(["1 a.ts", "3 c.ts"]);
+  assert.equal(left(all, seen), 8);
+  assert.equal(nextPiece(all, undefined, new Set()), all[0]);
+  assert.equal(nextPiece(all, all[0], seen), all[1]);
+  assert.equal(nextPiece(all, all[3], seen), all[1], "past the last one, round to the one missing");
+  const whole = new Set(all.map(({ mark }) => mark));
+  assert.equal(left(all, whole), 0);
+  assert.equal(nextPiece(all, all[0], whole), all[1], "all seen: the one below");
+  assert.equal(nextPiece(all, all[3], whole), undefined, "all seen, at the end: none");
+  const later = pieces({ files: [file("a.ts", "9 a.ts"), file("c.ts", "3 c.ts")] });
+  assert.equal(left(later, whole), 1, "a new commit asks again only for the file it changed");
+  assert.equal(nextPiece([], undefined, whole), undefined);
+}
 
 console.log("reviews: ok");
 

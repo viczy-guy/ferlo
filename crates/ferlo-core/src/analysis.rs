@@ -280,6 +280,26 @@ pub fn told(pull: &PullRequest, body: &str, files: &[Change]) -> Told {
     }
 }
 
+/// A character nobody sees: tag characters, zero-width and blank ones, the
+/// marks that turn a line around, and the variation selectors but the one
+/// emoji end with.
+pub(crate) fn is_unseen(c: char) -> bool {
+    matches!(c,
+        '\u{ad}'
+        | '\u{61c}'
+        | '\u{115f}'..='\u{1160}'
+        | '\u{180e}'
+        | '\u{200b}'..='\u{200f}'
+        | '\u{202a}'..='\u{202e}'
+        | '\u{2060}'..='\u{2069}'
+        | '\u{3164}'
+        | '\u{fe00}'..='\u{fe0e}'
+        | '\u{feff}'
+        | '\u{ffa0}'
+        | '\u{e0000}'..='\u{e007f}'
+        | '\u{e0100}'..='\u{e01ef}')
+}
+
 /// Text as a person would have to see it: what is written to be read by a
 /// machine alone (tag characters, zero-width ones, the marks that turn a
 /// line around) comes out spelled, and other controls as a space.
@@ -288,13 +308,7 @@ fn visible(text: &str) -> String {
     for c in text.chars() {
         match c {
             '\n' | '\t' => out.push(c),
-            '\u{ad}'
-            | '\u{200b}'..='\u{200f}'
-            | '\u{202a}'..='\u{202e}'
-            | '\u{2060}'..='\u{2069}'
-            | '\u{feff}'
-            | '\u{e0000}'..='\u{e007f}'
-            | '\u{e0100}'..='\u{e01ef}' => out.extend(c.escape_unicode()),
+            c if is_unseen(c) => out.extend(c.escape_unicode()),
             c if c.is_control() => out.push(' '),
             c => out.push(c),
         }

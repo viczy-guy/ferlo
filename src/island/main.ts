@@ -516,6 +516,11 @@ async function start(): Promise<void> {
       render();
       return;
     }
+    if (isle.view === "prs" && isle.prOpen !== null && root.querySelector(".side-panel")) {
+      isle.prOpen = null;
+      render();
+      return;
+    }
     if (isle.view === "settings" && settingsEscape()) return;
     // Ferlo's page: its model's menu, then back to where it was opened from (23/12).
     if (isle.view === "ferlo") {

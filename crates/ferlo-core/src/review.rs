@@ -11,13 +11,16 @@ use crate::notices::is_repo_name;
 use crate::people::{person_name, Found};
 use crate::suggestion::{clean_text, TextError};
 
+pub mod whole;
+
 /// Ferlo's page, which the review's last line links to.
 pub const FERLO_URL: &str = "https://github.com/viczy-guy/ferlo";
 
 /// The one write a review is, sent through `gh api graphql` with `id`,
 /// `event` and `body` as its variables: to the pull request's own id, which
-/// a renamed repository, its name taken by another, never moves.
-pub const MUTATION: &str = "mutation($id: ID!, $event: PullRequestReviewEvent!, $body: String!) { addPullRequestReview(input: {pullRequestId: $id, event: $event, body: $body}) { pullRequestReview { state pullRequest { id } } } }";
+/// a renamed repository, its name taken by another, never moves. An
+/// approval names the commit that was seen too (`commit`).
+pub const MUTATION: &str = "mutation($id: ID!, $event: PullRequestReviewEvent!, $body: String!, $commit: GitObjectID) { addPullRequestReview(input: {pullRequestId: $id, event: $event, body: $body, commitOID: $commit}) { pullRequestReview { state pullRequest { id } } } }";
 
 /// What the box sends.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -55,18 +58,30 @@ pub fn asking<'a>(summary: &'a GithubSummary, url: &str, id: &str) -> Option<&'a
         .find(|pull| pull.url == url && pull.node_id == id)
 }
 
+/// The pull request at `url` this account reads, still the one shown (`id`):
+/// the only kind it reads whole, and comments on.
+pub fn in_sight<'a>(summary: &'a GithubSummary, url: &str, id: &str) -> Option<&'a PullRequest> {
+    let pulls = summary.mine.iter().chain(&summary.review_requests);
+    pulls
+        .chain(&summary.hidden)
+        .find(|pull| pull.url == url && pull.node_id == id)
+}
+
 /// Where a review of `pull` goes: GitHub's own id for it, from Ferlo's read,
 /// when it has GitHub's shape.
 pub fn target(pull: &PullRequest) -> Option<&str> {
     is_node_id(&pull.node_id).then_some(pull.node_id.as_str())
 }
 
-/// The review's words: for changes, yours first (GitHub asks for some),
-/// checked as a suggestion's are; then the line that says Ferlo sent it.
+/// The review's words: yours first (for changes GitHub asks for some; an
+/// approval may have none), checked as a suggestion's are; then the line
+/// that says Ferlo sent it.
 pub fn body(verdict: Verdict, text: &str, mark: &str) -> Result<String, TextError> {
     match verdict {
-        Verdict::Approve => Ok(mark.to_owned()),
-        Verdict::RequestChanges => Ok(format!("{}\n\n{mark}", clean_text(text)?)),
+        Verdict::Approve if text.trim().is_empty() => Ok(mark.to_owned()),
+        Verdict::Approve | Verdict::RequestChanges => {
+            Ok(format!("{}\n\n{mark}", clean_text(text)?))
+        }
     }
 }
 
@@ -282,7 +297,7 @@ mod tests {
         assert_eq!(target(&asked), None);
         // Its words go as variables, never into the mutation itself.
         assert!(MUTATION
-            .starts_with("mutation($id: ID!, $event: PullRequestReviewEvent!, $body: String!)"));
+            .starts_with("mutation($id: ID!, $event: PullRequestReviewEvent!, $body: String!, $commit: GitObjectID)"));
     }
 
     #[test]
@@ -315,12 +330,19 @@ mod tests {
         // Another pull request at that address than the one the box showed.
         assert_eq!(asking(&summary, &asked.url, "PR_kwDOOther"), None);
         assert_eq!(asking(&summary, &asked.url, ""), None);
+        // Yours is read whole too, by the same two names.
+        assert_eq!(in_sight(&summary, &mine.url, id), Some(&mine));
+        assert_eq!(in_sight(&summary, &mine.url, "PR_kwDOOther"), None);
     }
 
     #[test]
     fn an_approval_says_ferlo_sent_it_and_changes_carry_your_words_first() {
         let mark = "Enviado pelo [Ferlo](https://github.com/viczy-guy/ferlo).";
-        assert_eq!(body(Verdict::Approve, "ignored", mark).as_deref(), Ok(mark));
+        assert_eq!(body(Verdict::Approve, " \n ", mark).as_deref(), Ok(mark));
+        assert_eq!(
+            body(Verdict::Approve, "Boa!", mark).as_deref(),
+            Ok("Boa!\n\nEnviado pelo [Ferlo](https://github.com/viczy-guy/ferlo).")
+        );
         assert_eq!(
             body(Verdict::RequestChanges, "  Troque por Path::join.\r\n", mark).as_deref(),
             Ok("Troque por Path::join.\n\nEnviado pelo [Ferlo](https://github.com/viczy-guy/ferlo).")

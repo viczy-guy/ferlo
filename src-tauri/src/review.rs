@@ -8,7 +8,11 @@ use crate::{
 };
 use ferlo_core::{
     github::PullRequest,
-    review::{self, Verdict},
+    review::{
+        self,
+        whole::{self, Whole},
+        Verdict,
+    },
     suggestion::{clean_text, TextError},
 };
 use std::{
@@ -57,9 +61,141 @@ impl Drop for Writing {
 
 const BUSY: &str = "Something else is being sent to GitHub.";
 const NOT_ASKING: &str = "That pull request no longer asks for your review.";
+const NOT_IN_SIGHT: &str = "That pull request is no longer in sight.";
+const NOT_SEEN: &str = "See every file it changes before approving it.";
+const NEW_COMMIT: &str = "It got a new commit: see what changed before approving it.";
+const ODD: &str = "unexpected response from gh";
+
+/// The pull requests read whole to be shown, the last ones: what must be seen
+/// of each, at which commit, before it is approved.
+struct ReadHere {
+    login: String,
+    id: String,
+    head: String,
+    marks: Vec<String>,
+}
+static READ: Mutex<Vec<ReadHere>> = Mutex::new(Vec::new());
+const KEPT_READ: usize = 20;
+
+/// The pull request at `url` (`id`, GitHub's own) whole, as `login` sees it.
+#[tauri::command]
+pub async fn github_pull(
+    app: AppHandle,
+    login: String,
+    url: String,
+    id: String,
+) -> Result<Whole, String> {
+    let pull = app
+        .state::<GithubState>()
+        .in_sight(&login, &url, &id)
+        .ok_or(NOT_IN_SIGHT)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let gh = github::find_gh().ok_or("GitHub CLI not found")?;
+        let read = read(&gh, &login, &pull)?;
+        let mut kept = READ.lock().unwrap_or_else(|e| e.into_inner());
+        kept.retain(|k| !(k.id == id && k.login == login));
+        if kept.len() >= KEPT_READ {
+            kept.remove(0);
+        }
+        kept.push(ReadHere {
+            login,
+            id,
+            head: read.head.clone(),
+            marks: read.marks(),
+        });
+        Ok(read)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Only reads. Its files are the latest commit's, whichever it is: read
+/// again when another came while they were.
+fn read(gh: &Path, login: &str, pull: &PullRequest) -> Result<Whole, String> {
+    let id = [format!("id={}", review::target(pull).ok_or(NOT_IN_SIGHT)?)];
+    let token = github::account_token(gh, login).map_err(|GhError(e)| e)?;
+    let ask = |query| github::graphql_with(gh, &token, query, &id).map_err(|GhError(e)| e);
+    for _ in 0..2 {
+        let answer = ask(whole::QUERY)?;
+        let mut files = Vec::new();
+        for page in 1..=whole::MAX_FILE_PAGES {
+            let path = whole::files_path(pull, page).ok_or(NOT_IN_SIGHT)?;
+            let args = [
+                "api",
+                "--hostname",
+                "github.com",
+                "--method",
+                "GET",
+                &path,
+                "--jq",
+                whole::FILES_JQ,
+            ];
+            let some = github::run_gh(gh, &args, Some(&token)).map_err(|GhError(e)| e)?;
+            let some = whole::read_files(&some).ok_or(ODD)?;
+            let last = (some.len() as u64) < whole::FILES_PER_PAGE;
+            files.extend(some);
+            if last {
+                break;
+            }
+        }
+        let head = whole::head(&answer).ok_or(ODD)?;
+        if whole::head(&ask(whole::HEAD)?).as_ref() == Some(&head) {
+            return whole::read(&answer, files, pull).ok_or_else(|| ODD.into());
+        }
+    }
+    Err("It is getting new commits now: try again in a moment.".into())
+}
+
+/// `text` on the conversation of the pull request at `url`, as `login`.
+#[tauri::command]
+pub async fn github_comment(
+    app: AppHandle,
+    login: String,
+    url: String,
+    id: String,
+    text: String,
+) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let text = clean_text(&text).map_err(|e| e.to_string())?;
+        let state = app.state::<GithubState>();
+        let pull = state.in_sight(&login, &url, &id).ok_or(NOT_IN_SIGHT)?;
+        let _writing = Writing::start()?;
+        let gh = github::find_gh().ok_or("GitHub CLI not found")?;
+        say(&gh, &login, &pull, &text, || {
+            state.in_sight(&login, &url, &id)
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// The comment, made as `login`, on GitHub's own id for `pull`.
+fn say(
+    gh: &Path,
+    login: &str,
+    pull: &PullRequest,
+    text: &str,
+    now: impl Fn() -> Option<PullRequest>,
+) -> Result<(), String> {
+    let id = review::target(pull).ok_or(NOT_IN_SIGHT)?;
+    let token = github::account_token(gh, login).map_err(|GhError(e)| e)?;
+    if now().is_none() {
+        return Err(NOT_IN_SIGHT.into());
+    }
+    let fields = [format!("id={id}"), format!("body={text}")];
+    let made = github::graphql_with(gh, &token, ferlo_core::reply::COMMENT, &fields)
+        .map_err(|GhError(e)| e)?;
+    if ferlo_core::reply::commented(&made, id) {
+        Ok(())
+    } else {
+        Err(ODD.into())
+    }
+}
 
 /// Approves the pull request at `url` the box showed (`id`, GitHub's own),
-/// or asks for changes with `text`, as `login`.
+/// or asks for changes with `text`, as `login`. An approval is of the commit
+/// `head`, once every file Ferlo read of it was `seen`.
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn github_review(
     app: AppHandle,
@@ -68,10 +204,34 @@ pub async fn github_review(
     id: String,
     verdict: Verdict,
     text: String,
+    head: String,
+    seen: Vec<String>,
 ) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || send(&app, &login, &url, &id, verdict, &text))
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        let commit = match verdict {
+            Verdict::RequestChanges => None,
+            Verdict::Approve => Some(may_approve(&login, &id, &head, &seen)?),
+        };
+        send(&app, &login, &url, &id, verdict, &text, commit)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// The commit an approval is of: the one read whole here, every file seen.
+fn may_approve<'a>(
+    login: &str,
+    id: &str,
+    head: &'a str,
+    seen: &[String],
+) -> Result<&'a str, String> {
+    let kept = READ.lock().unwrap_or_else(|e| e.into_inner());
+    let read = kept.iter().find(|k| k.id == id && k.login == login);
+    match read {
+        Some(read) if read.head != head => Err(NEW_COMMIT.into()),
+        Some(read) if whole::all_seen(&read.marks, seen) => Ok(head),
+        _ => Err(NOT_SEEN.into()),
+    }
 }
 
 fn send(
@@ -81,6 +241,7 @@ fn send(
     id: &str,
     verdict: Verdict,
     text: &str,
+    commit: Option<&str>,
 ) -> Result<(), String> {
     let mark = language::review_mark(language::current(&prefs::load()));
     let body = review::body(verdict, text, mark).map_err(|e| e.to_string())?;
@@ -91,18 +252,21 @@ fn send(
     let pull = state.asking(login, url, id).ok_or(NOT_ASKING)?;
     let _writing = Writing::start()?;
     let gh = github::find_gh().ok_or("GitHub CLI not found")?;
-    post(&gh, login, verdict, &body, &pull, || {
+    post(&gh, login, verdict, &body, commit, &pull, || {
         state.asking(login, url, id)
     })
 }
 
 /// The review, made as `login`, on GitHub's own id for `pull`; `now` is
-/// what Ferlo reads at that address by then.
+/// what Ferlo reads at that address by then. With a `commit`, it goes only
+/// while that is still the latest, and names it: one pushed in the second
+/// between is not what was approved.
 fn post(
     gh: &Path,
     login: &str,
     verdict: Verdict,
     body: &str,
+    commit: Option<&str>,
     pull: &PullRequest,
     now: impl Fn() -> Option<PullRequest>,
 ) -> Result<(), String> {
@@ -113,31 +277,19 @@ fn post(
     if now().is_none_or(|again| again.node_id != id) {
         return Err(NOT_ASKING.into());
     }
-    // `-f` sends each value as a string, as it is: no `@file`, no
-    // placeholders; all but `query` are its variables.
-    let query = format!("query={}", review::MUTATION);
-    let id = format!("id={id}");
-    let event = format!("event={}", verdict.event());
-    let body = format!("body={body}");
-    let response = github::run_gh(
-        gh,
-        &[
-            "api",
-            "--hostname",
-            "github.com",
-            "graphql",
-            "-f",
-            &query,
-            "-f",
-            &id,
-            "-f",
-            &event,
-            "-f",
-            &body,
-        ],
-        Some(&token),
-    )
-    .map_err(|GhError(e)| e)?;
+    let mut fields = vec![format!("id={id}")];
+    if let Some(commit) = commit {
+        let head =
+            github::graphql_with(gh, &token, whole::HEAD, &fields).map_err(|GhError(e)| e)?;
+        if whole::head(&head).as_deref() != Some(commit) {
+            return Err(NEW_COMMIT.into());
+        }
+        fields.push(format!("commit={commit}"));
+    }
+    fields.push(format!("event={}", verdict.event()));
+    fields.push(format!("body={body}"));
+    let response =
+        github::graphql_with(gh, &token, review::MUTATION, &fields).map_err(|GhError(e)| e)?;
     if review::reviewed(&response, verdict, pull) {
         Ok(())
     } else {
@@ -451,9 +603,15 @@ mod tests {
         let gh = fake_gh(MADE);
         let body = "@file {owner} $id\n\nEnviado pelo [Ferlo](https://github.com/viczy-guy/ferlo).";
         assert_eq!(
-            post(&gh, "voce", Verdict::Approve, body, &asked(), || Some(
-                asked()
-            )),
+            post(
+                &gh,
+                "voce",
+                Verdict::Approve,
+                body,
+                None,
+                &asked(),
+                || Some(asked())
+            ),
             Ok(())
         );
         let calls = calls(&gh);
@@ -463,7 +621,7 @@ mod tests {
             "[auth]\n[token]\n[--hostname]\n[github.com]\n[--user]\n[voce]\ntoken=none\n"
         ));
         assert!(calls.contains(&format!(
-            "[api]\n[--hostname]\n[github.com]\n[graphql]\n[-f]\n[query={}]\n\
+            "[api]\n[graphql]\n[--hostname]\n[github.com]\n[-f]\n[query={}]\n\
              [-f]\n[id=PR_kwDOA1b2c35Rja3q]\n[-f]\n[event=APPROVE]\n[-f]\n[body={body}]\n\
              token=gho_fake123\n",
             review::MUTATION
@@ -472,17 +630,101 @@ mod tests {
     }
 
     #[test]
+    fn an_approval_names_the_commit_that_was_seen_and_none_goes_once_another_came() {
+        let head = "c".repeat(40);
+        let gh = fake_gh(&MADE.replace(
+            r#"{"data":{"#,
+            &format!(r#"{{"data":{{"node":{{"headRefOid":"{head}"}},"#),
+        ));
+        let approve = |commit: &str| {
+            post(
+                &gh,
+                "voce",
+                Verdict::Approve,
+                "b",
+                Some(commit),
+                &asked(),
+                || Some(asked()),
+            )
+        };
+        assert_eq!(approve(&"d".repeat(40)), Err(NEW_COMMIT.into()));
+        assert!(!calls(&gh).contains("mutation"));
+        assert_eq!(approve(&head), Ok(()));
+        assert!(calls(&gh).contains(&format!(
+            "[-f]\n[id=PR_kwDOA1b2c35Rja3q]\n[-f]\n[commit={head}]\n[-f]\n[event=APPROVE]\n[-f]\n[body=b]\n"
+        )));
+        let _ = std::fs::remove_dir_all(gh.parent().unwrap());
+    }
+
+    #[test]
+    fn a_pull_request_is_approved_only_once_all_ferlo_read_of_it_was_seen() {
+        let head = "e".repeat(40);
+        let gh = fake_gh(&format!(
+            r#"{{"data":{{"node":{{"headRefOid":"{head}","changedFiles":1}}}}}}"#
+        ));
+        let file = format!(
+            r#"[{{"filename":"a.ts","status":"added","sha":"{head}","additions":1,"deletions":0,"patch":"@@ -0,0 +1 @@\n+a"}}]"#
+        );
+        std::fs::write(gh.with_file_name("files.json"), file).unwrap();
+        let whole = read(&gh, "voce", &asked()).unwrap();
+        // Its commit is read before its files, and again after them.
+        let calls = calls(&gh);
+        assert_eq!(calls.matches("[graphql]").count(), 2, "{calls}");
+        assert!(calls.contains("[repos/acme/infra-live/pulls/412/files?per_page=100&page=1]"));
+        assert!(!calls.contains("mutation") && !calls.contains("POST"));
+        let seen = whole.marks();
+        let may = |head: &str, seen: &[String]| {
+            may_approve("voce", "PR_seen", head, seen).map(str::to_owned)
+        };
+        // Never read here: nothing the page says makes it seen.
+        assert_eq!(may(&head, &seen), Err(NOT_SEEN.into()));
+        READ.lock().unwrap().push(ReadHere {
+            login: "voce".into(),
+            id: "PR_seen".into(),
+            head: whole.head.clone(),
+            marks: whole.marks(),
+        });
+        assert_eq!(may(&head, &[]), Err(NOT_SEEN.into()));
+        assert_eq!(may(&"f".repeat(40), &seen), Err(NEW_COMMIT.into()));
+        assert_eq!(may(&head, &seen), Ok(head.clone()));
+        let _ = std::fs::remove_dir_all(gh.parent().unwrap());
+    }
+
+    #[test]
+    fn a_comment_goes_to_the_pull_requests_own_id_and_nowhere_once_it_left() {
+        let gh = fake_gh(
+            r#"{"data":{"addComment":{"subject":{"id":"PR_kwDOA1b2c35Rja3q"},"commentEdge":{"node":{"id":"IC_1"}}}}}"#,
+        );
+        assert_eq!(
+            say(&gh, "voce", &asked(), "Oi", || None),
+            Err(NOT_IN_SIGHT.into())
+        );
+        assert!(!calls(&gh).contains("[api]"));
+        assert_eq!(say(&gh, "voce", &asked(), "Oi", || Some(asked())), Ok(()));
+        assert!(calls(&gh).contains("[-f]\n[id=PR_kwDOA1b2c35Rja3q]\n[-f]\n[body=Oi]\n"));
+        let _ = std::fs::remove_dir_all(gh.parent().unwrap());
+    }
+
+    #[test]
     fn an_answer_that_is_not_that_review_fails() {
         let gh = fake_gh(MADE);
         // Asked for changes, GitHub says approved: not what was sent.
         assert_eq!(
-            post(&gh, "voce", Verdict::RequestChanges, "b", &asked(), || {
-                Some(asked())
-            }),
+            post(
+                &gh,
+                "voce",
+                Verdict::RequestChanges,
+                "b",
+                None,
+                &asked(),
+                || { Some(asked()) }
+            ),
             Err("unexpected response from gh".into())
         );
         assert_eq!(
-            post(&gh, "-x", Verdict::Approve, "b", &asked(), || Some(asked())),
+            post(&gh, "-x", Verdict::Approve, "b", None, &asked(), || Some(
+                asked()
+            )),
             Err("invalid GitHub login".into())
         );
         let _ = std::fs::remove_dir_all(gh.parent().unwrap());
@@ -495,7 +737,8 @@ mod tests {
         other.node_id = "PR_kwDOOther".into();
         for now in [None, Some(other)] {
             assert_eq!(
-                post(&gh, "voce", Verdict::Approve, "b", &asked(), || now.clone()),
+                post(&gh, "voce", Verdict::Approve, "b", None, &asked(), || now
+                    .clone()),
                 Err(NOT_ASKING.into())
             );
         }
@@ -503,7 +746,7 @@ mod tests {
         let mut unknown = asked();
         unknown.node_id = String::new();
         assert_eq!(
-            post(&gh, "voce", Verdict::Approve, "b", &unknown, || Some(
+            post(&gh, "voce", Verdict::Approve, "b", None, &unknown, || Some(
                 unknown.clone()
             )),
             Err(NOT_ASKING.into())

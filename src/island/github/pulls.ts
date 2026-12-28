@@ -1,10 +1,10 @@
 /**
  * PRs (#305): a row per pull request, what asks for your review first, then
  * yours, the ones that ended, then whoever only stands in the list or is
- * hidden (#308). A click opens one in place, with what stands about it, the
- * belt of its robots and its buttons: Approve… and Request changes… (#91) on
- * a review, Reply… on a comment (#261). The facts come from GitHub through
- * Rust.
+ * hidden (#308). A click opens one beside the list (28/12, `beside.ts`), with
+ * what stands about it, the belt of its robots and its buttons: Approve… and
+ * Request changes… (#91) on a review, Reply… on a comment (#261). The facts
+ * come from GitHub through Rust.
  */
 
 import { button, copy, el } from "../../shared/dom";
@@ -19,6 +19,7 @@ import { analysisBox, analysisOffer, riskChip, riskWhy } from "./analysis";
 import { verdictButtons, verdictPanel } from "./approve";
 import { askButton, askedLine, askPanel } from "./ask";
 import { applyInFoot, belt, type BeltActions, goingNow, miniBelt } from "./belt";
+import { pullBeside, pullGone, type SeenAll, showSummary } from "./beside";
 import { readyToMerge } from "./cares";
 import { mergedToday } from "./ended";
 import { face } from "./faces";
@@ -29,7 +30,7 @@ import { type ReviewRow, waited } from "./reviews";
 export interface PullActions extends BoxActions, BeltActions {
   /** The account a review request asks, to approve as (#91); none, no buttons. */
   reviewer: (url: string) => string | undefined;
-  /** The one open in place, by its address. */
+  /** The one open beside the list, by its address. */
   shown: string | null;
   toggle: (url: string) => void;
   /** What stands about one, the most urgent first. */
@@ -56,16 +57,16 @@ interface Row {
   who?: string;
   /** Beside the title: the risk Claude saw (#305). */
   chip?: HTMLElement | null;
-  /** Opened in place: what it shows, before what was said of it. */
+  /** Opened: what it shows first. */
   body: () => HTMLElement[];
-  /** Its buttons, or the question one of them opened. */
-  foot: (top: { title: string }, more: HTMLElement[]) => HTMLElement;
+  /** Its buttons, or the question one of them opened. `more`: how many files are left to see, and its "⋯". */
+  foot: (top: { title: string }, more: HTMLElement[], seen: SeenAll | null) => HTMLElement;
+  /** The account asked for its review. */
+  reviewer?: string;
   /** Another's: its "⋯" says whether they tell you (#308), and holds Done. */
   others?: true;
   /** A review asked of you (21/12): one line, "#812 ana asks for your review", its risk and why, and × (Done); no repository line nor robots. */
   line?: { title: string; why: string; x: HTMLElement | null };
-  /** Open, what stands instead of all it shows: Approve…'s question. */
-  only?: () => HTMLElement | null;
   /** Yours: its "⋯", with Copy the link. */
   mine?: true;
 }
@@ -76,11 +77,45 @@ const says = (tone: Tone | "merged", text: string): HTMLElement => el("span", `p
 /** Whoever opened it: GitHub writes a robot's login so, and keeps its photo under it. */
 const authorFace = (pull: PullRequest): Element => (pull.author ? face(pull.author_bot ? `${pull.author}[bot]` : pull.author, "box-face", pull.author_name ?? pull.author) : prIcon());
 
+/** The row open beside the list, from its drawing to `pullPanel`'s, just after. */
+let beside: { row: Row; actions: PullActions } | null = null;
+
+/** The pull request open beside the list just drawn; `null` when none is. */
+export function pullPanel(): HTMLElement | null {
+  const shown = beside;
+  beside = null;
+  if (!shown) {
+    pullGone();
+    return null;
+  }
+  const { row, actions } = shown;
+  const { pull } = row;
+  const { url } = pull;
+  const name = `${pull.repo}#${pull.number}`;
+  const said = actions.notices(url).filter((n) => n.github && SAID.has(n.github.kind));
+  const who = row.others ? whoMenu(pull, name, doneButton(url, actions), actions.redraw) : row.mine ? ownMenu(pull, name, actions.redraw) : null;
+  return pullBeside(pull, {
+    login: row.reviewer ?? actions.reader(url),
+    asked: row.reviewer !== undefined,
+    over: [...row.body(), ...said.map((n) => noticeBox(n, actions))],
+    under: belt(pull, name, actions),
+    foot: (seen, count) => {
+      const node = el("div", "beside-foot");
+      node.append(row.foot({ title: `${name} ${pull.title}` }, [count, ...(who ? [who.button] : [])], seen), ...(who?.panel ? [who.panel] : []));
+      return [node];
+    },
+    open: actions.open,
+    close: () => actions.toggle(url),
+    redraw: actions.redraw,
+  });
+}
+
 function pullRow(row: Row, actions: PullActions): HTMLElement {
   const { pull } = row;
   const name = `${pull.repo}#${pull.number}`;
   const open = actions.shown === pull.url;
-  const group = el("article", `pr-group tone-${row.tone}${row.line ? " pr-group--line" : ""}${row.fresh ? " rev-row--new" : ""}${actions.lit(pull.url) ? " lit" : ""}`);
+  if (open) beside ??= { row, actions };
+  const group = el("article", `pr-group tone-${row.tone}${row.line ? " pr-group--line" : ""}${row.fresh ? " rev-row--new" : ""}${open ? " on" : ""}${actions.lit(pull.url) ? " lit" : ""}`);
   group.dataset.url = pull.url;
   const head = keepFocus(button("pr-head", "", () => actions.toggle(pull.url)), `pr ${pull.url}`);
   head.className = "pr-head";
@@ -98,27 +133,16 @@ function pullRow(row: Row, actions: PullActions): HTMLElement {
   const end = row.line ? row.line.x : row.end;
   // What stands beside the button is part of what it says.
   head.setAttribute("aria-label", [title, ...(row.line ? [] : sub.children), row.chip, why, row.line ? null : row.end].map((part) => part?.textContent).filter(Boolean).join(" · "));
-  const mini = open || row.line ? null : miniBelt(pull, name, () => actions.toggle(pull.url));
+  const mini = row.line ? null : miniBelt(pull, name, () => {
+    // Its stop opens in the summary, which another tab may hide.
+    showSummary();
+    if (open) actions.redraw();
+    else actions.toggle(pull.url);
+  });
   const top = el("div", "pr-top");
   top.append(head, ...[row.chip, mini, why, end].filter((part) => part != null));
   group.append(top);
-  const only = open ? row.only?.() : null;
-  if (only) group.append(only);
-  else if (open) {
-    const said = actions.notices(pull.url).filter((n) => n.github && SAID.has(n.github.kind));
-    const who = row.others ? whoMenu(pull, name, doneButton(pull.url, actions), actions.redraw) : row.mine ? ownMenu(pull, name, actions.redraw) : null;
-    group.append(...row.body(), ...belt(pull, name, actions), ...said.map((n) => noticeBox(n, actions)), row.foot({ title: `${name} ${pull.title}` }, who ? [who.button] : []), ...(who?.panel ? [who.panel] : []));
-  }
   return group;
-}
-
-/** A review's ticket (21/12): whoever asks, its title and its size. */
-function ticket(pull: PullRequest, sign: Element): HTMLElement {
-  const node = el("div", "pr-ticket");
-  const words = el("div", "pr-ticket-words");
-  words.append(el("b", undefined, pull.title), ...facts(pull));
-  node.append(sign, words);
-  return node;
 }
 
 /** "×" at a review's line: Done, only while something of it waits for you. */
@@ -172,7 +196,11 @@ function doneButton(url: string, actions: PullActions): HTMLElement[] {
   return done ? [button("btn-neutral", t("needs.done"), done)] : [];
 }
 
-const openButton = (url: string, label: "box.open" | "box.seeError", actions: PullActions): HTMLElement => button("btn-neutral", `${t(label)} ↗`, () => actions.open(url));
+/** The foot of one that asks `login` for its review: how many files are left, "⋯" and the verdicts, or their question. */
+const asked = (pull: PullRequest, login: string | undefined): Pick<Row, "foot" | "reviewer"> => ({
+  reviewer: login,
+  foot: (top, more, seen) => (login ? verdictPanel(pull, login, seen) : null) ?? buttons(top, ...more, ...(login ? verdictButtons(pull, login, seen) : [])),
+});
 
 /** The reviews asked of you, the new ones first (#179). */
 export function reviewRows(rows: ReviewRow[], more: number, actions: PullActions): HTMLElement {
@@ -181,24 +209,20 @@ export function reviewRows(rows: ReviewRow[], more: number, actions: PullActions
   else list.append(...analysisOffer());
   for (const { pull, fresh } of rows) {
     const login = actions.reviewer(pull.url);
-    const asker = (): Element => (pull.requested_by ? face(pull.requested_by, "box-face") : authorFace(pull));
-    const sign = asker();
+    const sign = pull.requested_by ? face(pull.requested_by, "box-face") : authorFace(pull);
     sign.classList.add("box-face--small");
     const who = pull.requested_by ?? pull.author;
     list.append(pullRow({
       pull,
       fresh,
-      // Open, it is a card of its own.
-      tone: actions.shown === pull.url ? "blue" : "gray",
+      tone: "gray",
       sign,
       end: el("span"),
       who: who ?? undefined,
       chip: riskChip(pull.url, true),
       line: { title: who ? `#${pull.number} ${t("box.review", who)}` : `#${pull.number} ${pull.title}`, why: riskWhy(pull.url), x: doneX(pull, actions) },
-      only: () => (login ? verdictPanel(pull, login) : null),
-      body: () => [ticket(pull, asker()), ...analysisBox(pull.url, actions.redraw)],
-      // "⋯" alone at the left; Open beside the verdicts.
-      foot: (top, who) => buttons(top, ...who, el("span", "box-gap"), openButton(pull.url, "box.open", actions), ...(login ? verdictButtons(pull, login).filter((node) => !node.classList.contains("box-gap")) : [])),
+      body: () => [...facts(pull), ...analysisBox(pull.url, actions.redraw)],
+      ...asked(pull, login),
       others: true,
     }, actions));
   }
@@ -226,7 +250,7 @@ export function quietRows(pulls: PullRequest[], actions: PullActions): HTMLEleme
       end: el("span", "rev-age", waited(pull.requested_at)),
       who: pull.author ?? undefined,
       body: () => facts(pull),
-      foot: (top, who) => (login ? verdictPanel(pull, login) : null) ?? buttons(top, ...who, openButton(pull.url, "box.open", actions), ...(login ? verdictButtons(pull, login) : [])),
+      ...asked(pull, login),
       others: true,
     }, actions));
   }
@@ -262,7 +286,7 @@ export function ownRows(accounts: SummarizedAccount[], actions: PullActions): HT
           ...(pull.approved_by?.length ? [approvers(pull.approved_by)] : []),
           ...askedLine(pull),
         ],
-        foot: (top, more) => askPanel(pull) ?? buttons(top, ...more, el("span", "box-gap"), openButton(pull.url, "box.open", actions), ...doneButton(pull.url, actions), ...askButton(pull, login), ...ownMain(pull, actions)),
+        foot: (top, more) => askPanel(pull) ?? buttons(top, ...more, el("span", "box-gap"), ...doneButton(pull.url, actions), ...askButton(pull, login), ...ownMain(pull, actions)),
         mine: true,
       }, actions));
     }
@@ -293,7 +317,7 @@ export function endedRows(pulls: PullRequest[], ofOthers: (pull: PullRequest) =>
       end: says("merged", mergedWords(pull, now)),
       who: pull.author ?? undefined,
       body: () => facts(pull),
-      foot: (top, who) => buttons(top, ...who, openButton(pull.url, "box.open", actions), ...(ofOthers(pull) ? [] : doneButton(pull.url, actions))),
+      foot: (top, more) => buttons(top, ...more, ...(ofOthers(pull) ? [] : doneButton(pull.url, actions))),
       others: ofOthers(pull) || undefined,
     }, actions));
   }

@@ -6,6 +6,21 @@ follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added
+
+- **A pull request beside the list:** a click in PRs, or "Review" on the
+  notice, opens it at the right, with its summary, its changes file by file,
+  its Actions and its conversation, where you can reply. ⤢ gives it the whole
+  island.
+- An approval can carry a note of yours.
+
+### Changed
+
+- **No approval without seeing it:** Approve… lights up once you opened every
+  file. A new commit asks again only for the files it changed, and an approval
+  is of the commit you saw. What does not fit in Ferlo is seen on GitHub, with
+  a click.
+
 ## [0.13.1] - 2026-12-28
 
 ### Added

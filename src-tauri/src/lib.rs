@@ -369,6 +369,8 @@ pub fn run() {
             suggestion::suggestion_send,
             suggestion::suggestion_browser,
             suggestion::suggestion_open,
+            review::github_pull,
+            review::github_comment,
             review::github_review,
             review::github_reviewers,
             review::github_ask_review,

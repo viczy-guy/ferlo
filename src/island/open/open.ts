@@ -30,6 +30,8 @@ import { dueTasks, tasksNow } from "../tasks/store";
 import { taskItems, taskPanel } from "../tasks/tasks";
 import { docDrawn, jiraPanel } from "../jira/doc";
 import { panelGone } from "../panel/panel";
+import { PULL_W } from "../github/beside";
+import { pullPanel } from "../github/pulls";
 import { ferloPage } from "../talk/page";
 import { notePanel, notesCount, notesItems } from "../notes/notes";
 import { type Section, sectionEmpty, sidebar, testBar, type SideItem } from "../side/side";
@@ -239,9 +241,9 @@ function openNodes(shown: Section, waiting: Waiting): HTMLElement[] {
     body.dataset.scroll = `main ${section}`;
     body.append(...over, ...sectionItems(section, accounts, reviews, waiting));
   }
-  // What is open shows beside the list (20/12): a task, or a step of it; a note; a Jira card or page.
-  const beside = section === "tasks" ? taskPanel(taskActions) : section === "notes" ? notePanel(noteActions) : section === "jira" ? jiraPanel() : section === "catalog" ? catalogPanel(catalogFacts(), catalogActions) : section === "agents" && historyOpen() ? codePanel() : null;
-  panelWide = !beside ? 0 : section === "agents" ? codeWidth() : PANEL_W;
+  // What is open shows beside the list (20/12): a task, or a step of it; a note; a Jira card or page; a pull request.
+  const beside = section === "tasks" ? taskPanel(taskActions) : section === "notes" ? notePanel(noteActions) : section === "jira" ? jiraPanel() : section === "prs" ? pullPanel() : section === "catalog" ? catalogPanel(catalogFacts(), catalogActions) : section === "agents" && historyOpen() ? codePanel() : null;
+  panelWide = !beside ? 0 : section === "agents" ? codeWidth() : section === "prs" ? PULL_W : PANEL_W;
   if (beside) body.classList.add("main--beside");
   else panelGone();
   // Drawn again while it comes in (what it reads arrives, a step), it goes on coming in from where it was:

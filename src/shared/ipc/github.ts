@@ -292,6 +292,61 @@ export interface RobotComment {
   at?: string;
   resolved: boolean;
 }
+/** A pull request read whole, to be seen beside its list (`ferlo_core::review::whole`). */
+export interface PullWhole {
+  head: string;
+  /** Its branch, and the one it goes into. */
+  from: string;
+  into: string;
+  body: string;
+  files: PullFile[];
+  /** Files past the ones read, seen on GitHub only. */
+  rest?: { count: number; mark: string };
+  /** The failing first. */
+  checks: PullCheck[];
+  checks_more: number;
+  /** The oldest first. */
+  talk: PullSaid[];
+  talk_more: number;
+}
+export interface PullFile {
+  /** Its whole path, which tells it from the others; `path` is the one to show. */
+  key: string;
+  path: string;
+  /** Its name before, renamed. */
+  was?: string;
+  status: "added" | "removed" | "renamed" | "changed";
+  added: number;
+  removed: number;
+  hunks: HistoryHunk[];
+  /** Lines past the ones shown. */
+  more: number;
+  /** All it changes is in `hunks`, as it is; otherwise it is seen on GitHub. */
+  whole: boolean;
+  /** What it says at this commit: another once a commit changes it. */
+  mark: string;
+}
+export interface PullCheck {
+  name: string;
+  state: Checks;
+  started?: string;
+  ended?: string;
+  /** Its run's page. */
+  url?: string;
+}
+export interface PullSaid {
+  by: string;
+  bot: boolean;
+  at: string;
+  text: string;
+  voted?: "approved" | "changes";
+  /** On a line of its code. */
+  file?: string;
+  line?: number;
+  resolved?: boolean;
+  url?: string;
+  replies?: PullSaid[];
+}
 /** Something on GitHub worth a notice (#131), most urgent first. */
 export interface GithubNotice {
   /** The same while the notice stands; a new failure or plan gets a new one. */

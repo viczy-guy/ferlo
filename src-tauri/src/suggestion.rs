@@ -210,7 +210,7 @@ pub(crate) mod tests {
              here=$(dirname \"$0\")\n\
              { echo call; for a in \"$@\"; do printf '[%s]\\n' \"$a\"; done; \
                printf 'token=%s\\n' \"${GH_TOKEN:-none}\"; } >> \"$here/calls.txt\"\n\
-             case \"$1\" in auth) echo gho_fake123 ;; api) cat \"$here/answer.json\" ;; esac\n",
+             case \"$1\" in auth) echo gho_fake123 ;; api) case \"$*\" in */files?*) cat \"$here/files.json\" ;; *) cat \"$here/answer.json\" ;; esac ;; esac\n",
         )
         .unwrap();
         // Written by `cp`, never by this process: a test starting a process

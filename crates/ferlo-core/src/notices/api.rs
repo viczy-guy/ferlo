@@ -284,7 +284,7 @@ pub fn parse_runs_now(json: &str, runs: &[FailedRun]) -> Option<Vec<RunNow>> {
 }
 
 /// The page of one run of `repo`, and of no other.
-fn is_run_page(url: &str, repo: &str) -> bool {
+pub(crate) fn is_run_page(url: &str, repo: &str) -> bool {
     url.strip_prefix("https://github.com/")
         .and_then(|rest| rest.split_once("/actions/runs/"))
         .is_some_and(|(of, id)| {

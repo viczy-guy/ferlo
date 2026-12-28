@@ -469,8 +469,8 @@ impl GithubSummary {
             .count()
     }
     /// Whether the URL is one of the links in this summary, a plan
-    /// comment's and an Atlantis live log's included (#173), and a comment
-    /// on one of its pull requests (#308).
+    /// comment's and an Atlantis live log's included (#173), a comment on
+    /// one of its pull requests (#308), its files, or a run of its repository.
     pub fn has_url(&self, url: &str) -> bool {
         let in_plan = |plan: Option<&crate::atlantis::Plan>| plan.is_some_and(|p| p.has_link(url));
         self.mine
@@ -483,6 +483,8 @@ impl GithubSummary {
                 p.url == url
                     || in_plan(p.plan.as_ref())
                     || crate::robots::is_comment_of(url, &p.url)
+                    || url.strip_suffix("/files") == Some(&p.url)
+                    || crate::notices::is_run_page(url, &p.repo)
             })
             || self
                 .notices

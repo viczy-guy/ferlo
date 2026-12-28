@@ -1,0 +1,68 @@
+/* A pull request beside its list (28/12): its tabs, its files and their
+   changes, its Actions, what was said. */
+.beside-tabs { display: flex; flex: none; flex-wrap: wrap; gap: 4px; padding: 8px 12px; border-bottom: 1px solid var(--surface-border); }
+.btn.beside-tab { padding: 5px 11px; border: 0; border-radius: var(--radius-full); background: none; color: var(--text-dim); font-size: var(--text-sm); font-weight: 600; }
+.btn.beside-tab:hover { background: var(--fill-hover); }
+.btn.beside-tab.on { background: color-mix(in srgb, var(--brand) 16%, transparent); color: var(--brand); }
+.main--beside.main--prs > .rev-rows { min-width: 0; }
+.side-panel:has(> .panel-body--beside) { flex: 4 1 0; }
+.panel-body--beside { font-size: var(--text-md); }
+.panel-body--beside :is(p, .ana) { margin: 0; }
+.panel-body--beside i { font-style: normal; }
+.panel-body--beside small { color: var(--text-dim); font-size: var(--text-xs); }
+.panel-body--beside .tab-none { padding: 14px 0; }
+.beside-box { padding: 11px 13px; border: 1px solid var(--surface-border); border-radius: var(--radius-card); line-height: 1.5; }
+.beside-box > p { margin-top: 6px; }
+.beside-box > p, .beside-said p { overflow-wrap: anywhere; white-space: pre-wrap; -webkit-user-select: text; user-select: text; }
+.btn.beside-start { flex: none; align-self: flex-start; }
+.beside-failed { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.beside-grow { flex: 1; min-width: 0; }
+.beside-ok { color: var(--tone-green); }
+.beside-bad { color: var(--tone-red); }
+.beside-dim { color: var(--text-faint); }
+
+/* The files at the left, the one open at the right: each scrolls on its own. */
+.panel-body--beside-files { flex-direction: row; gap: 12px; overflow: hidden; container-type: size; }
+.beside-files { display: flex; flex: 0 0 190px; flex-direction: column; gap: 3px; min-height: 0; overflow: hidden auto; }
+.beside-file { display: flex; flex: none; align-items: center; gap: 8px; padding: 6px 8px; border: 0; border-radius: 9px; background: none; color: var(--text); font: var(--text-sm) / 1.35 var(--font); text-align: left; cursor: pointer; }
+.beside-file:is(:hover, .on) { background: var(--fill-hover); }
+.beside-file.on { box-shadow: inset 2px 0 0 var(--brand); }
+.beside-file:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.beside-file :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.beside-file b { font-weight: 600; }
+.beside-size { flex: none; font: var(--text-xs) var(--font-mono); }
+.panel-body--beside-files > .beside-right { display: flex; flex: 1; flex-direction: column; gap: 9px; min-width: 0; min-height: 0; }
+.beside-path { flex: none; color: var(--text-dim); font: var(--text-sm) var(--font-mono); overflow-wrap: anywhere; }
+.beside-note { flex: none; color: var(--text-dim); font-size: var(--text-sm); }
+.beside-there { display: flex; flex: none; align-items: center; gap: 10px; padding: 9px 11px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--tone-amber) 12%, transparent); font-size: var(--text-sm); }
+.beside-there > p { flex: 1; min-width: 0; }
+.beside-right > .code-view { flex: 0 1 auto; border: 1px solid var(--border); border-radius: 10px; background: var(--code-bg); }
+.beside-right > .code-view > .code-roll { padding: 5px 0; }
+:is(.beside-files, .beside-right > .code-view) { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+@container (max-width: 460px) {
+  .panel-body--beside-files > .beside-files { flex-basis: 128px; }
+  .beside-files .beside-size { display: none; }
+}
+
+.beside-row { display: flex; align-items: center; gap: 11px; padding: 9px 12px; border: 1px solid var(--surface-border); border-radius: 11px; }
+.beside-row > .beside-grow > :is(b, small) { display: block; overflow-wrap: anywhere; }
+.beside-sign { flex: none; width: 14px; color: var(--text-faint); text-align: center; }
+.beside-sign--passing { color: var(--tone-green); }
+.beside-sign--failing { color: var(--tone-red); }
+.beside-sign--pending { color: var(--tone-amber); }
+.beside-said { align-items: flex-start; }
+.beside-said--resolved > .beside-grow > :is(p, code) { opacity: 0.6; }
+.beside-by { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.beside-by > .btn { margin-left: auto; padding: 0 4px; }
+.beside-said code { color: var(--text-dim); font: var(--text-xs) var(--font-mono); overflow-wrap: anywhere; }
+.beside-said p { margin-top: 3px; line-height: 1.5; }
+.beside-said > .beside-grow > .beside-said { padding: 8px 0 0; border: 0; }
+.panel-body--beside-talk > .box-field { min-height: 62px; }
+
+/* Under it: how many files are left, and its buttons; or the question one of them opened. */
+.beside-foot { display: flex; flex: 1; flex-direction: column; gap: 8px; min-width: 0; }
+.beside-count { flex: 1 1 150px; min-width: 0; font-size: var(--text-sm); }
+.beside-count:empty { display: none; }
+.beside-count--all { color: var(--tone-green); }
+.beside-foot .btn:disabled { opacity: 0.4; cursor: default; }
+.beside-foot > :is(.box-confirm, .ask-panel) { max-height: 300px; margin: 0; overflow: hidden auto; }
