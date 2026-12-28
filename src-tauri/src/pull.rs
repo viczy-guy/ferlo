@@ -122,7 +122,11 @@ impl Failed {
         }
     }
     fn said(code: &'static str, said: &str) -> Self {
-        let lines: Vec<&str> = said.lines().filter(|l| !l.trim().is_empty()).collect();
+        // On Windows Git also warns about line ends, once per file: not why it failed.
+        let lines: Vec<&str> = said
+            .lines()
+            .filter(|l| !l.trim().is_empty() && !l.ends_with("the next time Git touches it"))
+            .collect();
         let last = lines[lines.len().saturating_sub(12)..].join("\n");
         let clean: String = mask(&last)
             .chars()

@@ -426,6 +426,8 @@ fn what_a_program_said_is_cut_and_its_credentials_covered() {
         &format!("{}\nremote: password=hunter22\n\n", "a\n".repeat(40)),
     );
     assert!(!said.said.contains("hunter22") && said.said.lines().count() == 12);
+    let windows = "warning: in the working copy of 'a.ts', LF will be replaced by CRLF the next time Git touches it\nlint: a.ts is wrong\n";
+    assert_eq!(Failed::said(STEP, windows).said, "lint: a.ts is wrong");
     assert_eq!(
         why(
             r#"{"message":"Validation Failed","errors":[{"message":"No commits between main and x"}]}"#
