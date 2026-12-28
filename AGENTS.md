@@ -39,7 +39,7 @@ permissions and answer questions. Read `docs/SPEC.md` before changing behavior.
   `npm run check` fails when a table misses a key. Atlantis resource names
   are in `KINDS` (`src/island/atlantis/plans.ts`), both languages too. Rust draws only
   the menu-bar item, a suggestion's kind in its issue
-  title, a review's last line and the questions the system asks
+  title and the questions the system asks
   (`src-tauri/src/language.rs`), and the reason the relay gives an agent it
   blocks (`ferlo_core::protection::reason`); a
   fixed message it sends to the UI gets its Portuguese in `FROM_RUST` or

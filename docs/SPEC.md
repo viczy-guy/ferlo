@@ -1813,8 +1813,8 @@ changes**, Rust checks that the pull request is one it read as asking that
 account for its review, still the one shown, and sends the review
 to GitHub's own id for it, as that account, through `gh`; an approval only
 while the commit seen is still the last one, and naming it;
-the review ends with a line saying Ferlo sent it, linking to Ferlo's page,
-in the app's language. Then it says "✓ Approved · #412" until GitHub's
+the review carries your words and nothing else: it does not mention Ferlo
+(28/12). Then it says "✓ Approved · #412" until GitHub's
 next answer takes the request away. A send that fails says so (without
 GitHub's words), and the question and its words stay; they stay too while
 the island folds and opens again. The island holds the keyboard only while

@@ -13,14 +13,11 @@ use crate::suggestion::{clean_text, TextError};
 
 pub mod whole;
 
-/// Ferlo's page, which the review's last line links to.
-pub const FERLO_URL: &str = "https://github.com/viczy-guy/ferlo";
-
 /// The one write a review is, sent through `gh api graphql` with `id`,
 /// `event` and `body` as its variables: to the pull request's own id, which
 /// a renamed repository, its name taken by another, never moves. An
 /// approval names the commit that was seen too (`commit`).
-pub const MUTATION: &str = "mutation($id: ID!, $event: PullRequestReviewEvent!, $body: String!, $commit: GitObjectID) { addPullRequestReview(input: {pullRequestId: $id, event: $event, body: $body, commitOID: $commit}) { pullRequestReview { state pullRequest { id } } } }";
+pub const MUTATION: &str = "mutation($id: ID!, $event: PullRequestReviewEvent!, $body: String, $commit: GitObjectID) { addPullRequestReview(input: {pullRequestId: $id, event: $event, body: $body, commitOID: $commit}) { pullRequestReview { state pullRequest { id } } } }";
 
 /// What the box sends.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -73,15 +70,12 @@ pub fn target(pull: &PullRequest) -> Option<&str> {
     is_node_id(&pull.node_id).then_some(pull.node_id.as_str())
 }
 
-/// The review's words: yours first (for changes GitHub asks for some; an
-/// approval may have none), checked as a suggestion's are; then the line
-/// that says Ferlo sent it.
-pub fn body(verdict: Verdict, text: &str, mark: &str) -> Result<String, TextError> {
+/// The review's words, yours and nothing else, checked as a suggestion's
+/// are: for changes GitHub asks for some; an approval may have none.
+pub fn body(verdict: Verdict, text: &str) -> Result<Option<String>, TextError> {
     match verdict {
-        Verdict::Approve if text.trim().is_empty() => Ok(mark.to_owned()),
-        Verdict::Approve | Verdict::RequestChanges => {
-            Ok(format!("{}\n\n{mark}", clean_text(text)?))
-        }
+        Verdict::Approve if text.trim().is_empty() => Ok(None),
+        Verdict::Approve | Verdict::RequestChanges => clean_text(text).map(Some),
     }
 }
 
@@ -297,7 +291,7 @@ mod tests {
         assert_eq!(target(&asked), None);
         // Its words go as variables, never into the mutation itself.
         assert!(MUTATION
-            .starts_with("mutation($id: ID!, $event: PullRequestReviewEvent!, $body: String!, $commit: GitObjectID)"));
+            .starts_with("mutation($id: ID!, $event: PullRequestReviewEvent!, $body: String, $commit: GitObjectID)"));
     }
 
     #[test]
@@ -336,24 +330,17 @@ mod tests {
     }
 
     #[test]
-    fn an_approval_says_ferlo_sent_it_and_changes_carry_your_words_first() {
-        let mark = "Enviado pelo [Ferlo](https://github.com/viczy-guy/ferlo).";
-        assert_eq!(body(Verdict::Approve, " \n ", mark).as_deref(), Ok(mark));
+    fn a_review_carries_your_words_and_nothing_else() {
+        assert_eq!(body(Verdict::Approve, " \n "), Ok(None));
+        assert_eq!(body(Verdict::Approve, "Boa!"), Ok(Some("Boa!".into())));
         assert_eq!(
-            body(Verdict::Approve, "Boa!", mark).as_deref(),
-            Ok("Boa!\n\nEnviado pelo [Ferlo](https://github.com/viczy-guy/ferlo).")
-        );
-        assert_eq!(
-            body(Verdict::RequestChanges, "  Troque por Path::join.\r\n", mark).as_deref(),
-            Ok("Troque por Path::join.\n\nEnviado pelo [Ferlo](https://github.com/viczy-guy/ferlo).")
+            body(Verdict::RequestChanges, "  Troque por Path::join.\r\n"),
+            Ok(Some("Troque por Path::join.".into()))
         );
         // GitHub asks for words with changes: none, nothing goes.
+        assert_eq!(body(Verdict::RequestChanges, " \n "), Err(TextError::Empty));
         assert_eq!(
-            body(Verdict::RequestChanges, " \n ", mark),
-            Err(TextError::Empty)
-        );
-        assert_eq!(
-            body(Verdict::RequestChanges, &"a".repeat(2001), mark),
+            body(Verdict::RequestChanges, &"a".repeat(2001)),
             Err(TextError::TooLong)
         );
     }

@@ -71,8 +71,9 @@ writes come later (approving a pull request, #91; replying, #261; Atlantis,
    page is in the same repository, when the review it made is the one
    sent, on that pull request's id, or when the reply is a comment made in
    that line's conversation or on what the comment is on. A review's and a reply's words
-   get the same check; a review's last line says Ferlo sent it, in the app's
-   language; a reply carries only the words written. A comment to Atlantis
+   get the same check, and both carry only the words written: neither says
+   Ferlo sent it (a review did until 28/12; the maintainer's decision). An
+   approval without words goes with none. A comment to Atlantis
    carries no words of the page's: Rust writes `atlantis plan`, `atlantis
    apply`, or one project's `atlantis apply -p name` (`-d folder`, and
    `-w workspace` unless the default one, for a project without a name),

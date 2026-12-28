@@ -37,15 +37,6 @@ pub fn suggestion_kind(lang: &str, kind: Kind) -> &'static str {
     }
 }
 
-/// The last line of a review sent from the island (#91): Ferlo sent it.
-pub fn review_mark(lang: &str) -> &'static str {
-    if lang == "pt" {
-        "Enviado pelo [Ferlo](https://github.com/viczy-guy/ferlo)."
-    } else {
-        "Sent with [Ferlo](https://github.com/viczy-guy/ferlo)."
-    }
-}
-
 /// What the browser shows once you answered on Spotify's page (#315).
 pub fn back_to_ferlo(lang: &str) -> String {
     let (title, text) = if lang == "pt" {
