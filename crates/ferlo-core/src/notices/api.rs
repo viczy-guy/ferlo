@@ -194,7 +194,7 @@ pub fn runs_query(count: usize) -> String {
     let fields: String = (0..count)
         .map(|i| {
             format!(
-                " r{i}: repository(owner: $o{i}, name: $n{i}) {{ branch: ref(qualifiedName: $b{i}) {{ target {{ ...suites }} }} tag: ref(qualifiedName: $t{i}) {{ target {{ ...suites ... on Tag {{ target {{ ...suites }} }} }} }} pulls: pullRequests(headRefName: $h{i}, states: OPEN, first: 1) {{ totalCount }} }}"
+                " r{i}: repository(owner: $o{i}, name: $n{i}) {{ branch: ref(qualifiedName: $b{i}) {{ target {{ ...suites }} }} tag: ref(qualifiedName: $t{i}) {{ target {{ ...suites ... on Tag {{ target {{ ...suites }} }} }} }} pulls: pullRequests(headRefName: $h{i}, states: OPEN, first: 20) {{ nodes {{ isCrossRepository }} }} }}"
             )
         })
         .collect();
@@ -232,10 +232,14 @@ pub fn parse_runs_now(json: &str, runs: &[FailedRun]) -> Option<Vec<RunNow>> {
         }
         let repo = &data.get(&format!("r{i}"))?.as_object()?;
         let (branch, tag) = (repo.get("branch")?, repo.get("tag")?);
+        // A fork's branch, whose runs are told as this repository's: it is not
+        // there, or another of its name is.
+        let mut pulls = repo.get("pulls")?["nodes"].as_array()?.iter();
+        if pulls.any(|pull| pull["isCrossRepository"] != false) {
+            return None;
+        }
         if branch.is_null() && tag.is_null() {
-            // A fork's branch is never in the repository its pull request is of.
-            let open = repo.get("pulls")?["totalCount"].as_u64()?;
-            return (open == 0).then_some(RunNow::Over);
+            return Some(RunNow::Over);
         }
         // A branch and a tag of one name: which one failed is not known.
         if !branch.is_null() && !tag.is_null() {
@@ -261,7 +265,10 @@ pub fn parse_runs_now(json: &str, runs: &[FailedRun]) -> Option<Vec<RunNow>> {
             })
             .max_by_key(|suite| suite["updatedAt"].as_str())?;
         match last["conclusion"].as_str()? {
-            "SUCCESS" | "NEUTRAL" => Some(RunNow::Over),
+            // Passed before it failed says nothing: what failed is not listed.
+            "SUCCESS" | "NEUTRAL" => {
+                (last["updatedAt"].as_str()? > run.updated_at.as_str()).then_some(RunNow::Over)
+            }
             _ => last["workflowRun"]["url"]
                 .as_str()
                 .filter(|url| is_run_page(url, &run.repo))
