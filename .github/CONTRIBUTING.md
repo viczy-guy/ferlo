@@ -36,7 +36,7 @@ npm run tauri dev     # run the app
 
 Only one Ferlo serves an endpoint: with the installed app running, the dev
 build quits at launch. Give it its own, and the same to `scripts/demo.sh`:
-`CORTEX_SOCKET=/tmp/cortex-dev.sock npm run tauri dev`.
+`CORTEX_SOCKET=/tmp/ferlo-dev/hook.sock npm run tauri dev`.
 
 ```bash
 cargo test            # core + hook tests
