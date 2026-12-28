@@ -12,9 +12,6 @@
 
 import type { Language } from "../shared/i18n";
 import type { IslandTab, SettingsPage } from "../shared/ipc";
-import conversations from "./news/v0.11.4-chat.jpg";
-import ring from "./news/v0.11.4-ring.jpg";
-import skillsPage from "./news/v0.11.4-skills.jpg";
 import applied from "./news/v0.11.6-apply.jpg";
 import history from "./news/v0.12.0-history.jpg";
 import island from "./news/v0.12.0-island.jpg";
@@ -39,6 +36,25 @@ export interface Release {
 }
 
 export const RELEASES: Release[] = [
+  {
+    version: "0.13.1",
+    date: "2026-12-28",
+    items: [],
+    fixes: [
+      {
+        en: "A failed action's notice can be let go in PRs: Ignore on each one, or ignore all. It also leaves by itself once the action passes or its branch is gone.",
+        pt: "O aviso de uma action que falhou pode sair em PRs: Ignorar em cada um, ou ignorar todos. Ele também sai sozinho quando a action passa ou o ramo é apagado.",
+      },
+      {
+        en: "See the error opens the run that failed, not the repository's list.",
+        pt: "Ver o erro abre a execução que falhou, não a lista do repositório.",
+      },
+      {
+        en: "Ferlo's guide through the island also shows on a new install, and goes through Tasks, Notes and PRs. Settings → About plays it again.",
+        pt: "O guia do Ferlo pela ilha também aparece em quem instala agora, e passa por Tarefas, Notas e PRs. Ajustes → Sobre mostra de novo.",
+      },
+    ],
+  },
   {
     version: "0.13.0",
     date: "2026-12-28",
@@ -179,38 +195,5 @@ export const RELEASES: Release[] = [
         pt: "macOS: ao recolher, a ilha podia deixar a borda de baixo desenhada embaixo dela por um instante.",
       },
     ],
-  },
-  {
-    version: "0.11.4",
-    date: "2026-11-30",
-    items: [
-      {
-        image: conversations,
-        title: { en: "Conversations, with their names", pt: "Conversas, com nome" },
-        text: {
-          en: "The box goes on with the agent's last conversation; + New conversation, or another folder, starts one. The Requests tab is now Conversations: one row each, your messages and the answers inside, Go on here to pick one up, and Rename to give it a name, which the notices say.",
-          pt: "A caixa continua a última conversa do agente; + Nova conversa, ou outra pasta, começa uma nova. A aba Pedidos virou Conversas: uma linha por conversa, com as suas mensagens e as respostas dentro, Continuar aqui para retomar uma e Renomear para dar um nome, que aparece nos avisos.",
-        },
-      },
-      {
-        image: ring,
-        title: { en: "Who is working, with the island closed", pt: "Quem está trabalhando, com a ilha fechada" },
-        where: { settings: "look" },
-        text: {
-          en: "Each agent at work shows its icon with a ring of its color turning round it, and the icon itself tells when it finished, needs you or failed; the reviewer's ring turns in its own color. In Settings → Personalization: Icon in a ring, Mascot at work, Light round the edge or Only the notices.",
-          pt: "Cada agente trabalhando mostra o ícone com um anel da cor dele girando em volta, e o próprio ícone avisa quando terminou, precisa de você ou falhou; o anel do revisor gira na cor dele. Em Ajustes → Personalização: Ícone com anel, Mascote trabalhando, Luz na borda ou Só os avisos.",
-        },
-      },
-      {
-        image: skillsPage,
-        title: { en: "Skills and plugins", pt: "Skills e plugins" },
-        where: { settings: "skills" },
-        text: {
-          en: "A page in Settings lists what your agents have installed: Claude Code's plugins, skills and subagents, the Codex's skills and plugins, with what each is for and a search. Only shown: Ferlo changes nothing.",
-          pt: "Uma página nos Ajustes mostra o que os seus agentes têm instalado: plugins, skills e subagentes do Claude Code, skills e plugins do Codex, com o que cada um faz e uma busca. Só para ver: o Ferlo não muda nada.",
-        },
-      },
-    ],
-    fixes: [],
   },
 ];
