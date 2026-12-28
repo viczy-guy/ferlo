@@ -2,7 +2,7 @@
  * The roll (#315): what played, the song on now and what comes next, in one
  * list with a scroll of its own. Its rows and the player's cover are the same
  * nodes across redraws, so what moves goes on moving. View helpers only: the
- * order is Rust's (`cortex_core::music::roll`).
+ * order is Rust's (`ferlo_core::music::roll`).
  */
 
 import { button, el } from "../../shared/dom";

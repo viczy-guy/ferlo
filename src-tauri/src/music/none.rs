@@ -3,7 +3,7 @@
 use std::sync::mpsc::Sender;
 use std::time::Duration;
 
-use cortex_core::music::Lets;
+use ferlo_core::music::Lets;
 
 use super::Msg;
 

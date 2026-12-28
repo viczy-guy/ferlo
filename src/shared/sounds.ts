@@ -271,7 +271,7 @@ export function playSound(kind: SoundKind, force = false): boolean {
       }
     }
     // One context per sound, closed after its last note: an open one keeps
-    // an audio thread running, and Cortex must use no CPU at rest.
+    // an audio thread running, and Ferlo must use no CPU at rest.
     if (last) last.onended = done;
     // A suspended context may never dispatch an oscillator's ended event. The
     // page clock is not the audio clock: a context that started late is

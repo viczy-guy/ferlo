@@ -41,7 +41,7 @@ export interface ReviewRow {
   pull: PullRequest;
   /** Its notice's key: a click clears it. */
   key: string;
-  /** It came while Cortex was running (or while it was closed), and is not opened yet. */
+  /** It came while Ferlo was running (or while it was closed), and is not opened yet. */
   fresh: boolean;
 }
 

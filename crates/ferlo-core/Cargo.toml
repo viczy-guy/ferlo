@@ -1,6 +1,6 @@
 [package]
-name = "cortex-core"
-description = "Cortex domain logic: hook events, session state, approvals, diff stats. No I/O, no Tauri."
+name = "ferlo-core"
+description = "Ferlo domain logic: hook events, session state, approvals, diff stats. No I/O, no Tauri."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

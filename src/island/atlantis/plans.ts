@@ -1,7 +1,7 @@
 /**
  * Atlantis plans on the island (#161): the phrase of a plan and its summary,
  * shown in its Atlantis card (#173). The facts come from
- * `cortex_core::atlantis`; only the words are made here, in the language
+ * `ferlo_core::atlantis`; only the words are made here, in the language
  * shown (#154).
  */
 

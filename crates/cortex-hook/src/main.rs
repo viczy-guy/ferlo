@@ -2,11 +2,11 @@
 //!
 //! Contract (see docs/PROTOCOL.md):
 //! 1. Read one JSON event from stdin and inject `cortex_agent` (from `--agent`).
-//! 2. Forward it, newline-terminated, to the Cortex endpoint.
+//! 2. Forward it, newline-terminated, to the Ferlo endpoint.
 //! 3. For blocking events (a `PermissionRequest`, or the `PreToolUse` of
 //!    `AskUserQuestion`), wait for one response line on the same connection
 //!    and translate it to the agent's hook output.
-//! 4. **Never block the agent on a failure**: if Cortex is absent, slow or
+//! 4. **Never block the agent on a failure**: if Ferlo is absent, slow or
 //!    confusing, exit with code 0 and no output, so the agent proceeds exactly
 //!    as if no hook was installed.
 //! 5. **Block only what you chose** (#14): before a tool runs, the protection's
@@ -26,27 +26,27 @@ use serde_json::Value;
 /// the installer writes for blocking hooks (120 s).
 const DECISION_TIMEOUT: Duration = Duration::from_secs(110);
 /// A permission of a request asked from the island (ADR 0006): the app itself
-/// answers "no" after 9 minutes (`cortex_core::requests::CARD_WAIT_MS`), so
+/// answers "no" after 9 minutes (`ferlo_core::requests::CARD_WAIT_MS`), so
 /// the relay waits a little longer. Must stay below the hook timeout Ferlo
-/// gives Claude Code for that run (`cortex_core::hooks::REQUEST_TIMEOUT`, 600 s).
+/// gives Claude Code for that run (`ferlo_core::hooks::REQUEST_TIMEOUT`, 600 s).
 const REQUEST_DECISION_TIMEOUT: Duration = Duration::from_secs(570);
 /// How the relay marks the event it sends with the protection's verdict; never the payload's.
 const PROTECTION_MARK: &str = "cortex_protection";
-/// What a run Ferlo started carries (`cortex_core::requests::ENV_VAR`).
+/// What a run Ferlo started carries (`ferlo_core::requests::ENV_VAR`).
 const REQUEST_ENV: &str = "CORTEX_REQUEST";
 /// The project Claude Code gives its hooks (#256).
 const PROJECT_ENV: &str = "CLAUDE_PROJECT_DIR";
-/// `cortex_core::event::DEFAULT_AGENT`: an event without `--agent` is Claude Code's.
+/// `ferlo_core::event::DEFAULT_AGENT`: an event without `--agent` is Claude Code's.
 const CLAUDE_AGENT: &str = "claude-code";
 /// Connect/write budget. If the app is running, this is milliseconds; if it is
 /// not, connecting fails instantly anyway.
 const IO_TIMEOUT: Duration = Duration::from_secs(2);
 /// Stdin larger than this is hostile or broken. The same cap applies to the
-/// line sent: it is `cortex_core::event::MAX_EVENT_BYTES`, what the app accepts.
+/// line sent: it is `ferlo_core::event::MAX_EVENT_BYTES`, what the app accepts.
 const MAX_STDIN: usize = 1_000_000;
 
 fn main() {
-    // Nothing in here may fail loudly: any problem means "behave as if Cortex
+    // Nothing in here may fail loudly: any problem means "behave as if Ferlo
     // did not exist".
     let _ = run();
 }
@@ -171,7 +171,7 @@ fn parse_agent_arg(mut args: impl Iterator<Item = String>) -> Option<String> {
 }
 
 /// `--request <id>`: Ferlo's own hook for a request asked from the island
-/// (ADR 0006). Only an id shaped as `cortex_core::requests::is_request_id`
+/// (ADR 0006). Only an id shaped as `ferlo_core::requests::is_request_id`
 /// wants it (a lower-case UUID); anything else is ignored.
 fn parse_request_arg(mut args: impl Iterator<Item = String>) -> Option<String> {
     while let Some(arg) = args.next() {
@@ -183,7 +183,7 @@ fn parse_request_arg(mut args: impl Iterator<Item = String>) -> Option<String> {
     None
 }
 
-/// Must stay in sync with `cortex_core::requests::is_request_id`.
+/// Must stay in sync with `ferlo_core::requests::is_request_id`.
 fn is_request_id(id: &str) -> bool {
     id.len() == 36
         && id.bytes().enumerate().all(|(i, b)| match i {
@@ -208,7 +208,7 @@ enum Blocking {
     Question,
 }
 
-/// Must stay in sync with `cortex_core::HookEvent::is_blocking`, and with
+/// Must stay in sync with `ferlo_core::HookEvent::is_blocking`, and with
 /// what `HookEvent::parse` accepts: an event the app refuses (no session)
 /// would leave the agent waiting for an answer that never comes (#245).
 fn blocking_kind(event: &Value) -> Option<Blocking> {
@@ -239,7 +239,7 @@ fn outgoing_line(event: &mut Value) -> Option<String> {
     Some(line)
 }
 
-/// Translate Cortex's response line into the agent's hook output, following
+/// Translate Ferlo's response line into the agent's hook output, following
 /// the Claude Code hooks reference (code.claude.com/docs/en/hooks). This and
 /// [`guarded_output`] are the only places that encode those schemas.
 ///
@@ -370,7 +370,7 @@ mod transport {
 
     #[cfg(windows)]
     impl SetTimeouts for std::fs::File {
-        // Pipe reads honor the server's lifetime; Cortex answers or closes.
+        // Pipe reads honor the server's lifetime; Ferlo answers or closes.
         fn set_read_deadline(&mut self, _d: std::time::Duration) {}
         fn set_write_deadline(&mut self, _d: std::time::Duration) {}
     }
@@ -598,7 +598,7 @@ mod tests {
             guarded_output(&ask).unwrap()["hookSpecificOutput"]["permissionDecision"],
             "ask"
         );
-        let held = guard::Guarded::Held(cortex_core::protection::Level::Ask);
+        let held = guard::Guarded::Held(ferlo_core::protection::Level::Ask);
         assert!(guarded_output(&held).is_none());
     }
 
@@ -655,7 +655,7 @@ mod tests {
         use std::io::{BufRead, BufReader, Write};
         use std::os::unix::net::UnixListener;
 
-        let dir = std::env::temp_dir().join(format!("cortex-hook-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("ferlo-hook-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let sock = dir.join("test.sock");
         let listener = UnixListener::bind(&sock).unwrap();

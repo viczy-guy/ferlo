@@ -1,28 +1,29 @@
-# Cortex — behavior spec
+# Ferlo — behavior spec
 
 Short, normative description of how the app behaves. When code and spec diverge,
 one of them is wrong — fix that one.
 
-**The name (#85).** The app is being renamed **Ferlo**, in steps. From 0.10.0
-every text the app itself draws says Ferlo. From the version after it the
-installed app is Ferlo too: the installers and their packages, the Start
-menu and the installed apps on Windows, the application menu and the
-package on Linux, `Ferlo.app` on macOS. An update from an install made under
-the old name leaves one install, with what it saved: on Windows the
-installers know an install by the product's name, so the `.msi` keeps its
-upgrade code and removes the old shortcuts, and the setup removes the old
-install first, by its own uninstaller, then puts back its shortcuts and its
-"open at login" entry (`src-tauri/windows/`); the `.deb` and the `.rpm`
-replace the `cortex` package. On macOS the updater swaps the app's contents
-in place, so an updated app still sits in `Cortex.app`: at its next start
-the app renames its own folder to `Ferlo.app` and starts again from it,
-where it can (it has the right to write there, and no `Ferlo.app` is
-beside it); where it cannot, it goes on from `Cortex.app`. What other programs point at still says Cortex: the app's
-identifier, the data folder, the relay in the agents' hooks, the socket, the
-entry that opens it at login. This document, the code and the repository say
-Cortex until those move, each with its migration.
+**The name (#85).** The app was called Cortex until 0.10. Everything it draws,
+its installers and its repository say Ferlo. What an installed copy is known
+by keeps the first name, so nobody loses what they saved and nothing that
+points at the app breaks: its identifier (`io.github.viczyguy.cortex`), the
+data folder, the programs (`cortex-app`, and `cortex-hook`, which the agents'
+settings call), the socket, the entry that opens it at login, the `CORTEX_*`
+variables and the `cortex_*` fields of the protocol. Moving one of them needs
+its own migration.
 
-In one line: Cortex is the local gatekeeper of your coding agents. It shows what
+An update from an install made under the old name leaves one install, with what
+it saved: on Windows the installers know an install by the product's name, so
+the `.msi` keeps its upgrade code and removes the old shortcuts, and the setup
+removes the old install first, by its own uninstaller, then puts back its
+shortcuts and its "open at login" entry (`src-tauri/windows/`); the `.deb` and
+the `.rpm` replace the `cortex` package. On macOS the updater swaps the app's
+contents in place, so an updated app still sits in `Cortex.app`: at its next
+start the app renames its own folder to `Ferlo.app` and starts again from it,
+where it can (it has the right to write there, and no `Ferlo.app` is beside
+it); where it cannot, it goes on from `Cortex.app`.
+
+In one line: Ferlo is the local gatekeeper of your coding agents. It shows what
 each session is doing and lets you approve and answer without leaving what you
 are doing.
 
@@ -100,19 +101,19 @@ are doing.
   leads (in Ferlo while it still shows it, else its page on GitHub), of
   everything or of Agents, PRs or Infra. With the island's keyboard, J and K
   walk the lines, ↵ opens one, E marks it done.
-- **The day on disk** (`day.json` in the data folder, `cortex_core::day`):
+- **The day on disk** (`day.json` in the data folder, `ferlo_core::day`):
   what happened in the last 48 hours, at most 200 lines, each a title, a
   time, a folder or a repository and where it leads, never a conversation's
   words, a comment's, nor code; when you last looked; and the notices marked
   done, so a restart does not bring them back. A notice done comes back only
   when it goes and happens again. Only on this computer.
 - **Ferlo stopped by itself** (`crash.json` in the data folder,
-  `cortex_core::crash`): on a failure of its own it keeps when, its version
+  `ferlo_core::crash`): on a failure of its own it keeps when, its version
   and where in its code, never the error's words (they may hold a path or a
   name). At the next launch Home says so; × forgets it, a click writes it in
   Settings → Suggestions, for the user to read and send. What
   stops Ferlo from outside (the system, a kill, WebKit) leaves nothing.
-- The agents' glyphs are Cortex's own (#195), drawn to recall each maker's mark
+- The agents' glyphs are Ferlo's own (#195), drawn to recall each maker's mark
   without copying it: a burst of rays for Claude Code, a six-petalled flower
   for Codex, a four-pointed spark for Gemini, a cell for any other agent
   (whose name is then written in the rows of the cards waiting). The makers'
@@ -156,10 +157,10 @@ are doing.
   face to the phrase and back, hops once only for what went well, green,
   turquoise and an own pull request approved (smiling), smiles for pink, and opens its eyes wide for the rest: never a
   jump for an error. Only while the mascot is lively,
-  Cortex reads the cursor ten times a second while it moves and a few times a
+  Ferlo reads the cursor ten times a second while it moves and a few times a
   second once it rests (on macOS straight from Core Graphics, never waking
   the main thread); it tells the island only when the direction changes, one
-  of 5 × 3 (`cortex_core::gaze`), measured from the mascot, whose place the
+  of 5 × 3 (`ferlo_core::gaze`), measured from the mascot, whose place the
   island reports when it draws or resizes. The layers ease, slid by the
   compositor; lids switch without easing. With reduced motion nothing
   slides, floats or moves: the eyes jump to the direction as before, and a
@@ -275,7 +276,7 @@ are doing.
   between two looks two seconds apart; coming back from a sleep then waits
   up to a minute for a good GitHub answer asked for after the wake (asked for
   at once). Each look asks the system for the lock and the idle time
-  (`cortex_core::away`); the island hears only of a change, and asks at
+  (`ferlo_core::away`); the island hears only of a change, and asks at
   launch. Meanwhile nothing rings or speaks, the folded island
   is not redrawn (a locked repaint costs CPU, #51) and the notices that come
   are kept; a card still opens the island, silently. Coming back with
@@ -803,7 +804,7 @@ Ferlo reads them on Claude Code's events only (no `cortex_agent`, or
   user answered in the terminal). The relay waits 110 s (hook timeout 120 s;
   the app's own limits, 115 s and 118 s, only back it up), long enough to read a
   multi-question card; "Answer in terminal" hands it back sooner.
-- "Always" stores a rule applied by Cortex, never written into the agent's own
+- "Always" stores a rule applied by Ferlo, never written into the agent's own
   settings. The card states what the rule covers before the click.
   - Shell commands generalize to their program: Always on `cargo test` allows
     every `cargo …`. Only a single plain command can create or match a rule —
@@ -960,7 +961,7 @@ invalid question among them. Anything else is left to the terminal.
   they came there; an hour or a repeat with no day stays in the name. A file
   that cannot be read, or over 2 MB, is an error, never written over. "See
   the file" shows where it is.
-- **Writing one** (`cortex_core::tasks::words`, no AI): the day ("tomorrow",
+- **Writing one** (`ferlo_core::tasks::words`, no AI): the day ("tomorrow",
   "Friday", "20/12"), the hour ("at 2pm", "14h30", "in 20 min"), the urgency,
   the repeat (every day, weekdays, every week) and how long before to tell,
   in Portuguese and English; the rest is its name. An hour with no day is
@@ -976,7 +977,7 @@ invalid question among them. Anything else is left to the terminal.
   to tomorrow have an **Undo** for 4.5 s, from the reminder too. What you
   write in it is kept as you write; if the file cannot take it, it stays
   open, with what you wrote and why.
-- **Changed by talking to Ferlo** (`cortex_core::talk`): with his AI on, the
+- **Changed by talking to Ferlo** (`ferlo_core::talk`): with his AI on, the
   open tasks and the last done ones (title, day, hour, repeat, priority; 80 at
   most, credentials masked, never their descriptions) go to the model you
   chose with what you type. It answers with steps that name a task and what
@@ -1008,7 +1009,7 @@ invalid question among them. Anything else is left to the terminal.
 
 A section of the island where you ask about your Jira cards and your
 Confluence pages (`src/island/jira/`, `src-tauri/src/jira.rs`, rules in
-`cortex-core/src/jira.rs`). Why it works this way: ADR 0008.
+`ferlo-core/src/jira.rs`). Why it works this way: ADR 0008.
 
 - **Whose account:** yours, by the Atlassian connector turned on in your
   Claude account. Ferlo keeps no Jira password or token. Without the
@@ -1070,7 +1071,7 @@ Confluence pages (`src/island/jira/`, `src-tauri/src/jira.rs`, rules in
 
 Ferlo's, the JiraBot's and the ObsidianBot's conversations (23/12).
 
-- **Kept on this computer** (`cortex_core::kept`, `src-tauri/src/chats.rs`):
+- **Kept on this computer** (`ferlo_core::kept`, `src-tauri/src/chats.rs`):
   a file for each, readable by your user alone, every text masked for
   credentials before it is written. Under *Conversations* (in Jira, in Notes,
   on Ferlo's page) each has a ☆ and a 🗑 with Undo.
@@ -1081,7 +1082,7 @@ Ferlo's, the JiraBot's and the ObsidianBot's conversations (23/12).
 - **Not kept:** what waits for your Allow. After a restart that question
   says it was closed before you answered; ask it again. A vault or a folder
   hidden in Settings deletes the ObsidianBot's at once: they may quote it.
-- **Attached** (`cortex_core::attach`, `src-tauri/src/attach.rs`): pictures,
+- **Attached** (`ferlo_core::attach`, `src-tauri/src/attach.rs`): pictures,
   PDFs and text, pasted, dropped on the chat or picked with **+**, in these
   chats and in Claude Code's and Codex's. 5 in a message, 10 MB each, 20 MB
   together; what each is comes from its bytes. Ferlo keeps a copy in its own
@@ -1220,7 +1221,7 @@ never while nobody is at the computer.
 
 The Spotify app already on the Mac, shown and controlled (macOS;
 `src/island/music/`, `src-tauri/src/music.rs`, rules in
-`cortex-core/src/music.rs`). Spotify is what plays: Ferlo has no sound of its
+`ferlo-core/src/music.rs`). Spotify is what plays: Ferlo has no sound of its
 own in it, and needs no account but for the whole playlist.
 
 - **Where:** at the sidebar's foot, the cover, the song, pause and next, and
@@ -1256,7 +1257,7 @@ own in it, and needs no account but for the whole playlist.
 - **Closed:** play opens it, with no window unless you choose so, and it goes
   on with what it had. After ten minutes paused it can be closed by itself
   (off), as its own menu does, never by force, once it says it is still paused.
-- **Coming next** (#315, ADR 0009; `cortex-core/src/music/roll.rs`): under the
+- **Coming next** (#315, ADR 0009; `ferlo-core/src/music/roll.rs`): under the
   controls, one list that rolls, each song with its small cover: up, what
   played; the song on now, larger and in its cover's color; down, what comes
   next.
@@ -1304,7 +1305,7 @@ own in it, and needs no account but for the whole playlist.
 
 On a new install, the island's First steps offer it (**Review the change ›**),
 and Settings → Agents at any time. It reads `~/.claude/settings.json`,
-shows the exact line diff of the merge (Cortex entries only — existing entries
+shows the exact line diff of the merge (Ferlo entries only — existing entries
 and key order are untouched) and writes only after the user clicks Install:
 dated backup first (`settings.json.cortex-backup-YYYYMMDD-HHMMSS`), then an
 atomic write. If the file changed between review and install, the install is
@@ -1425,7 +1426,7 @@ island, and it stands still with Reduce motion.
     cube, the Sticker and the Bolt in front. Hats and these colors are the
     cube's alone. Small, a hat leaves its details out. Eyes the screen would
     hide are drawn black or white, and the page says so
-    (`cortex_core::look::Dress`). **Surprise** picks a hat and colors;
+    (`ferlo_core::look::Dress`). **Surprise** picks a hat and colors;
     **Back to default** undoes them. A mascot with a body of its own keeps its colors,
     and the island's color goes to its eyes or its light (#193). The cube
     (22/12) is Ferlo's own: a deep box of CSS 3D faces seen from the front,
@@ -1444,7 +1445,7 @@ island, and it stands still with Reduce motion.
     nine drawn in it, while the older ones rest in white as before. The
     island stays black and each notice keeps its color. Eyes that would
     vanish into the body (a contrast under 2.2) get a black or a white body
-    instead, and the page says so (`cortex_core::look`); a main color the
+    instead, and the page says so (`ferlo_core::look`); a main color the
     black island would hide is refused. While a notice shows, the Sticker's
     body on the island is the dark one, whatever was picked, so the notice's
     color reads on it. A color from the picker is saved once the picker
@@ -1476,25 +1477,25 @@ island, and it stands still with Reduce motion.
   and Quit Ferlo.
 - **Suggestions**: **Send a suggestion** (see [Suggestions](#suggestions)).
 
-On macOS, Cortex also has a menu-bar item with **Settings…**, **Send a
+On macOS, Ferlo also has a menu-bar item with **Settings…**, **Send a
 suggestion…** and **Quit Ferlo** (**Ajustes…**, **Enviar sugestão…** and
 **Encerrar o Ferlo** in Portuguese). Send a suggestion… opens Suggestions with
 the cursor in the box. It is a native menu, so it still quits when the island's web view
 does not respond; a background app is not listed in Force Quit.
-Opening Cortex while it runs (the Finder, Launchpad, Spotlight) opens the
+Opening Ferlo while it runs (the Finder, Launchpad, Spotlight) opens the
 island on its Settings, the opening screen up or not.
 
 WebKit can give up on the process that draws the island and leave the window
 empty while the page runs on. So on macOS, 30 seconds after launch and each
-time Cortex is opened while it runs, or Settings from the menu bar, the app asks WebKit for a picture of the
+time Ferlo is opened while it runs, or Settings from the menu bar, the app asks WebKit for a picture of the
 visible island (up to three tries, 15 seconds apart). Two refusals restart
-Cortex; the new copy gets `--recovered-at=<time>`, and for ten minutes it shows
+Ferlo; the new copy gets `--recovered-at=<time>`, and for ten minutes it shows
 no opening screen and does not restart again. A slow picture never counts.
 Cards still waiting go back to their agents, which then ask in the terminal.
 
 ## Language
 
-Every text Cortex shows is in English and in Portuguese (#154). **System**,
+Every text Ferlo shows is in English and in Portuguese (#154). **System**,
 the default, follows the first of the system's preferred languages:
 Portuguese when it is Portuguese, English otherwise (on Linux, `LC_ALL`,
 `LC_MESSAGES` or `LANG`). Settings → General → Language picks **English** or
@@ -1517,9 +1518,9 @@ each launch rewrites the entry if the app moved.
 
 ## GitHub
 
-Opt-in in Settings, off by default. Cortex reads up to 10 github.com accounts
+Opt-in in Settings, off by default. Ferlo reads up to 10 github.com accounts
 from the GitHub CLI (`gh`). Accounts are shown by default and can be hidden in
-Settings. Cortex checks shown accounts about every 5 seconds while on (#260;
+Settings. Ferlo checks shown accounts about every 5 seconds while on (#260;
 5 seconds after the last check ended, or when Refresh now is clicked). Once a
 minute while GitHub keeps failing and while nobody is looking (#157: the
 screen locked, ten minutes without input, or asleep); coming back is seen
@@ -1534,7 +1535,7 @@ island folds.
 Settings can run gh's browser sign-in, show its one-time code, and restore the
 previous active gh account after adding an account. If gh is missing, Settings
 offers to install it with Homebrew on macOS or winget on Windows when available,
-or links to the GitHub CLI site. Cortex validates each account token and passes
+or links to the GitHub CLI site. Ferlo validates each account token and passes
 it only in the environment of that account's `gh api` children, without
 storing or logging it. The accounts gh lists on github.com, the only host
 read (when every one of them answered), and each account's token stay in
@@ -1568,10 +1569,10 @@ words (up to 23 reads): a comment held back for them would ring after it. So
 does the first answer after a kind is turned back on.
 And, for up to 2 pull requests with an Atlantis run past its plan whose
 `updatedAt` changed since their comments were last read (the least recently
-tried first, per account), their last 8 comments (#161). Cortex never marks
+tried first, per account), their last 8 comments (#161). Ferlo never marks
 a notice read.
 
-Atlantis (#161, `cortex_core::atlantis`): the summary query also reads the
+Atlantis (#161, `ferlo_core::atlantis`): the summary query also reads the
 statuses of each pull request's last commit, with their links, and the
 user's last 5 merged pull requests, and the last 10 merged ones the user
 reviewed that GitHub counts approved, kept when the user's latest opinion
@@ -1639,7 +1640,7 @@ request the user approved, merged in the last hour, amber when its Atlantis
 plan was not applied (planned with changes, still planning, failed, locked,
 or its apply failed), and not at all when the user merged it and nothing
 was left unapplied. Turned off, a kind leaves the island at once, and a
-check under way is not taken; turned back on, what Cortex had read
+check under way is not taken; turned back on, what Ferlo had read
 meanwhile is no news (the notifications list comes once a minute, so a
 comment from the minute before can still ring). The summary also carries the Atlantis tab's pull
 requests (#173).
@@ -1667,7 +1668,7 @@ download is tried again after half an hour, a photo again after a week, the
 old one kept meanwhile. Without `curl`, offline, until a photo arrives or
 when one does not draw: the person's initial in a circle.
 
-Cortex opens GitHub links from the current summaries (Atlantis's live logs
+Ferlo opens GitHub links from the current summaries (Atlantis's live logs
 included, #173), the fixed GitHub device
 login page, the GitHub CLI site, and the suggestions' form and issues (made
 from the fixed repository and an issue's number) through the OS with the URL
@@ -1900,12 +1901,12 @@ refused the apply". Merging and unlocking stay on GitHub.
 ## Updates
 
 Opt-in (ADR 0004). On a new install the island's First steps ask once,
-"Check by itself?"; until the answer is Yes, Cortex makes no update request.
+"Check by itself?"; until the answer is Yes, Ferlo makes no update request.
 Unanswered, it stays in the status over Settings' cards, which leads to
 General, whose switch changes the answer.
 
-While on, Cortex fetches the release manifest (`latest.json` of the latest
-published GitHub release) at launch and every minute while Cortex is being
+While on, Ferlo fetches the release manifest (`latest.json` of the latest
+published GitHub release) at launch and every minute while Ferlo is being
 tested (back to every 6 hours afterwards, #158; after a package that failed
 to download or verify, 6 hours), and sends nothing but that
 request. A newer version is downloaded in the background and verified against
@@ -1930,11 +1931,11 @@ downgraded. General marks a running test version "(test)".
 A verified update waits for a click, which opens the update screen (see
 "Opening screen"): **Update and restart** in Settings → General, or on the
 open island a small **↑ 0.3.2** on top of Home, and in the peek (#265). The
-pill is not a notice: no sound, no number, nothing on the closed island. Cortex never restarts on its own, and the pill is not offered
+pill is not a notice: no sound, no number, nothing on the closed island. Ferlo never restarts on its own, and the pill is not offered
 (and both commands refuse) while an approval card is waiting.
 
 A restart stops the conversations started from the island and its Terminal,
-which run inside Cortex; the ones in VS Code and in a terminal go on. So
+which run inside Ferlo; the ones in VS Code and in a terminal go on. So
 while one of the island's conversations runs or waits its turn, the click
 (on the island or in Settings) first opens the island on Home with a
 question: "Updating now stops 2 island conversations", the list (agent, name,
@@ -1963,7 +1964,7 @@ unavailable and update through the package manager.
 
 ## Resource budget (enforced, not aspirational)
 
-- Hidden island: 0% CPU. Cortex wakes on events, when a card or a session is
+- Hidden island: 0% CPU. Ferlo wakes on events, when a card or a session is
   due to expire, for the GitHub and update checks the user turned on, and
   every 2 seconds to read the clock, the lock and the idle time, to know
   whether anybody is looking (#157). The island compares the clock with the
@@ -1982,7 +1983,7 @@ unavailable and update through the package manager.
 ## Limits
 
 Whatever a local process sends is bounded. Beyond a limit, the agent carries
-on as if Cortex were not running: nothing blocks and nothing piles up.
+on as if Ferlo were not running: nothing blocks and nothing piles up.
 
 | What | Limit | Beyond it |
 |---|---|---|

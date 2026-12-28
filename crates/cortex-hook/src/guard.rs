@@ -3,7 +3,7 @@
 //! waits on the socket. What the notes do not hold, or any failure (no
 //! file, one unreadable, too big, not this version's), is no decision.
 
-use cortex_core::protection::{
+use ferlo_core::protection::{
     self, Blocked, Call, Kind, Level, Once, Place, Protection, Target, Why,
 };
 use serde_json::Value;
@@ -51,7 +51,7 @@ impl Guarded {
 /// `take`: an "allow once" is used up here; a relay that stays silent only
 /// reads it, the run's own relay takes it. `ours`: a run Ferlo started, where
 /// sending to GitHub is asked about even when the notes leave it free: what
-/// you ask for there, Ferlo sends itself (`cortex_core::pull`).
+/// you ask for there, Ferlo sends itself (`ferlo_core::pull`).
 pub fn check(
     event: &Value,
     project: Option<&str>,

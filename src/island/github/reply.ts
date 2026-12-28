@@ -43,7 +43,7 @@ let keepOpen = (): void => undefined;
 let nextTicket = Date.now();
 let countdown: number | undefined;
 
-/** As Rust checks the words (`cortex_core::suggestion::MAX_TEXT`), its time to undo (`UNDO_MS`, until Rust tells), and says it was undone. */
+/** As Rust checks the words (`ferlo_core::suggestion::MAX_TEXT`), its time to undo (`UNDO_MS`, until Rust tells), and says it was undone. */
 const MAX_WORDS = 2000;
 const UNDO_MS = 5000;
 const UNDONE = "The reply was undone.";

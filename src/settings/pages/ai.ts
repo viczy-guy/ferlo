@@ -13,7 +13,7 @@ import { apply, S } from "../state";
 
 let draw: () => void = () => undefined;
 
-/** As `cortex_core::talk::DEFAULT_TALK_MODEL` and `notes::bot::DEFAULT_BOT_MODEL`. */
+/** As `ferlo_core::talk::DEFAULT_TALK_MODEL` and `notes::bot::DEFAULT_BOT_MODEL`. */
 const TALK_DEFAULT = "haiku";
 const BOT_DEFAULT = "sonnet";
 const GUIDES: readonly RequestAgent[] = ["claude-code", "codex"];
@@ -53,7 +53,7 @@ function option(value: string, text: string): HTMLOptionElement {
   return node;
 }
 
-/** A Codex model for Ferlo (23/12), as `cortex_core::talk::CODEX_MODEL` keeps it. */
+/** A Codex model for Ferlo (23/12), as `ferlo_core::talk::CODEX_MODEL` keeps it. */
 const isCodex = (value: string): value is `codex:${string}` => value.startsWith("codex:");
 
 /** "Haiku · padrão": the one used until another is picked. */

@@ -4,7 +4,7 @@
 
 use super::{disk, CleanupState};
 use crate::question::{self, Question};
-use cortex_core::cleanup::places::{List, Places, Refused, MAX_BYTES};
+use ferlo_core::cleanup::places::{List, Places, Refused, MAX_BYTES};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;

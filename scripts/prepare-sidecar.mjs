@@ -32,7 +32,11 @@ execFileSync(
   { cwd: root, stdio: "inherit" },
 );
 
-const built = join(root, "target", triple, "release", `cortex-hook${exe}`);
+// Where cargo builds, which a computer may keep in one folder for every copy.
+const { target_directory } = JSON.parse(
+  execFileSync("cargo", ["metadata", "--no-deps", "--format-version", "1"], { cwd: root, encoding: "utf8" }),
+);
+const built = join(target_directory, triple, "release", `cortex-hook${exe}`);
 const dest = join(root, "src-tauri", "binaries", `cortex-hook-${triple}${exe}`);
 mkdirSync(dirname(dest), { recursive: true });
 copyFileSync(built, dest);

@@ -19,7 +19,7 @@ export interface ViewNotice {
   tone: Exclude<Tone, "gray">;
   /** Who did what: "Claude Code finished", "Plan ready: 2 to add". */
   say: string;
-  /** Where: "cortex #128 · checks", "api". */
+  /** Where: "ferlo #128 · checks", "api". */
   detail: string;
   /** GitHub's: opened on a click. */
   url?: string;

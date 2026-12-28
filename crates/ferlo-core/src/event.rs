@@ -4,7 +4,7 @@
 //! deliberately lenient about unknown fields and strict about the few we rely
 //! on: a malformed event is dropped by the caller, never panics, and unknown
 //! event names are preserved as [`EventKind::Other`] so a newer agent cannot
-//! crash an older Cortex.
+//! crash an older Ferlo.
 
 use crate::session::truncate;
 use serde::Serialize;

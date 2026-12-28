@@ -8,7 +8,7 @@ use std::sync::mpsc::Sender;
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
-use cortex_core::music::{site::is_key, Lets, Playing, Track, APP};
+use ferlo_core::music::{site::is_key, Lets, Playing, Track, APP};
 use tauri_nspanel::objc2::rc::{autoreleasepool, Retained};
 use tauri_nspanel::objc2::runtime::{AnyObject, NSObject};
 use tauri_nspanel::objc2::{define_class, msg_send, sel, AnyThread, DefinedClass};
@@ -413,7 +413,7 @@ fn asked_lets() -> Lets {
         }
         let status = AEDeterminePermissionToAutomateTarget(&target, any, any, 0);
         AEDisposeDesc(&mut target);
-        cortex_core::music::lets(status)
+        ferlo_core::music::lets(status)
     }
 }
 
@@ -554,7 +554,7 @@ mod tests {
     fn the_challenge_is_the_one_the_standard_gives_as_example() {
         let hash = sha256(b"dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk").unwrap();
         assert_eq!(
-            cortex_core::music::site::letters(&hash),
+            ferlo_core::music::site::letters(&hash),
             "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
         );
     }

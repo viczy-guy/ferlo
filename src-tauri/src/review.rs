@@ -6,7 +6,7 @@ use crate::{
     github::{self, GhError, GithubState},
     language, prefs,
 };
-use cortex_core::{
+use ferlo_core::{
     github::PullRequest,
     review::{self, Verdict},
     suggestion::{clean_text, TextError},
@@ -164,7 +164,7 @@ pub async fn github_reviewers(
         .state::<GithubState>()
         .yours(&login, &url, &id)
         .ok_or(NOT_YOURS)?;
-    let words = cortex_core::people::find_words(&query).unwrap_or_default();
+    let words = ferlo_core::people::find_words(&query).unwrap_or_default();
     tauri::async_runtime::spawn_blocking(move || {
         let gh = github::find_gh().ok_or("GitHub CLI not found")?;
         let (owner, name) = pull.repo.split_once('/').ok_or(NOT_YOURS)?;
@@ -416,8 +416,8 @@ pub(crate) fn asked() -> PullRequest {
         url: "https://github.com/acme/infra-live/pull/412".into(),
         draft: false,
         author: Some("ana".into()),
-        checks: cortex_core::github::Checks::Pending,
-        review: cortex_core::github::Review::Required,
+        checks: ferlo_core::github::Checks::Pending,
+        review: ferlo_core::github::Review::Required,
         updated_at: String::new(),
         plan: None,
         head: String::new(),

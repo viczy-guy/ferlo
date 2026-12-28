@@ -2,7 +2,7 @@
  * "Who notifies you" (#308): for each person and robot, whether their pull
  * requests tell you, only stand in the list, or hide; a search among them,
  * then on GitHub, in the repositories in sight; and the same choice from a
- * pull request's own "⋯". Kept and applied in Rust (`cortex_core::people`).
+ * pull request's own "⋯". Kept and applied in Rust (`ferlo_core::people`).
  */
 
 import { button, el } from "../../shared/dom";

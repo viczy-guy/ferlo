@@ -1,12 +1,12 @@
-# Cortex — guide for AI coding agents
+# Ferlo — guide for AI coding agents
 
-Cortex is a Tauri 2 desktop app (macOS, Windows, Linux): a small island at the
+Ferlo is a Tauri 2 desktop app (macOS, Windows, Linux): a small island at the
 top of the screen that shows AI coding agent sessions and lets the user approve
 permissions and answer questions. Read `docs/SPEC.md` before changing behavior.
 
 ## Where things are
 
-- `crates/cortex-core/` — domain logic (events, sessions, approvals, diffs, hook
+- `crates/ferlo-core/` — domain logic (events, sessions, approvals, diffs, hook
   merge). Pure Rust: no I/O, no Tauri. Everything here is unit-tested.
 - `crates/cortex-hook/` — the relay agents call on every hook event.
 - `src-tauri/` — the Tauri shell (`cortex-app`): socket server, state, file I/O,
@@ -20,15 +20,16 @@ permissions and answer questions. Read `docs/SPEC.md` before changing behavior.
 
 ## Rules
 
-- **Business logic lives in `cortex-core`**, never in the UI or in `src-tauri`
+- **Business logic lives in `ferlo-core`**, never in the UI or in `src-tauri`
   glue. If it can be a pure function, it is one, with tests.
 - **No new dependencies** (Rust or npm) without being asked. Prefer 50 lines of
   code over a crate. Never add git dependencies.
 - **The hook blocks only what the user chose** (#14): `cortex-hook` denies a
   tool call, or has the agent ask, only when a security note the user set to
-  Bloquear or Perguntar holds it. Any failure (no notes file, one unreadable,
-  too big or invalid, an unknown agent, Cortex absent or slow) means exit 0
-  with no output. Loosening a security note is written on the page's click,
+  Bloquear or Perguntar holds it. The notes hold with Ferlo closed too. Any
+  failure (no notes file, one unreadable, too big or invalid, an unknown
+  agent), or Ferlo absent or slow when no note holds it, means exit 0 with no
+  output. Loosening a security note is written on the page's click,
   with Desfazer after it (the maintainer's decision of 22/12); letting a
   blocked call run once is still asked by the system
   (`src-tauri/src/question.rs`).
@@ -39,7 +40,7 @@ permissions and answer questions. Read `docs/SPEC.md` before changing behavior.
   the menu-bar item, a suggestion's kind in its issue
   title, a review's last line and the questions the system asks
   (`src-tauri/src/language.rs`), and the reason the relay gives an agent it
-  blocks (`cortex_core::protection::reason`); a
+  blocks (`ferlo_core::protection::reason`); a
   fixed message it sends to the UI gets its Portuguese in `FROM_RUST` or
   `FROM_RUST_PATTERNS` (`src/shared/i18n/index.ts`), shown through `fromRust()`.
 - **Hook payloads are untrusted**: validate in Rust; the UI sets dynamic data
@@ -93,10 +94,20 @@ permissions and answer questions. Read `docs/SPEC.md` before changing behavior.
 - If the task is ambiguous or looks wrong on anything touching security or
   user files, stop and say so in the summary instead of guessing.
 
+## Names that still say Cortex
+
+The app was called Cortex until 0.10. The code says Ferlo; what installed
+copies and other programs point at keeps the old name, because changing it
+breaks installs without a migration (#85): the bundle identifier, the data
+folder, the relay `cortex-hook` and the program `cortex-app`, the socket and
+pipe, the `CORTEX_*` variables, the `cortex_*` protocol fields, the
+open-at-login entries and the `.cortex-backup-` files. Never rename one in
+passing.
+
 ## Patterns in this codebase
 
 - **Time is an argument.** Core functions take `now_ms: u64`; nothing in
-  `cortex-core` reads a clock. That is what makes the tests deterministic.
+  `ferlo-core` reads a clock. That is what makes the tests deterministic.
 - **Untrusted input.** Parse leniently on unknown fields, strictly on the ones
   we use; cap every size (see the `MAX_*` constants); invalid input is dropped
   or `None`, never a panic.
@@ -112,7 +123,7 @@ permissions and answer questions. Read `docs/SPEC.md` before changing behavior.
 - **Tests** ship with the change and are named as sentences
   (`a_moved_binary_updates_entries_in_place`).
 - **Two places know which events block:** `HookEvent::is_blocking` in
-  `cortex-core` and `blocking_kind` in `cortex-hook`. Change both together.
+  `ferlo-core` and `blocking_kind` in `cortex-hook`. Change both together.
 
 ## Layout
 
@@ -131,7 +142,7 @@ pull request of its own, code moved only.
   of code, a file is due for it.
 - **The Tauri app:** `src-tauri/src/lib.rs` builds and runs the app (plugins,
   commands, windows), `main.rs` only calls it, as in Tauri 2's template. Each
-  subject's commands live in its module, thin over `cortex-core`.
+  subject's commands live in its module, thin over `ferlo-core`.
 - **UI:** a folder per window (`src/island`, `src/splash`), and `src/settings`
   for the pages of the island's Settings; inside, a folder per feature with
   its code and its CSS side by side; what windows share in `src/shared`.

@@ -1,5 +1,5 @@
 //! Hook installer — the I/O half. The merge itself is pure and lives in
-//! `cortex_core::hooks`; this module owns the files.
+//! `ferlo_core::hooks`; this module owns the files.
 //!
 //! Guarantees (docs/SPEC.md — "Hook installer"):
 //! - The settings file is never written without an explicit `install(token)`
@@ -13,12 +13,12 @@ use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use cortex_core::diff::{self, DiffLine, LineKind};
-use cortex_core::hooks as merge;
+use ferlo_core::diff::{self, DiffLine, LineKind};
+use ferlo_core::hooks as merge;
 use serde::Serialize;
 use serde_json::Value;
 
-pub const HOOKS_EVENT: &str = "cortex://hooks";
+pub const HOOKS_EVENT: &str = "ferlo://hooks";
 
 #[cfg(windows)]
 const HOOK_BINARY: &str = "cortex-hook.exe";
@@ -182,7 +182,7 @@ fn settings_text(settings: &Value) -> Result<String, String> {
 }
 
 /// Read the settings file. A missing or empty file is an empty object; a file
-/// that is not valid JSON is an error — Cortex never "repairs" it.
+/// that is not valid JSON is an error — Ferlo never "repairs" it.
 fn read_settings(path: &Path) -> Result<(String, Value), String> {
     let text = match std::fs::read_to_string(path) {
         Ok(text) => text,
@@ -321,7 +321,7 @@ mod tests {
             use std::sync::atomic::{AtomicUsize, Ordering};
             static NEXT: AtomicUsize = AtomicUsize::new(0);
             let dir = std::env::temp_dir().join(format!(
-                "cortex-hooks-{}-{}-{}",
+                "ferlo-hooks-{}-{}-{}",
                 std::process::id(),
                 SystemTime::now()
                     .duration_since(UNIX_EPOCH)

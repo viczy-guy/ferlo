@@ -33,7 +33,7 @@ const steps = new Map<string, Step>();
 let redraw = (): void => undefined;
 let keepOpen = (): void => undefined;
 
-/** As Rust checks the words (`cortex_core::suggestion::MAX_TEXT`). */
+/** As Rust checks the words (`ferlo_core::suggestion::MAX_TEXT`). */
 const MAX_WORDS = 2000;
 
 export function setReviewHooks(rerender: () => void, pin: () => void): void {

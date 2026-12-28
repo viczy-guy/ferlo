@@ -1,7 +1,7 @@
 /**
  * A list of conversations kept on this computer (23/12): Ferlo's, the
  * JiraBot's and the ObsidianBot's, each row opening one, with its ☆ (it does
- * not go by itself) and its 🗑. Rust keeps them (`cortex_core::kept`).
+ * not go by itself) and its 🗑. Rust keeps them (`ferlo_core::kept`).
  */
 
 import { button, el } from "../../shared/dom";

@@ -31,15 +31,15 @@ pub(crate) const SETTINGS_PLACES: [&str; 17] = [
     "suggestion",
 ];
 /// The island hears where in its Settings to open; `null`, where they were left.
-pub(crate) const SETTINGS_AT_EVENT: &str = "cortex://settings-at";
+pub(crate) const SETTINGS_AT_EVENT: &str = "ferlo://settings-at";
 /// The island hears which tab to open on (#265).
-pub(crate) const ISLAND_SHOW_EVENT: &str = "cortex://island-show";
+pub(crate) const ISLAND_SHOW_EVENT: &str = "ferlo://island-show";
 
 /// What's new's "See where it is" on one of the island's features (#265):
 /// the island opens on its tab, as a click on it would.
 #[tauri::command]
 pub(crate) fn island_show(app: AppHandle, tab: String) -> Result<(), String> {
-    if !cortex_core::prefs::ISLAND_TABS.contains(&tab.as_str()) {
+    if !ferlo_core::prefs::ISLAND_TABS.contains(&tab.as_str()) {
         return Err("Unknown tab.".into());
     }
     // An event with nobody to hear it is no error: What's new would close for nothing.
@@ -72,7 +72,7 @@ pub(crate) fn open_settings(app: AppHandle, at: Option<String>) -> Result<(), St
 #[cfg(target_os = "macos")]
 pub(crate) fn call_settings(app: &AppHandle, at: Option<&str>) {
     if let Err(err) = open_settings(app.clone(), at.map(str::to_owned)) {
-        eprintln!("cortex: Settings did not open: {err}");
+        eprintln!("ferlo: Settings did not open: {err}");
     }
     check_island(app.clone(), std::time::Duration::ZERO);
 }
@@ -80,7 +80,7 @@ pub(crate) fn call_settings(app: &AppHandle, at: Option<&str>) {
 /// Started by a recovery a few minutes ago: no opening screen, and no
 /// second recovery, so a WebKit that cannot draw at all never loops.
 pub(crate) fn recovered_recently() -> bool {
-    cortex_core::recovery::recovered_recently(std::env::args(), state::now_ms() / 1000)
+    ferlo_core::recovery::recovered_recently(std::env::args(), state::now_ms() / 1000)
 }
 
 /// One check at a time, however often the user opens the app.
@@ -94,7 +94,7 @@ pub(crate) static CHECKING_ISLAND: std::sync::atomic::AtomicBool =
 /// tries, 15 s apart; two refusals restart. A slow snapshot (a busy system)
 /// or one not taken (a hidden island) never does. Waiting cards are dropped
 /// by the restart; their agents fall back to asking in the terminal, as when
-/// Cortex is not running.
+/// Ferlo is not running.
 #[cfg(target_os = "macos")]
 pub(crate) fn check_island(app: AppHandle, delay: std::time::Duration) {
     check_island_unless(app, delay, |_| false);
@@ -147,17 +147,17 @@ fn check_island_unless(
             return;
         }
         if recovered_recently() {
-            eprintln!("cortex: the island is still not drawn after a restart");
+            eprintln!("ferlo: the island is still not drawn after a restart");
             return;
         }
         if app.state::<updates::UpdateState>().installing() {
             return;
         }
         if at_work(&app) {
-            eprintln!("cortex: the island is not drawn; left as it is, with work of its own going");
+            eprintln!("ferlo: the island is not drawn; left as it is, with work of its own going");
             return;
         }
-        eprintln!("cortex: WebKit stopped drawing the island; restarting");
+        eprintln!("ferlo: WebKit stopped drawing the island; restarting");
         let handle = app.clone();
         let _ = app.run_on_main_thread(move || {
             // An install may have started since the look above.
@@ -165,11 +165,11 @@ fn check_island_unless(
                 return;
             }
             let mut env = handle.env();
-            let prefix = cortex_core::recovery::RECOVERED_ARG_PREFIX;
+            let prefix = ferlo_core::recovery::RECOVERED_ARG_PREFIX;
             env.args_os
                 .retain(|arg| !arg.to_string_lossy().starts_with(prefix));
             env.args_os
-                .push(cortex_core::recovery::recovered_arg(state::now_ms() / 1000).into());
+                .push(ferlo_core::recovery::recovered_arg(state::now_ms() / 1000).into());
             server::release_endpoint();
             handle.cleanup_before_exit();
             tauri::process::restart(&env);
@@ -258,7 +258,7 @@ pub(crate) async fn news_open(app: AppHandle) -> Result<(), String> {
 pub(crate) fn close_splash(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("splash") {
         if let Err(err) = window.close() {
-            eprintln!("cortex: opening screen did not close: {err}");
+            eprintln!("ferlo: opening screen did not close: {err}");
             let _ = window.destroy();
         }
     }
@@ -272,7 +272,7 @@ pub(crate) static OPENING: std::sync::atomic::AtomicBool =
 /// screen, if it has one, goes (#264).
 pub(crate) static FIRST_LAUNCH: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
-pub(crate) const OPENING_CLOSED_EVENT: &str = "cortex://opening-closed";
+pub(crate) const OPENING_CLOSED_EVENT: &str = "ferlo://opening-closed";
 
 /// What the island asks before its first drawing.
 #[derive(serde::Serialize)]

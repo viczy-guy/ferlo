@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use cortex_core::{
+use ferlo_core::{
     AlwaysRule, Answers, ApprovalQueue, Decision, DecisionResponse, HookEvent, PendingApproval,
     Registered, SessionBoard,
 };
@@ -15,13 +15,13 @@ use tokio::sync::{oneshot, Notify};
 /// Serializable snapshot sent to the island on every change.
 #[derive(Debug, Clone, Serialize)]
 pub struct Snapshot {
-    pub sessions: Vec<cortex_core::Session>,
+    pub sessions: Vec<ferlo_core::Session>,
     pub approvals: Vec<PendingApproval>,
 }
 
 /// What a connection does after registering a blocking event.
 pub enum Blocking {
-    /// Reply right away (Always rule, or nothing Cortex can show).
+    /// Reply right away (Always rule, or nothing Ferlo can show).
     Immediate(DecisionResponse),
     /// A card is up: wait for the user on this receiver.
     Wait(oneshot::Receiver<DecisionResponse>),
@@ -139,7 +139,7 @@ impl AppState {
         let changed = {
             let mut domain = self.domain.lock().expect("state poisoned");
             let changed = domain.board.apply(event, now_ms());
-            let key = cortex_core::SessionKey {
+            let key = ferlo_core::SessionKey {
                 agent: event.agent.clone(),
                 session_id: event.session_id.clone(),
             };
@@ -159,7 +159,7 @@ impl AppState {
         match domain.approvals.register(event, request_id.clone(), now) {
             Registered::AutoAllow => {
                 domain.board.apply(event, now);
-                let key = cortex_core::SessionKey {
+                let key = ferlo_core::SessionKey {
                     agent: event.agent.clone(),
                     session_id: event.session_id.clone(),
                 };
@@ -222,7 +222,7 @@ impl AppState {
             }
             // Not saved means asked again after a restart: the safe direction.
             if let Err(error) = self.persist_rules() {
-                eprintln!("cortex: {error}");
+                eprintln!("ferlo: {error}");
                 return Some(false);
             }
         }
@@ -339,13 +339,13 @@ impl AppState {
 /// comma-separated list of them.
 /// A card of the session closed: it stops waiting on the user only with its
 /// last one (subagents ask side by side, #245).
-fn close_wait(domain: &mut Domain, session: &cortex_core::SessionKey) {
+fn close_wait(domain: &mut Domain, session: &ferlo_core::SessionKey) {
     if !domain.approvals.waits_for(session) {
         domain.board.approval_closed(session);
     }
 }
 
-fn is_valid_answer(answer: &str, question: &cortex_core::approval::Question) -> bool {
+fn is_valid_answer(answer: &str, question: &ferlo_core::approval::Question) -> bool {
     let is_label = |s: &str| question.options.iter().any(|o| o.label == s);
     if question.multi_select {
         !answer.is_empty() && answer.split(", ").all(is_label)

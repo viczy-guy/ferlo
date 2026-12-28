@@ -19,7 +19,7 @@ import { emptied, putIn, typedIn, wroteIt } from "../box/typed";
 import { pullGoing } from "../code/pr";
 import { dropField, fieldText, fillField, textField } from "../notices/field";
 
-/** As the box's (`MAX_PROMPT_CHARS` in cortex-core). */
+/** As the box's (`MAX_PROMPT_CHARS` in ferlo-core). */
 const MAX_PROMPT = 20_000;
 
 /** The menu open in a reply, while its history is. */

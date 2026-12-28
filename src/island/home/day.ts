@@ -8,9 +8,9 @@ import { api, type Day, type DayEntry } from "../../shared/ipc";
 import { isAtlantis, type ViewNotice } from "../notices/notices";
 import { withEntry } from "./count";
 
-/** As `cortex_core::day::MAX_ENTRIES` cuts it. */
+/** As `ferlo_core::day::MAX_ENTRIES` cuts it. */
 const MAX_ENTRIES = 200;
-/** As `cortex_core::day::KEPT_MS`: the island may stay open for weeks. */
+/** As `ferlo_core::day::KEPT_MS`: the island may stay open for weeks. */
 const KEPT_MS = 48 * 3_600_000;
 /** Several changes in a row are one write. */
 const SAVE_MS = 800;

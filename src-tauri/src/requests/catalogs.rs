@@ -51,7 +51,7 @@ pub(super) fn read_catalogs(app: &AppHandle, state: &RequestsState) {
         std::thread::spawn(move || {
             let catalog = claude_catalog(&claude);
             if catalog.is_none() {
-                eprintln!("cortex: Claude Code's models not read; its aliases are listed");
+                eprintln!("ferlo: Claude Code's models not read; its aliases are listed");
             }
             {
                 let state = app.state::<RequestsState>();
@@ -74,7 +74,7 @@ pub(super) fn read_catalogs(app: &AppHandle, state: &RequestsState) {
 
 /// What Settings → Skills and plugins knows of the agents (#227).
 pub struct KnownExtensions {
-    pub claude: Option<cortex_core::extensions::Extensions>,
+    pub claude: Option<ferlo_core::extensions::Extensions>,
     pub claude_found: bool,
     /// Its answer is on the way.
     pub claude_pending: bool,

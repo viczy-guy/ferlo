@@ -8,10 +8,10 @@ use std::sync::{Mutex, MutexGuard};
 
 use tauri::{AppHandle, Emitter};
 
-use cortex_core::photos::{data_url, Face, Photos, MAX_PHOTOS, MAX_PHOTO_BYTES, MAX_PHOTO_FETCH};
+use ferlo_core::photos::{data_url, Face, Photos, MAX_PHOTOS, MAX_PHOTO_BYTES, MAX_PHOTO_FETCH};
 
 /// Sent to the island when a photo arrives: every photo, by login.
-pub const PHOTOS_EVENT: &str = "cortex://github-photos";
+pub const PHOTOS_EVENT: &str = "ferlo://github-photos";
 const PHOTOS_FILE: &str = "github-photos.json";
 /// Every photo at its largest, with room for its login and time.
 const MAX_PHOTOS_FILE_BYTES: u64 = (MAX_PHOTOS * (MAX_PHOTO_BYTES.div_ceil(3) * 4 + 120)) as u64;
@@ -145,7 +145,7 @@ fn fetch(faces: &[Face], now_ms: u64) -> Option<BTreeMap<String, String>> {
             .map_err(|e| e.to_string())
     });
     if let Err(err) = saved {
-        eprintln!("cortex: GitHub photos not kept: {err}");
+        eprintln!("ferlo: GitHub photos not kept: {err}");
     }
     let after = kept.urls();
     (after != before).then_some(after)

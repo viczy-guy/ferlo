@@ -1,8 +1,8 @@
 //! Launch at login (#81), with no dependency: a LaunchAgent on macOS, the
 //! `Run` key on Windows, an XDG autostart entry on Linux. The entries come
-//! from `cortex_core::autostart`; this file only writes and removes them.
+//! from `ferlo_core::autostart`; this file only writes and removes them.
 
-use cortex_core::autostart::{is_installed_path, launch_action, LaunchAction};
+use ferlo_core::autostart::{is_installed_path, launch_action, LaunchAction};
 
 #[derive(serde::Serialize, Clone)]
 pub struct AutostartStatus {
@@ -61,13 +61,13 @@ pub fn on_launch() {
         LaunchAction::TurnOn => {
             if apply(true).is_ok() {
                 if let Err(err) = crate::prefs::update(|p| p.launch_at_login = Some(true)) {
-                    eprintln!("cortex: {err}");
+                    eprintln!("ferlo: {err}");
                 }
             }
         }
         LaunchAction::Refresh => {
             if let Err(err) = apply(true) {
-                eprintln!("cortex: launch at login not refreshed: {err}");
+                eprintln!("ferlo: launch at login not refreshed: {err}");
             }
         }
         LaunchAction::Nothing => {}
@@ -104,7 +104,7 @@ mod platform {
 
     #[cfg(target_os = "macos")]
     pub fn entry(exe: &str) -> Option<String> {
-        Some(cortex_core::autostart::launch_agent_plist(LABEL, exe))
+        Some(ferlo_core::autostart::launch_agent_plist(LABEL, exe))
     }
 
     #[cfg(not(target_os = "macos"))]
@@ -118,7 +118,7 @@ mod platform {
 
     #[cfg(not(target_os = "macos"))]
     pub fn entry(exe: &str) -> Option<String> {
-        cortex_core::autostart::desktop_entry(exe)
+        ferlo_core::autostart::desktop_entry(exe)
     }
 
     pub fn is_enabled() -> bool {
@@ -160,7 +160,7 @@ mod platform {
 
         #[test]
         fn the_entry_is_written_once_and_removed_once() {
-            let dir = std::env::temp_dir().join(format!("cortex-autostart-{}", std::process::id()));
+            let dir = std::env::temp_dir().join(format!("ferlo-autostart-{}", std::process::id()));
             let path = dir.join("LaunchAgents").join("entry");
             write_at(&path, "one").unwrap();
             assert_eq!(std::fs::read_to_string(&path).unwrap(), "one");
@@ -193,7 +193,7 @@ mod platform {
     }
 
     pub fn entry(exe: &str) -> Option<String> {
-        cortex_core::autostart::run_command(exe)
+        ferlo_core::autostart::run_command(exe)
     }
 
     pub fn write(command: &str) -> Result<(), String> {

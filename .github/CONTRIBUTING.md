@@ -4,7 +4,7 @@ Issues and PRs are welcome. The short version of how this codebase stays clean:
 
 ## Ground rules
 
-- **Business logic lives in Rust** (`crates/cortex-core`), never in the UI.
+- **Business logic lives in Rust** (`crates/ferlo-core`), never in the UI.
   The TypeScript layer renders state and forwards clicks — nothing else.
 - **Dependencies are a liability.** Prefer writing 50 lines over adding a crate
   or npm package. New dependencies must be established, actively maintained and
@@ -34,9 +34,9 @@ npm ci
 npm run tauri dev     # run the app
 ```
 
-Only one Cortex serves an endpoint: with the installed app running, the dev
+Only one Ferlo serves an endpoint: with the installed app running, the dev
 build quits at launch. Give it its own, and the same to `scripts/demo.sh`:
-`CORTEX_SOCKET=/tmp/cortex-dev.sock npm run tauri dev`.
+`CORTEX_SOCKET=/tmp/ferlo-dev/hook.sock npm run tauri dev`.
 
 ```bash
 cargo test            # core + hook tests

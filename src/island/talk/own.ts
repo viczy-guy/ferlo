@@ -3,7 +3,7 @@
  * setting, a favorite, an agent of yours, a stricter security rule. Each is
  * done at once, by the same call as its page's click, and says what it did
  * and how it goes back. Which settings there are, and what each takes, is
- * Rust's (`cortex_core::talk::settings`): here, how each one is read, set and
+ * Rust's (`ferlo_core::talk::settings`): here, how each one is read, set and
  * named.
  */
 
@@ -122,7 +122,7 @@ const talkModel = (value: string): TalkModel => (value.startsWith(CODEX) ? `${CO
 
 const minutes = (value: string): string => (value === "0" ? t("tasks.lead.none") : `${value} min`);
 
-/** As `SETTINGS` in cortex_core::talk::settings: a key of its list missing here fails `scripts/check-settings.mjs`. */
+/** As `SETTINGS` in ferlo_core::talk::settings: a key of its list missing here fails `scripts/check-settings.mjs`. */
 const SETTINGS: Record<string, Setting> = {
   small_island: turn("island", () => t("island.small"), ({ prefs }) => prefs.small, (on) => api.islandSetSmall(on)),
   position: {

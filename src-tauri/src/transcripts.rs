@@ -8,11 +8,11 @@
 
 pub mod tidy;
 
-use cortex_core::transcripts::history::{
+use ferlo_core::transcripts::history::{
     resume_args, resume_command, History, HistoryScan, MAX_WANTED,
 };
-use cortex_core::transcripts::tidy::conversation_key;
-use cortex_core::transcripts::{codex_titles, newest_first, Agent, ClaudeScan, CodexScan, Listed};
+use ferlo_core::transcripts::tidy::conversation_key;
+use ferlo_core::transcripts::{codex_titles, newest_first, Agent, ClaudeScan, CodexScan, Listed};
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
@@ -247,7 +247,7 @@ pub async fn conversation_link(
         let said = open
             .as_ref()
             .is_some_and(|o| o.agent == agent && o.id == id && o.scan.says(&url));
-        if !said || !cortex_core::notes::is_web_url(&url) {
+        if !said || !ferlo_core::notes::is_web_url(&url) {
             return Err(FAILED.to_owned());
         }
         crate::github::open_in_browser(&url)
@@ -360,7 +360,7 @@ pub(crate) fn whole(app: &AppHandle, agent: Agent, id: &str) -> Result<History, 
 /// it stopped: its hooks not at work, or with none, its files (a helper's
 /// too) not written in the last minute.
 pub(crate) fn may_continue(app: &AppHandle, agent: Agent, id: &str, folder: &str) -> Option<bool> {
-    use cortex_core::session::SessionState;
+    use ferlo_core::session::SessionState;
     // Only an id the CLI reads as one, never as an option.
     resume_args(agent, id)?;
     let (file, there) = found(&files(app), agent, id)?;
@@ -390,7 +390,7 @@ pub(crate) fn may_continue(app: &AppHandle, agent: Agent, id: &str, folder: &str
             )
         });
     let now = crate::state::now_ms();
-    Some(cortex_core::transcripts::tidy::may_go_on(
+    Some(ferlo_core::transcripts::tidy::may_go_on(
         at_work,
         tidy::written_ms(&file, modified, agent, now),
         now,
@@ -731,7 +731,7 @@ fn tail(path: &Path, max: u64) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cortex_core::transcripts::Origin;
+    use ferlo_core::transcripts::Origin;
     use std::io::Write;
 
     fn scratch(name: &str) -> PathBuf {

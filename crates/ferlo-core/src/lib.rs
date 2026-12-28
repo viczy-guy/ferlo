@@ -1,4 +1,4 @@
-//! Cortex domain logic.
+//! Ferlo domain logic.
 //!
 //! Pure Rust: no I/O, no Tauri, no platform code. Everything here is driven by
 //! [`event::HookEvent`] values and plain timestamps, which keeps it fully

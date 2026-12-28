@@ -10,12 +10,12 @@ use crate::project::{existing, look, Git, DIFF};
 use crate::question::{self, Question};
 use crate::requests;
 use crate::state::now_ms;
-use cortex_core::notes::secrets::mask;
-use cortex_core::project::{Looked, Staged, State as Change};
-use cortex_core::pull::{self as core, About, Leak, Made, Order, People, Words};
-use cortex_core::requests::{Agent as Runs, Record, RunState};
-use cortex_core::transcripts::history::{Did, Entry};
-use cortex_core::transcripts::Agent;
+use ferlo_core::notes::secrets::mask;
+use ferlo_core::project::{Looked, Staged, State as Change};
+use ferlo_core::pull::{self as core, About, Leak, Made, Order, People, Words};
+use ferlo_core::requests::{Agent as Runs, Record, RunState};
+use ferlo_core::transcripts::history::{Did, Entry};
+use ferlo_core::transcripts::Agent;
 use serde::Serialize;
 use std::collections::{BTreeSet, HashMap};
 use std::io::{Read, Write};
@@ -33,7 +33,7 @@ use hub::*;
 use message::*;
 
 /// One of them went on: its [`View`].
-pub const EVENT: &str = "cortex://pull";
+pub const EVENT: &str = "ferlo://pull";
 /// A commit's hooks may run the project's tests; a push, too.
 const WORK: Duration = Duration::from_secs(15 * 60);
 /// Writing the texts, at most.

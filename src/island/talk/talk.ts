@@ -199,7 +199,7 @@ interface Talk {
   busy: number;
 }
 
-/** The turns the model gets with a new line, as Rust keeps them (`cortex_core::talk::chats::HISTORY`). */
+/** The turns the model gets with a new line, as Rust keeps them (`ferlo_core::talk::chats::HISTORY`). */
 const HISTORY = 10;
 /** The help's examples: a click puts one on the line. */
 const TRY = ["talk.try.cards", "talk.try.task", "talk.try.notes", "talk.try.organize"] as const;

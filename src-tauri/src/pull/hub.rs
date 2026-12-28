@@ -193,7 +193,7 @@ pub(super) fn who_sends(
 pub(super) fn people(hub: &Hub, query: &str) -> Result<People, String> {
     let gh = github::find_gh().ok_or(NO_GH)?;
     let (owner, name) = hub.repo.split_once('/').ok_or(GITHUB)?;
-    let words = cortex_core::people::find_words(query).unwrap_or_default();
+    let words = ferlo_core::people::find_words(query).unwrap_or_default();
     let fields = [
         format!("o={owner}"),
         format!("n={name}"),

@@ -1,7 +1,7 @@
 //! The Jira bot (#309): Ferlo starts Claude Code for one question, with the
 //! Atlassian connector of your Claude account, follows what it reads and
 //! answers it when it asks to change something: no, until you allow it on
-//! its card. What it may do is cortex-core's (`jira.rs`). The credentials
+//! its card. What it may do is ferlo-core's (`jira.rs`). The credentials
 //! Ferlo saw in what it read live in memory only (21/12, the alerts: where
 //! and what kind, never the value). Of your Jira two things are written to
 //! disk: the cards and pages you starred, their address, key and title, in
@@ -20,25 +20,25 @@ use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
-use cortex_core::attach::Attached;
-use cortex_core::diff::DiffLine;
-use cortex_core::jira::alerts::{self, Alert};
-use cortex_core::jira::doc::{self, Doc};
-use cortex_core::jira::favs::{self, Fav};
-use cortex_core::jira::past::{self, Past};
-use cortex_core::jira::{self as core, Change, Item, Run, State, MAX_ITEMS};
-use cortex_core::kept;
-use cortex_core::requests::{valid_model, CARD_WAIT_MS};
+use ferlo_core::attach::Attached;
+use ferlo_core::diff::DiffLine;
+use ferlo_core::jira::alerts::{self, Alert};
+use ferlo_core::jira::doc::{self, Doc};
+use ferlo_core::jira::favs::{self, Fav};
+use ferlo_core::jira::past::{self, Past};
+use ferlo_core::jira::{self as core, Change, Item, Run, State, MAX_ITEMS};
+use ferlo_core::kept;
+use ferlo_core::requests::{valid_model, CARD_WAIT_MS};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::requests::{self, join_within, skip_line, tail};
 
-const EVENT: &str = "cortex://jira";
+const EVENT: &str = "ferlo://jira";
 /// The cards and pages beside it (20/12).
-const DOCS_EVENT: &str = "cortex://jira-docs";
+const DOCS_EVENT: &str = "ferlo://jira-docs";
 /// The credentials it saw (21/12): the whole list, each time it changes.
-const ALERTS_EVENT: &str = "cortex://jira-alerts";
+const ALERTS_EVENT: &str = "ferlo://jira-alerts";
 /// Cards and pages kept for the panel, the oldest forgotten first.
 const MAX_DOCS: usize = 8;
 /// The model when none is picked: it reads and answers in a few seconds.
@@ -503,7 +503,7 @@ fn ask(
         (id, kept, conv, inner.warm.take(), message)
     };
     let nonce = format!("{:032x}", requests::random_u128());
-    let _ = first.send(cortex_core::attach::into_line(message, &loaded, &nonce));
+    let _ = first.send(ferlo_core::attach::into_line(message, &loaded, &nonce));
     drop(first);
     // Started ahead with another model or language, or gone: a new one.
     let warm = warm.and_then(|mut warm| {
@@ -1025,7 +1025,7 @@ pub fn jira_doc_change(
     let edit = doc::edit(doc, &title, &texts).map_err(|e| e.to_string())?;
     let mut ticket = String::new();
     if !preview {
-        ticket = cortex_core::requests::new_id(requests::random_u128());
+        ticket = ferlo_core::requests::new_id(requests::random_u128());
         inner.pending = Some((ticket.clone(), doc::doc_change(doc, &edit)));
     }
     let shown = alerts::masked_edit(edit);

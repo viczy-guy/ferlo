@@ -1,8 +1,8 @@
 //! Ferlo stopping by itself (#305): `crash.json` in its data folder, written
 //! as it goes, told at the next launch, gone once seen. What it holds is
-//! `cortex_core::crash`'s.
+//! `ferlo_core::crash`'s.
 
-use cortex_core::crash::{Crash, MAX_BYTES};
+use ferlo_core::crash::{Crash, MAX_BYTES};
 use std::path::{Path, PathBuf};
 
 const CRASH_FILE: &str = "crash.json";

@@ -5,11 +5,11 @@
 **A small island at the top of your screen that keeps an eye on your AI coding
 agents and your pull requests — on macOS, Windows and Linux.**
 
-Watch Claude Code at work, approve its permissions and answer its questions
-from the island, start Claude Code or the Codex there, and follow GitHub and
-Atlantis, without leaving what you are doing.
+Watch Claude Code and the Codex at work, approve what they ask, answer their
+questions, and ask Ferlo for the rest: tasks, notes, Jira, pull requests. All
+without leaving what you are doing.
 
-<img src="docs/releases/v0.12.0-island.png" width="520" alt="Ferlo's island open on Notices: tabs Notices, Agents, PRs and Atlantis with their counts; a pull request whose build failed, with its checks; Claude Code waiting; a review request">
+<img src="docs/releases/v0.13.0-home.png" width="640" alt="Ferlo's island open on Home: the side list with Tasks, Notes, the agents and the bots; the day's next task; what is running now, with one conversation waiting for an answer; pull requests; the music playing">
 
 </div>
 
@@ -22,21 +22,24 @@ Atlantis, without leaving what you are doing.
 
 ## What it does
 
-- **Notices, in line.** Each says who, what happened and where: an agent
-  finished, needs you or failed; a review request; a failed check; an Atlantis
-  plan. A number on the mascot counts what you have not seen.
+- **One island, your day in it.** Closed, it shows one thing at a time. A click
+  opens the conversation with Ferlo; another opens everything: Home, Tasks,
+  Notes, agents, pull requests, Atlantis, Jira, Cleanup and, on the Mac, Music.
+- **Ask in your words.** Ferlo makes and moves tasks, writes notes, finds a Jira
+  card or changes a setting from one sentence. What changes Jira, Confluence or
+  your notes waits for your **Allow**, on a card that shows it all.
 - **Approvals in words.** "Claude Code wants to run a command", in which
   folder, and what runs: Allow, Deny or Always, from the island.
 - **Every conversation.** The Claude Code and Codex conversations on this
-  computer, with their history; continue one in the island's terminal, or
-  start a new one from the island.
-- **GitHub from the island.** Review requests and change requests within
-  seconds, mentions, comments and assignments usually within a minute;
-  approve, request changes or reply as your account, through `gh`.
-- **Atlantis.** Where a pull request's plan stands and what it changes, by
-  project; Run plan, and Apply… after reading the exact comment it posts.
-- **Yours.** Twenty-one mascots with volume that follow the mouse and react to
-  a click, sounds you pick, English and Portuguese.
+  computer, step by step, beside the project's folders and code; edit a file,
+  open the terminal in the project, or create the pull request right there.
+- **GitHub and Atlantis.** Review requests, failed checks and comments within
+  seconds; approve or reply as your account, through `gh`; run a plan, and
+  apply it after reading the exact comment it posts.
+- **Your security notes.** What Claude Code never reads, never runs, or has to
+  ask first. They hold in its own hook, even with Ferlo closed.
+- **Yours.** Mascots that follow the mouse and react to a click, sounds you
+  pick, English and Portuguese.
 
 ## Why
 
@@ -68,7 +71,7 @@ Claude Code ──hooks──▶ cortex-hook (tiny Rust relay)
                            │
                  ┌─────────▼─────────┐
                  │  Ferlo (Tauri 2)  │
-                 │  cortex-core:     │
+                 │  ferlo-core:      │
                  │  sessions, diffs, │
                  │  approval queue   │
                  └─────────┬─────────┘
@@ -79,7 +82,7 @@ Claude Code ──hooks──▶ cortex-hook (tiny Rust relay)
 
 | Crate | Role |
 |---|---|
-| `crates/cortex-core` | Domain logic: events, session state machine, approvals, diff stats. Pure Rust, no Tauri, fully unit-tested. |
+| `crates/ferlo-core` | Domain logic: events, session state machine, approvals, diff stats. Pure Rust, no Tauri, fully unit-tested. |
 | `crates/cortex-hook` | The relay agents call on every hook event. Single static binary, exits instantly when the app is absent. |
 | `src-tauri` (`cortex-app`) | The Tauri shell: socket server, state, windows, OS integration. |
 | `src/` | The island UI: strict TypeScript, no business logic, minimal npm deps. |
@@ -87,8 +90,9 @@ Claude Code ──hooks──▶ cortex-hook (tiny Rust relay)
 Any agent can talk to Ferlo: send newline-terminated JSON with a `cortex_agent`
 field to the socket. See [docs/PROTOCOL.md](docs/PROTOCOL.md).
 
-The code keeps the project's first name, Cortex: the crates, the relay
-(`cortex-hook`), the repository and the `CORTEX_*` variables.
+Ferlo was called Cortex until 0.10. What an installed copy is known by keeps
+that name, so an update never loses anything: `cortex-app`, the relay
+(`cortex-hook`), the data folder and the `CORTEX_*` variables ([why](docs/SPEC.md)).
 
 ## Build from source
 
@@ -96,7 +100,7 @@ Requirements: [Rust](https://rustup.rs) stable, Node 22.18+.
 
 ```bash
 git clone https://github.com/viczy-guy/ferlo.git
-cd cortex
+cd ferlo
 npm ci
 npm run tauri dev
 ```

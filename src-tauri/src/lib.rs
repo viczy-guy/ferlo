@@ -49,8 +49,8 @@ mod windows;
 
 use std::sync::Mutex;
 
-use cortex_core::autostart::OpeningScreen;
-use cortex_core::placement::CENTER;
+use ferlo_core::autostart::OpeningScreen;
+use ferlo_core::placement::CENTER;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use question::Question;
@@ -87,7 +87,7 @@ fn respond(
 
 /// The Always rules currently in force.
 #[tauri::command]
-fn rules_list(state: State<'_, AppState>) -> Vec<cortex_core::AlwaysRule> {
+fn rules_list(state: State<'_, AppState>) -> Vec<ferlo_core::AlwaysRule> {
     state.rules()
 }
 
@@ -96,7 +96,7 @@ fn rules_list(state: State<'_, AppState>) -> Vec<cortex_core::AlwaysRule> {
 fn rule_remove(
     app: AppHandle,
     state: State<'_, AppState>,
-    rule: cortex_core::AlwaysRule,
+    rule: ferlo_core::AlwaysRule,
 ) -> Result<(), String> {
     let removed = state.remove_rule(&rule);
     server::emit_rules(&app);
@@ -123,7 +123,7 @@ fn answer(
     app: AppHandle,
     state: State<'_, AppState>,
     request_id: String,
-    answers: cortex_core::Answers,
+    answers: ferlo_core::Answers,
 ) {
     if state.answer(&request_id, answers) {
         server::emit_state(&app);
@@ -202,7 +202,7 @@ pub fn run() {
     // The app's version, which a local build sets over the crate's.
     crash::watch(context.package_info().version.to_string());
     if server::already_served() {
-        eprintln!("cortex: another copy is already running; this one quits");
+        eprintln!("ferlo: another copy is already running; this one quits");
         return;
     }
     // After that check: a folder is not renamed under a running copy.
@@ -219,15 +219,15 @@ pub fn run() {
     // version; who never picked another moves to it once, saved below too,
     // whatever the version: the island reads the file again.
     let new_install = prefs.mascot.is_none()
-        && cortex_core::autostart::is_first_launch(
+        && ferlo_core::autostart::is_first_launch(
             prefs.last_version.as_deref(),
             prefs.launch_at_login,
         );
     if new_install {
-        prefs.mascot = Some(cortex_core::prefs::NEW_INSTALL_MASCOT.into());
+        prefs.mascot = Some(ferlo_core::prefs::NEW_INSTALL_MASCOT.into());
     }
     let cube_owed = prefs.mascot_cube.is_none();
-    cortex_core::prefs::move_to_cube(&mut prefs);
+    ferlo_core::prefs::move_to_cube(&mut prefs);
     let island = prefs::IslandPrefs::from(&prefs);
     gaze::set_lively(&prefs);
     let (last_version, launch_at_login) = (prefs.last_version.clone(), prefs.launch_at_login);
@@ -504,13 +504,13 @@ pub fn run() {
 
             #[cfg(target_os = "macos")]
             if let Err(err) = macos::make_island_panel(&handle) {
-                eprintln!("cortex: panel setup failed, plain window fallback: {err}");
+                eprintln!("ferlo: panel setup failed, plain window fallback: {err}");
             }
             #[cfg(target_os = "macos")]
             macos::island_at_screen_rate(&handle);
             #[cfg(target_os = "macos")]
             if let Err(err) = macos::add_menu_bar_item(&handle, &island.language) {
-                eprintln!("cortex: menu-bar item failed: {err}");
+                eprintln!("ferlo: menu-bar item failed: {err}");
             }
 
             displays::watch(&handle);
@@ -542,28 +542,25 @@ pub fn run() {
             // setting, and every launch would look like a new install.
             let prefs_valid = prefs::load_valid().is_some();
             let mut first_launch = prefs_valid
-                && cortex_core::autostart::is_first_launch(
-                    last_version.as_deref(),
-                    launch_at_login,
-                );
+                && ferlo_core::autostart::is_first_launch(last_version.as_deref(), launch_at_login);
             if (last_version.as_deref() != Some(version.as_str()) || cube_owed) && prefs_valid {
                 let saved = version.clone();
                 if let Err(err) = prefs::update(|p| {
                     p.last_version = Some(saved);
                     if new_install && p.mascot.is_none() {
-                        p.mascot = Some(cortex_core::prefs::NEW_INSTALL_MASCOT.into());
+                        p.mascot = Some(ferlo_core::prefs::NEW_INSTALL_MASCOT.into());
                     }
-                    cortex_core::prefs::move_to_cube(p);
+                    ferlo_core::prefs::move_to_cube(p);
                 }) {
-                    eprintln!("cortex: {err}");
+                    eprintln!("ferlo: {err}");
                     // Unsaved, every launch would be the first one.
                     first_launch = false;
                 }
             }
-            let screen = cortex_core::autostart::opening_screen(
-                std::env::args().any(|a| a == cortex_core::autostart::AUTOSTART_ARG),
+            let screen = ferlo_core::autostart::opening_screen(
+                std::env::args().any(|a| a == ferlo_core::autostart::AUTOSTART_ARG),
                 recovered_recently(),
-                cortex_core::autostart::was_updated(
+                ferlo_core::autostart::was_updated(
                     last_version.as_deref(),
                     launch_at_login,
                     &version,
@@ -578,14 +575,14 @@ pub fn run() {
                 OpeningScreen::Welcome => open_splash(&handle, first_launch.then_some("new")),
                 OpeningScreen::Updated => open_splash(
                     &handle,
-                    Some(&cortex_core::autostart::updated_query(
+                    Some(&ferlo_core::autostart::updated_query(
                         last_version.as_deref(),
                     )),
                 ),
                 OpeningScreen::Nothing => Ok(()),
             };
             if let Err(err) = opened {
-                eprintln!("cortex: opening screen failed: {err}");
+                eprintln!("ferlo: opening screen failed: {err}");
                 reveal_island(&handle);
             }
             // A GPU process that hangs while the system is busy (just after an
@@ -595,7 +592,7 @@ pub fn run() {
 
             // Keep the relay at a stable path so installed hooks survive updates.
             if let Err(err) = hooks::ensure_hook_binary() {
-                eprintln!("cortex: relay not installed to its stable path: {err}");
+                eprintln!("ferlo: relay not installed to its stable path: {err}");
             }
 
             // The hook endpoint, served again when it stops (decision 51).
@@ -620,7 +617,7 @@ pub fn run() {
             Ok(())
         })
         .build(context)
-        .expect("error while building Cortex")
+        .expect("error while building Ferlo")
         .run(|app, event| {
             // Requests asked from the island, and the terminal, end with
             // Ferlo (ADR 0006).

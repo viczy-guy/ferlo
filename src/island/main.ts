@@ -167,7 +167,7 @@ import { endMeet, meetDrawn, meeting, startMeet } from "./tour/meet";
 import { endTour, startTour, tourDrawn, touring } from "./tour/tour";
 import { setTour } from "../settings/state";
 
-/** The open island as it comes: `OPEN_SIZE` in cortex-core's placement. */
+/** The open island as it comes: `OPEN_SIZE` in ferlo-core's placement. */
 const OPEN_SIZE: [number, number] = [660, 600];
 /** The open island's padding above and below what it holds (side.css). */
 const OPEN_PADDING = 24;
@@ -175,7 +175,7 @@ const OPEN_PADDING = 24;
 const PANEL_W = 460;
 /** By how much, in the section shown: 0 while none is open. */
 let panelWide = 0;
-/** `MAX_OPEN` in cortex-core's placement: the grip drags it this large at most, the screen first. */
+/** `MAX_OPEN` in ferlo-core's placement: the grip drags it this large at most, the screen first. */
 const MAX_OPEN = 1600;
 /** The open island's size, as its grip left it (#221) or as it comes. */
 let openSize: [number, number] = OPEN_SIZE;
@@ -2543,7 +2543,7 @@ function fitTalk(field: HTMLTextAreaElement | HTMLInputElement): void {
   if (field instanceof HTMLTextAreaElement) field.rows = Math.min(4, Math.max(1, field.value.split("\n").length + Math.floor(field.value.length / 60)));
 }
 
-/** The agents told to the model with a line, as `cortex_core::talk::MAX_AROUND`. */
+/** The agents told to the model with a line, as `ferlo_core::talk::MAX_AROUND`. */
 const AROUND = 16;
 /** What the line under the pointer does besides asking an agent (20/12). */
 const talkActions: TalkActions = {
@@ -3772,7 +3772,7 @@ async function fitWindow(size: Size): Promise<void> {
  * only when held and let go.
  */
 const WINDOWS = /Windows/.test(navigator.userAgent);
-/** On macOS the page keeps its width and its place on the screen, whatever the window's size (23/12, `page_origin` in cortex-core): `innerWidth` is not the window's. */
+/** On macOS the page keeps its width and its place on the screen, whatever the window's size (23/12, `page_origin` in ferlo-core): `innerWidth` is not the window's. */
 const MAC = /Mac/.test(navigator.userAgent);
 /** On Windows the asks run one after the other: one that hides the island first is never overtaken. */
 let fits: Promise<void> = Promise.resolve();

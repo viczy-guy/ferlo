@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use cortex_core::guides::{guides_from_json, guides_to_json, with_guide, Guide, MAX_GUIDES_BYTES};
+use ferlo_core::guides::{guides_from_json, guides_to_json, with_guide, Guide, MAX_GUIDES_BYTES};
 
 fn path() -> Result<PathBuf, String> {
     Ok(crate::hooks::data_dir()?.join("guides.json"))
@@ -70,7 +70,7 @@ mod tests {
 
     #[test]
     fn a_guide_is_saved_changed_and_removed_in_ferlos_own_file() {
-        let dir = std::env::temp_dir().join(format!("cortex-guides-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("ferlo-guides-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let file = dir.join("guides.json");
         assert!(read_at(&file).unwrap().is_empty());
@@ -104,7 +104,7 @@ mod tests {
 
     #[test]
     fn a_guides_file_of_another_version_or_too_big_is_never_written_over() {
-        let dir = std::env::temp_dir().join(format!("cortex-guides-kept-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("ferlo-guides-kept-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("guides.json");

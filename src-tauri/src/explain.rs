@@ -7,9 +7,9 @@
 use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
-use cortex_core::atlantis::Plan;
-use cortex_core::explain::{self as core, Explanation};
-use cortex_core::github::PullRequest;
+use ferlo_core::atlantis::Plan;
+use ferlo_core::explain::{self as core, Explanation};
+use ferlo_core::github::PullRequest;
 use tauri::{AppHandle, Manager};
 
 use crate::github::GithubState;
@@ -138,16 +138,16 @@ pub(crate) fn run_with_files(
     claude: &std::path::Path,
     args: &[String],
     prompt: &str,
-    files: &[cortex_core::attach::Loaded],
+    files: &[ferlo_core::attach::Loaded],
     wait: Duration,
 ) -> Result<(String, String), String> {
     if files.is_empty() {
         return run_in_empty_folder(app, key, claude, args, prompt, wait);
     }
     let nonce = format!("{:032x}", requests::random_u128());
-    let (args, input) = cortex_core::attach::streamed(args, prompt, files, &nonce);
+    let (args, input) = ferlo_core::attach::streamed(args, prompt, files, &nonce);
     let (output, said) = run_in_empty_folder(app, key, claude, &args, &input, wait)?;
-    Ok((cortex_core::attach::answer_line(&output).to_owned(), said))
+    Ok((ferlo_core::attach::answer_line(&output).to_owned(), said))
 }
 
 /// A new one, yours only; whoever asked for it removes it.

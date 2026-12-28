@@ -2,7 +2,7 @@
  * Atlantis, live (#173): the sign on the island (Atlantis's round icon, a
  * ring turning around it while runs go, and how many) and the Atlantis tab,
  * one card per pull request with its five steps. The facts come from
- * `cortex_core`; only the words and the clock are made here.
+ * `ferlo_core`; only the words and the clock are made here.
  */
 
 import { button, el } from "../../shared/dom";

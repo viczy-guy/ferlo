@@ -10,7 +10,7 @@ import { api, type Attached } from "../../shared/ipc";
 import { keepFocus } from "../history/history";
 import { putIn } from "../box/typed";
 
-/** As in Rust (`cortex_core::attach`). */
+/** As in Rust (`ferlo_core::attach`). */
 const MAX_FILES = 5;
 const MAX_BYTES = 10 * 1024 * 1024;
 /** A picture past these goes smaller: the models take no more. */

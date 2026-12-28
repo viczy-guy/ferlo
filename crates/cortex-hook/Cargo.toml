@@ -1,6 +1,6 @@
 [package]
 name = "cortex-hook"
-description = "Tiny relay between agent hooks and the Cortex app. Exits instantly when the app is not running — it never blocks the agent."
+description = "Tiny relay between agent hooks and the Ferlo app. Exits instantly when the app is not running — it never blocks the agent."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -14,5 +14,5 @@ path = "src/main.rs"
 
 [dependencies]
 # Ferlo's own crate, for the protection's notes (#14): no dependency beyond the workspace's.
-cortex-core = { path = "../cortex-core" }
+ferlo-core = { path = "../ferlo-core" }
 serde_json = { workspace = true }

@@ -18,14 +18,14 @@
 use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
-use cortex_core::attach::Attached;
-use cortex_core::kept::{self, Kept};
-use cortex_core::notes::bot::{self as core, DiffLine, Route};
-use cortex_core::notes::markdown::Doc;
-use cortex_core::notes::ops::Op;
-use cortex_core::notes::secrets;
-use cortex_core::notes::tags::{self, Way};
-use cortex_core::requests::valid_model;
+use ferlo_core::attach::Attached;
+use ferlo_core::kept::{self, Kept};
+use ferlo_core::notes::bot::{self as core, DiffLine, Route};
+use ferlo_core::notes::markdown::Doc;
+use ferlo_core::notes::ops::Op;
+use ferlo_core::notes::secrets;
+use ferlo_core::notes::tags::{self, Way};
+use ferlo_core::requests::valid_model;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager};
@@ -33,7 +33,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use super::{gather, Ref};
 use crate::requests;
 
-const EVENT: &str = "cortex://obsbot";
+const EVENT: &str = "ferlo://obsbot";
 /// One answer, at most: it is killed beyond.
 const WAIT: Duration = Duration::from_secs(3 * 60);
 /// Questions kept of one conversation: its last ones.
@@ -56,7 +56,7 @@ pub enum Run {
     Failed,
 }
 
-/// What was asked, as `cortex_core::notes::bot::Route` read it.
+/// What was asked, as `ferlo_core::notes::bot::Route` read it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
@@ -984,7 +984,7 @@ fn propose(
     let hidden = super::hidden()?;
     if notes
         .iter()
-        .any(|(at, _, _)| cortex_core::notes::in_hidden(&at.path, &hidden))
+        .any(|(at, _, _)| ferlo_core::notes::in_hidden(&at.path, &hidden))
     {
         return Err(super::HIDDEN.into());
     }
@@ -1134,7 +1134,7 @@ fn answer(
     model: &str,
     review: bool,
     vault: u64,
-    files: &[cortex_core::attach::Loaded],
+    files: &[ferlo_core::attach::Loaded],
 ) -> Result<Answered, String> {
     // Once more where it leaves: a credential in a note's text or name never
     // goes, nor a note of a folder hidden meanwhile.
@@ -1160,7 +1160,7 @@ fn answer(
         let hidden = super::hidden()?;
         if notes
             .iter()
-            .any(|(at, _, _)| cortex_core::notes::in_hidden(&at.path, &hidden))
+            .any(|(at, _, _)| ferlo_core::notes::in_hidden(&at.path, &hidden))
         {
             return Err(super::HIDDEN.into());
         }

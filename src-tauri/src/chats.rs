@@ -1,6 +1,6 @@
 //! The bots' conversations on disk (23/12): a file for each in Ferlo's own
 //! folder, readable by you only, a masked copy of what is in memory
-//! (`cortex_core::kept`). Read once when Ferlo opens, written whole when a
+//! (`ferlo_core::kept`). Read once when Ferlo opens, written whole when a
 //! conversation changes. And Settings' part: how long the conversations
 //! stay, Ferlo's own too (`talk.rs`), and deleting them all.
 
@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use cortex_core::kept::{self, DAYS, DEFAULT_DAYS, MAX_BYTES};
+use ferlo_core::kept::{self, DAYS, DEFAULT_DAYS, MAX_BYTES};
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -17,7 +17,7 @@ use crate::state::now_ms;
 pub(crate) const JIRA: &str = "jira-chats.json";
 pub(crate) const NOTES: &str = "notes-chats.json";
 /// They were all deleted: the island forgets the ones it holds.
-const CLEARED_EVENT: &str = "cortex://chats-cleared";
+const CLEARED_EVENT: &str = "ferlo://chats-cleared";
 
 /// One write at a time, and the files that could not be read: never written
 /// over, until they are all deleted.
@@ -41,7 +41,7 @@ fn load_at(path: &Path) -> Vec<Value> {
         Err(e) => Err(e.to_string()),
     };
     read.unwrap_or_else(|error| {
-        eprintln!("cortex: {}: {error}", path.display());
+        eprintln!("ferlo: {}: {error}", path.display());
         FILES
             .lock()
             .expect("chats poisoned")
@@ -52,7 +52,7 @@ fn load_at(path: &Path) -> Vec<Value> {
 
 /// Some of what `file` has could not be read: not written over either.
 pub(crate) fn leave(file: &str) {
-    eprintln!("cortex: {file}: a conversation cannot be read");
+    eprintln!("ferlo: {file}: a conversation cannot be read");
     if let Ok(dir) = crate::hooks::data_dir() {
         FILES.lock().expect("chats poisoned").insert(dir.join(file));
     }
@@ -83,7 +83,7 @@ pub(crate) fn save(file: &'static str, now: impl FnOnce() -> Vec<Value> + Send +
         let saved = crate::hooks::data_dir().and_then(|dir| save_at(&dir.join(file), now));
         wrote(file, saved.is_ok());
         if let Err(error) = saved {
-            eprintln!("cortex: cannot keep {file}: {error}");
+            eprintln!("ferlo: cannot keep {file}: {error}");
         }
     });
 }
@@ -98,7 +98,7 @@ pub(crate) fn drop_now(file: &str) {
         Ok(())
     });
     if let Err(error) = gone {
-        eprintln!("cortex: cannot delete {file}: {error}");
+        eprintln!("ferlo: cannot delete {file}: {error}");
     }
 }
 

@@ -71,7 +71,7 @@ interface Live {
 const all: Live[] = [];
 let picked: Mascot = "cube";
 const calm = (): boolean => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-// The same spreads as the island's eyes (cortex-core/src/gaze.rs).
+// The same spreads as the island's eyes (ferlo-core/src/gaze.rs).
 const SPREAD_X = 260;
 const SPREAD_Y = 200;
 const NEAR = 120;

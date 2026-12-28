@@ -1,6 +1,6 @@
 /**
  * How wide the open island's sidebar is (`SIDE_WIDTH`, `SIDE_BOUNDS` in
- * cortex-core's placement). Plain logic, checked by `scripts/check-side.mjs`.
+ * ferlo-core's placement). Plain logic, checked by `scripts/check-side.mjs`.
  */
 
 export const SIDE_MIN = 46;

@@ -6,7 +6,7 @@ use crate::{
     github::{self, GhError, GithubState},
     review::Writing,
 };
-use cortex_core::{
+use ferlo_core::{
     reply::{self, Place},
     suggestion::clean_text,
 };
@@ -45,7 +45,7 @@ static QUEUE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 /// Tells the island where a reply is: Undo is open from `held` until
 /// `until_ms` (its clock's time), and too late from `sending`. The island's
 /// countdown only shows it.
-pub const REPLY_EVENT: &str = "cortex://reply";
+pub const REPLY_EVENT: &str = "ferlo://reply";
 
 #[derive(Clone, Serialize)]
 struct Told {

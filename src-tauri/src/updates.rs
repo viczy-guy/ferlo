@@ -12,10 +12,10 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_updater::{Error, RemoteRelease, Update, UpdaterBuilder, UpdaterExt};
 use tokio::sync::Notify;
 
-pub const UPDATES_EVENT: &str = "cortex://updates";
+pub const UPDATES_EVENT: &str = "ferlo://updates";
 /// Updating now would stop the island's conversations, or close its
 /// Terminal: the island asks first, whichever window was clicked (#265).
-pub const UPDATE_ASK_EVENT: &str = "cortex://update-ask";
+pub const UPDATE_ASK_EVENT: &str = "ferlo://update-ask";
 /// While it waits for them, how often it looks whether they ended.
 const WAIT_EVERY: Duration = Duration::from_secs(1);
 /// The install's refusals, which the update screen words (#265): something
@@ -41,7 +41,7 @@ const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(15 * 60);
 /// moves: `releases/latest` never names a pre-release (ADR 0004, 27/12).
 const TEST_MANIFEST: &str =
     "https://github.com/viczy-guy/ferlo/releases/download/test-channel/latest.json";
-/// The largest package Cortex takes: the Linux AppImage is ~82 MB (#72).
+/// The largest package Ferlo takes: the Linux AppImage is ~82 MB (#72).
 const MAX_PACKAGE_BYTES: u64 = 256 * 1024 * 1024;
 /// The verified package waits for the click here, in the data folder, not
 /// in memory: days of an 82 MB buffer otherwise (#72).
@@ -380,7 +380,7 @@ async fn wait_for_conversations(app: AppHandle, turn: u64, named: HashSet<u64>) 
             shells,
         };
         if let Err(err) = start(&app, &state, Some(turn), accepted) {
-            eprintln!("cortex: update after the conversations: {err}");
+            eprintln!("ferlo: update after the conversations: {err}");
         }
         return;
     }
@@ -452,7 +452,7 @@ pub async fn updates_install(
     };
     if let Err((keep, err)) = result {
         let message = format!("Update failed: {err}");
-        eprintln!("cortex: {message}");
+        eprintln!("ferlo: {message}");
         // The updater hid every window just before starting the installer,
         // which did not start (a declined admin prompt).
         #[cfg(windows)]
@@ -546,7 +546,7 @@ pub async fn checker(app: AppHandle) {
                     }
                     Ok(None) => inner.status.state = "idle",
                     Err(message) => {
-                        eprintln!("cortex: {message}");
+                        eprintln!("ferlo: {message}");
                         inner.status.state = "error";
                         inner.status.version = None;
                         inner.status.message = Some(message);
@@ -755,7 +755,7 @@ mod tests {
 
     fn temp(label: &str) -> PathBuf {
         std::env::temp_dir()
-            .join(format!("cortex-update-{label}-{}", std::process::id()))
+            .join(format!("ferlo-update-{label}-{}", std::process::id()))
             .join(PACKAGE_FILE)
     }
 

@@ -15,11 +15,11 @@ use std::sync::{Mutex, OnceLock};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use cortex_core::requests::{
+use ferlo_core::requests::{
     self as core, Agent, Chat, ClaudeCatalog, Last, Mode, ModelInfo, Record, Review, ReviewState,
     Reviewer, RunState, Saved, Start, Update, MAX_CHATS, MAX_RUNNING, MAX_WAITING,
 };
-use cortex_core::transcripts::history::{Writing, WritingNow};
+use ferlo_core::transcripts::history::{Writing, WritingNow};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -36,13 +36,13 @@ pub(crate) use locate::*;
 pub(crate) use review::*;
 pub(crate) use run::*;
 
-pub const REQUESTS_EVENT: &str = "cortex://requests";
+pub const REQUESTS_EVENT: &str = "ferlo://requests";
 /// A request ended: the island says so (a green or a red notice).
-pub const DONE_EVENT: &str = "cortex://request-done";
+pub const DONE_EVENT: &str = "ferlo://request-done";
 /// A request's card waited 9 minutes for nobody: the island says so in amber.
-pub const UNANSWERED_EVENT: &str = "cortex://request-unanswered";
+pub const UNANSWERED_EVENT: &str = "ferlo://request-unanswered";
 /// The mini reviewer found something: the island says so.
-pub const REVIEW_EVENT: &str = "cortex://request-review";
+pub const REVIEW_EVENT: &str = "ferlo://request-review";
 /// The reviewer's run, at most: it is killed beyond.
 const REVIEW_WAIT: Duration = Duration::from_secs(5 * 60);
 
@@ -142,10 +142,10 @@ struct Job {
 }
 
 /// The transcripts' name for a request's agent.
-fn known(agent: Agent) -> cortex_core::transcripts::Agent {
+fn known(agent: Agent) -> ferlo_core::transcripts::Agent {
     match agent {
-        Agent::ClaudeCode => cortex_core::transcripts::Agent::Claude,
-        Agent::Codex => cortex_core::transcripts::Agent::Codex,
+        Agent::ClaudeCode => ferlo_core::transcripts::Agent::Claude,
+        Agent::Codex => ferlo_core::transcripts::Agent::Codex,
     }
 }
 
@@ -211,7 +211,7 @@ impl RequestsState {
     /// conversation of that session: none starts while it runs.
     pub(crate) fn unless_answering<T>(
         &self,
-        agent: cortex_core::transcripts::Agent,
+        agent: ferlo_core::transcripts::Agent,
         session: &str,
         then: impl FnOnce() -> T,
     ) -> Option<T> {
@@ -416,7 +416,7 @@ fn persist(saved: &Saved) {
             .map_err(|e| e.to_string())
     });
     if let Err(error) = written {
-        eprintln!("cortex: requests not saved: {error}");
+        eprintln!("ferlo: requests not saved: {error}");
     }
 }
 
@@ -461,7 +461,7 @@ pub fn requests_start(
     prompt: String,
     typed: Option<String>,
     resume: Option<String>,
-    files: Option<Vec<cortex_core::attach::Attached>>,
+    files: Option<Vec<ferlo_core::attach::Attached>>,
 ) -> Result<String, String> {
     let agent = Agent::parse(&agent).ok_or(INVALID)?;
     if !core::valid_model(&model) || !core::valid_effort(&effort) || !mode.fits(agent) {
@@ -543,7 +543,7 @@ pub fn requests_start(
             .find(|r| Some(r.chat_id()) == chat.as_deref())
             .is_some_and(|r| r.only_reads);
         let guides = guides.as_deref();
-        let (reads, own) = cortex_core::guides::own_way(first, agent.id(), guides, read);
+        let (reads, own) = ferlo_core::guides::own_way(first, agent.id(), guides, read);
         let last = &mut inner.saved.last;
         last.remember(agent, &model, mode, &effort);
         last.folder = Some(folder.clone());
@@ -580,8 +580,8 @@ pub fn requests_start(
             outside,
             pushes: typed
                 .as_deref()
-                .is_some_and(cortex_core::pull::speaks_of_push),
-            pull: typed.filter(|t| cortex_core::pull::asks(t).is_some()),
+                .is_some_and(ferlo_core::pull::speaks_of_push),
+            pull: typed.filter(|t| ferlo_core::pull::asks(t).is_some()),
             files,
         });
         persist(&inner.saved);
@@ -833,7 +833,7 @@ pub fn dev_ask(app: &AppHandle) {
                 None,
             )
         });
-        eprintln!("cortex: dev ask: {started:?}");
+        eprintln!("ferlo: dev ask: {started:?}");
     });
 }
 
@@ -938,7 +938,7 @@ mod tests {
 
     #[test]
     fn a_folder_is_an_existing_absolute_folder() {
-        let dir = std::env::temp_dir().join(format!("cortex-requests-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("ferlo-requests-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let canonical = folder_of(dir.to_str().unwrap()).unwrap();
         assert!(Path::new(&canonical).is_absolute());
@@ -957,7 +957,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn a_folder_windows_would_read_as_another_is_refused() {
-        let dir = std::env::temp_dir().join(format!("cortex-dots-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("ferlo-dots-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         // Only a `\\?\` path names it: plain, Windows drops its dot and finds the file.
         let dotted = std::fs::canonicalize(&dir).unwrap().join("setup.");

@@ -3,14 +3,14 @@
 //! the screen is locked and how long the mouse and the keyboard rested. The
 //! island hears only when that changes, and asks once at launch.
 
-use cortex_core::away::{Presence, System, TICK_SECS};
+use ferlo_core::away::{Presence, System, TICK_SECS};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::github::GithubState;
 
-pub const AWAY_EVENT: &str = "cortex://away";
+pub const AWAY_EVENT: &str = "ferlo://away";
 static AWAY: AtomicBool = AtomicBool::new(false);
 
 /// Whether nobody is looking now: the island asks at launch, in case the
@@ -22,10 +22,10 @@ pub fn away_now() -> bool {
 
 pub fn spawn(app: AppHandle) {
     let started = std::thread::Builder::new()
-        .name("cortex-away".into())
+        .name("ferlo-away".into())
         .spawn(move || watch(&app));
     if let Err(err) = started {
-        eprintln!("cortex: the island will not know when nobody is looking: {err}");
+        eprintln!("ferlo: the island will not know when nobody is looking: {err}");
     }
 }
 

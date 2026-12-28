@@ -27,7 +27,7 @@ const SECTIONS = { today: "convs.today", yesterday: "convs.yesterday", week: "co
 type Day = keyof typeof SECTIONS;
 /** Moved to the Trash only this long after it was confirmed: Undo until then. */
 const UNDO_MS = 5000;
-/** Sent to Rust this many at a time, as it takes them (`cortex_core::transcripts::tidy::MAX_TRASHED`). */
+/** Sent to Rust this many at a time, as it takes them (`ferlo_core::transcripts::tidy::MAX_TRASHED`). */
 const MAX_TRASHED = 100;
 type Named = Pick<ConversationListed, "agent" | "id">;
 

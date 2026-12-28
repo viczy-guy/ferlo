@@ -8,7 +8,7 @@
 
 use serde_json::{json, Map, Value};
 
-/// How Cortex recognizes its own hook entries in a settings file.
+/// How Ferlo recognizes its own hook entries in a settings file.
 const MARKER: &str = "cortex-hook";
 
 /// Seconds. Non-blocking events return in milliseconds; this is a safety net.
@@ -154,7 +154,7 @@ pub fn request_settings(relay: &str, request: &str, ultracode: bool) -> Value {
     }
 }
 
-/// Return `settings` with Cortex hooks merged in.
+/// Return `settings` with Ferlo hooks merged in.
 pub fn install(settings: &Value, hook_command: &str) -> Result<Value, MergeError> {
     let mut root = settings
         .as_object()
@@ -184,7 +184,7 @@ pub fn install(settings: &Value, hook_command: &str) -> Result<Value, MergeError
     Ok(Value::Object(root))
 }
 
-/// Return `settings` with every Cortex hook entry removed. Groups and events
+/// Return `settings` with every Ferlo hook entry removed. Groups and events
 /// left empty by the removal are dropped; everything else is untouched.
 pub fn uninstall(settings: &Value) -> Result<Value, MergeError> {
     let mut root = settings
@@ -275,7 +275,7 @@ fn is_ours(entry: &Value) -> bool {
     name == Some(MARKER) || name.and_then(|n| n.strip_suffix(".exe")) == Some(MARKER)
 }
 
-/// Point an existing Cortex entry at the current command. Returns `false`
+/// Point an existing Ferlo entry at the current command. Returns `false`
 /// when there is none.
 fn update_existing(groups: &mut [Value], hook_command: &str, timeout: u64) -> bool {
     let mut found = false;

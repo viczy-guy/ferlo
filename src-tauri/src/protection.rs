@@ -5,14 +5,14 @@
 //! never only by a page; what protects more is written at once.
 
 use crate::question::{self, Question};
-use cortex_core::protection::{self as core, Blocked, Once, Protection};
+use ferlo_core::protection::{self as core, Blocked, Once, Protection};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use tauri::AppHandle;
 
 /// A block the relay marked came: the island reads the log again.
-pub const EVENT: &str = "cortex://protection";
+pub const EVENT: &str = "ferlo://protection";
 /// And the way out: nothing in Ferlo writes over it.
 const NOT_OURS: &str = "The security notes were changed outside Ferlo, so nothing in them is enforced. Delete ferlo-protection.json from Ferlo's data folder and write them again.";
 const CHANGED: &str = "The security notes changed meanwhile. Look again.";
@@ -234,7 +234,7 @@ fn write_once(folder: &Path, once: &Once, now_ms: u64) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cortex_core::protection::Kind;
+    use ferlo_core::protection::Kind;
 
     fn temp(label: &str) -> PathBuf {
         let dir =
@@ -304,7 +304,7 @@ mod tests {
             tool: "Bash".into(),
             detail: "cat .env".into(),
             cut: false,
-            why: cortex_core::protection::Why::Kind(Kind::Secrets),
+            why: ferlo_core::protection::Why::Kind(Kind::Secrets),
             note: None,
             digest: "0123456789abcdef".into(),
         };

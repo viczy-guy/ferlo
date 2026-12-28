@@ -1,7 +1,7 @@
 /**
  * The mascots' drawings (#193): a few shapes each on a 40×24 grid, and which
  * of them make the face (#254). Data only, no DOM: `scripts/check-mascots.mjs`
- * reads it. Must match `MASCOTS` in `cortex-core/src/prefs.rs`.
+ * reads it. Must match `MASCOTS` in `ferlo-core/src/prefs.rs`.
  */
 
 export const MASCOTS = [

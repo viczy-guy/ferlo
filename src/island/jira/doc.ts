@@ -32,7 +32,7 @@ const MAX_TITLE = 255;
 const READ_WPM = 200;
 /** Texts drawn as they would be, kept until there are more. */
 const MAX_DRAWN = 40;
-/** What Rust puts in place of a credential's value (`cortex_core::notes::secrets::MASK`). */
+/** What Rust puts in place of a credential's value (`ferlo_core::notes::secrets::MASK`). */
 const MASK = "••••••••";
 const masks = new WeakMap<JiraDoc, boolean>();
 /** Its title or text still holds a credential, shown masked: never edited from here, "Já troquei" or not (`alerts::editable`). */

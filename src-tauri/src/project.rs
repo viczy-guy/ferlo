@@ -5,9 +5,9 @@
 //! Git is only asked, on your click or when the agent stops: nothing watches
 //! the folder. A file is written only on your "Save".
 
-use cortex_core::project::{self, Looked, State, Tree};
-use cortex_core::transcripts::history::Hunk;
-use cortex_core::transcripts::Agent;
+use ferlo_core::project::{self, Looked, State, Tree};
+use ferlo_core::transcripts::history::Hunk;
+use ferlo_core::transcripts::Agent;
 use serde::Serialize;
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Write};
@@ -413,7 +413,7 @@ pub(crate) fn find_git() -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cortex_core::project::Staged;
+    use ferlo_core::project::Staged;
 
     /// A folder of its own, gone when the test ends.
     struct Scratch(PathBuf);

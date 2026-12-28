@@ -251,7 +251,7 @@ pub(super) fn leaked(job: &mut Job, git: &Git, found: Vec<Leak>) -> Result<(), F
 pub(super) fn change_of(
     folder: &Path,
     git: &Git,
-    files: &[cortex_core::project::Changed],
+    files: &[ferlo_core::project::Changed],
     fine: &[(String, String)],
 ) -> Result<(String, Vec<Leak>), Failed> {
     let (new, old): (Vec<_>, Vec<_>) = files.iter().partition(|f| f.state == Change::New);

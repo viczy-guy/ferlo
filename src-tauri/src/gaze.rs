@@ -5,16 +5,16 @@
 //! nap). On macOS a locked screen pauses it all: any repaint of a locked
 //! island keeps WebKit busy until unlock (#51).
 
-use cortex_core::gaze::{gaze, Gaze, STEPS_X, STEPS_Y};
-use cortex_core::placement::page_origin;
-use cortex_core::prefs::Prefs;
+use ferlo_core::gaze::{gaze, Gaze, STEPS_X, STEPS_Y};
+use ferlo_core::placement::page_origin;
+use ferlo_core::prefs::Prefs;
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 
-pub const GAZE_EVENT: &str = "cortex://gaze";
+pub const GAZE_EVENT: &str = "ferlo://gaze";
 static LIVELY: AtomicBool = AtomicBool::new(true);
 /// Where the mascot sits in the island, in points from its top left corner;
 /// the island says so when that changes (`None`: the window's center).
@@ -110,10 +110,10 @@ pub fn spawn(app: AppHandle) {
     // Its own thread: reading the window waits on the main thread, which an
     // async worker must not do.
     let started = std::thread::Builder::new()
-        .name("cortex-gaze".into())
+        .name("ferlo-gaze".into())
         .spawn(move || watch(&app));
     if let Err(err) = started {
-        eprintln!("cortex: the lively mascot's eyes did not start: {err}");
+        eprintln!("ferlo: the lively mascot's eyes did not start: {err}");
     }
 }
 

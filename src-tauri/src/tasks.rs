@@ -1,9 +1,9 @@
 //! Tasks on disk (#307): `Tarefas.md` in Ferlo's data folder, only on this
 //! computer. Each change reads it, changes it and writes it back, so one made
 //! by hand is kept. What a task is, and what a click does, is
-//! `cortex_core::tasks`'s; what time it is here, the island says.
+//! `ferlo_core::tasks`'s; what time it is here, the island says.
 
-use cortex_core::tasks::{clock::At, Change, Tasks, View, MAX_BYTES};
+use ferlo_core::tasks::{clock::At, Change, Tasks, View, MAX_BYTES};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -45,7 +45,7 @@ pub async fn tasks_show_file() -> Result<(), String> {
 /// Your tasks as Ferlo's model reads them, when you talk to it.
 pub(crate) fn view_at(now: At) -> Option<String> {
     let tasks = read(&path().ok()?).ok()?;
-    Some(cortex_core::talk::tasks_told(&tasks.view(now, None)))
+    Some(ferlo_core::talk::tasks_told(&tasks.view(now, None)))
 }
 
 fn path() -> Result<PathBuf, String> {

@@ -12,7 +12,7 @@ import type { Mascot } from "../../shared/mascots";
 import { wholePaste } from "../../shared/ui/kit";
 import { placeCard } from "./plan";
 
-/** As `cortex_core::you`. */
+/** As `ferlo_core::you`. */
 const MAX_NAME = 40;
 const MAX_ABOUT = 1_000;
 

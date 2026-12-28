@@ -1,10 +1,10 @@
 //! Cleanup's warnings (#312): a thread of its own looks once a minute at
 //! what you want told, and never while nobody looks. When each is told is
-//! cortex-core's (`cleanup/warn.rs`); the island shows it, with no sound.
+//! ferlo-core's (`cleanup/warn.rs`); the island shows it, with no sound.
 
 use super::{change, CleanupState};
 use crate::prefs::{self, IslandPrefs};
-use cortex_core::cleanup::warn::{About, Choices, Seen, DISK_UNDER};
+use ferlo_core::cleanup::warn::{About, Choices, Seen, DISK_UNDER};
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
 
@@ -18,7 +18,7 @@ pub fn spawn(app: AppHandle) {
         return;
     }
     let started = std::thread::Builder::new()
-        .name("cortex-cleanup".into())
+        .name("ferlo-cleanup".into())
         .spawn(move || {
             for turn in (0..PROGRAMS_EVERY).cycle() {
                 std::thread::sleep(EVERY);
@@ -28,7 +28,7 @@ pub fn spawn(app: AppHandle) {
             }
         });
     if let Err(err) = started {
-        eprintln!("cortex: Cleanup will not tell by itself: {err}");
+        eprintln!("ferlo: Cleanup will not tell by itself: {err}");
     }
 }
 
@@ -40,7 +40,7 @@ fn look(app: &AppHandle, programs: bool) {
     #[cfg(target_os = "macos")]
     let memory = choices.memory.then(super::mac::memory_now).flatten();
     #[cfg(not(target_os = "macos"))]
-    let memory: Option<cortex_core::cleanup::memory::Memory> = None;
+    let memory: Option<ferlo_core::cleanup::memory::Memory> = None;
     let before = {
         let state = app.state::<CleanupState>();
         let mut inner = state.lock();
@@ -86,7 +86,7 @@ pub(super) fn note(app: &AppHandle, seen: Seen) {
 /// Once a day, Ferlo opened again in it or not.
 fn disk_told(now: u64) {
     if let Err(err) = prefs::update(|prefs| prefs.disk_told = Some(now)) {
-        eprintln!("cortex: the disk may be told of again today: {err}");
+        eprintln!("ferlo: the disk may be told of again today: {err}");
     }
 }
 
@@ -121,10 +121,7 @@ pub fn cleanup_warn_under(app: AppHandle, gb: u8) -> Result<(), String> {
 }
 
 /// What you turned off goes at once; the rest, at the next look.
-fn chosen(
-    app: &AppHandle,
-    with: impl FnOnce(&mut cortex_core::prefs::Prefs),
-) -> Result<(), String> {
+fn chosen(app: &AppHandle, with: impl FnOnce(&mut ferlo_core::prefs::Prefs)) -> Result<(), String> {
     let prefs = prefs::update(with)?;
     prefs::emit(app, IslandPrefs::from(&prefs));
     note(app, Seen::default());

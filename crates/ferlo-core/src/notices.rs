@@ -468,7 +468,7 @@ fn switched_on(kind: NoticeKind, off: &[String]) -> bool {
         .is_none_or(|name| !off.iter().any(|o| o == name))
 }
 
-/// "cortex #128": where a pull request is.
+/// "ferlo #128": where a pull request is.
 fn where_(pull: &PullRequest) -> String {
     bounded(&format!("{} #{}", short(&pull.repo), pull.number))
 }
@@ -546,7 +546,7 @@ fn short_title(title: &str) -> String {
     format!("{}…", cut.trim_end())
 }
 
-/// Notice keys kept between launches, per account, so what came while Cortex
+/// Notice keys kept between launches, per account, so what came while Ferlo
 /// was closed is news (#157): at most this many keys in all, each at most this
 /// long (a longer one is never news, since it could not be kept).
 pub const MAX_KNOWN: usize = 1000;
@@ -566,7 +566,7 @@ const SINCE_260: [&str; 5] = ["changes:", "merged:", "mention:", "comment:", "as
 const SAVED_WITH_260: &str = "#260";
 
 /// What the last run saw, compared once per account: only its first good
-/// answer after launch tells what came while Cortex was closed (#157).
+/// answer after launch tells what came while Ferlo was closed (#157).
 #[derive(Debug, Default)]
 pub struct LastRun {
     known: Option<Known>,

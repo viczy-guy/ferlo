@@ -1,6 +1,6 @@
 //! The ObsidianBot reads what it needs and changes the vault (23/12): the
 //! notes it asks for, given to it with every credential masked, and, once
-//! you allowed, the changes it proposed (`cortex_core::notes::ops`) done
+//! you allowed, the changes it proposed (`ferlo_core::notes::ops`) done
 //! here, step by step. A reviewed write (see AGENTS.md): only inside the
 //! vault picked, never a hidden note or folder nor through a link out of it
 //! (`real`), a new note, a rename or a move never over a file, a note's
@@ -9,8 +9,8 @@
 
 use std::path::{Path, PathBuf};
 
-use cortex_core::notes::ops::{self, Asked, Known, Op, Step};
-use cortex_core::notes::{self as core, bot::MAX_MORE, secrets};
+use ferlo_core::notes::ops::{self, Asked, Known, Op, Step};
+use ferlo_core::notes::{self as core, bot::MAX_MORE, secrets};
 use tauri::AppHandle;
 
 use super::bot::Done;
