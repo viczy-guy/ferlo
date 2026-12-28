@@ -27,6 +27,12 @@ export function readerOf(url: string): string | null {
   return shown.find(({ summary }) => [...summary.mine, ...summary.review_requests, ...(summary.hidden ?? [])].some((p) => p.url === url))?.login ?? null;
 }
 
+/** The first shown account that has it, open or lately merged: the one to read it whole as (#324). */
+export function seerOf(url: string): string | null {
+  const shown = isle.github?.enabled ? shownAccounts(isle.github.accounts) : [];
+  return readerOf(url) ?? shown.find(({ summary }) => [...summary.approved_merged, ...summary.atlantis.map(({ pull }) => pull)].some((p) => p.url === url))?.login ?? null;
+}
+
 /** The ones of whoever only stands in the list, and of whoever is hidden (#308), each once. */
 export function quietPulls(): { listed: PullRequest[]; hidden: PullRequest[] } {
   const hidden = new Map<string, PullRequest>();

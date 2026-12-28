@@ -1,0 +1,123 @@
+/* ---- A pull request's page (#324): its head, its tabs, its conversation --- */
+
+.gh-head { display: flex; flex-direction: column; gap: 6px; }
+.gh-head h3 { font-size: 19px; font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; }
+.gh-head > .gh-row:first-child { flex-wrap: nowrap; align-items: baseline; }
+.gh-head code { padding: 1px 6px; border-radius: 6px; background: var(--gh-ref-fill); color: var(--gh-ref); overflow-wrap: anywhere; }
+.gh-pill { display: inline-flex; flex: none; align-items: center; gap: 6px; padding: 3px 11px; border: 1px solid transparent; border-radius: var(--radius-full); background: var(--gh-green-fill); color: var(--white); font-weight: 600; }
+.gh-pill--draft { background: var(--gh-faint); }
+.gh-pill--merged { background: var(--gh-purple-fill); }
+.gh-pill--closed { background: var(--gh-red-fill); }
+.gh-pill--approve { border-color: var(--gh-green); background: none; color: var(--gh-green); }
+.gh-pill--request_changes { border-color: var(--gh-red); background: none; color: var(--gh-red); }
+
+.gh-nav { display: flex; align-items: center; gap: 4px; padding: 0 6px; border-bottom: 1px solid var(--gh-line); }
+.gh .btn.gh-tab { display: flex; align-items: center; gap: 7px; padding: 8px 10px; border: 0; border-bottom: 2px solid transparent; border-radius: 6px 6px 0 0; background: none; color: var(--text); font-weight: 400; }
+.gh .btn.gh-tab:hover { background: var(--gh-raised); filter: none; }
+.gh .btn.gh-tab.on { border-color: var(--gh-tab); font-weight: 600; }
+.gh-count { padding: 0 7px; border-radius: var(--radius-full); background: var(--gh-count); font-size: 11.5px; font-weight: 500; font-variant-numeric: tabular-nums; }
+
+.gh-two { display: flex; align-items: flex-start; gap: 22px; }
+.gh-main { display: flex; flex: 1; flex-direction: column; gap: 14px; min-width: 0; }
+.gh-aside { display: flex; flex: 0 0 230px; flex-direction: column; gap: 8px; }
+.gh-aside > .ana { margin-top: 6px; }
+.gh .box-face { width: 26px; height: 26px; }
+.gh .box-face--small { width: 16px; height: 16px; }
+.gh-said { display: flex; align-items: flex-start; gap: 11px; }
+.gh-said > .gh-icon { margin: 5px; }
+.gh-card { overflow: hidden; border: 1px solid var(--gh-line); border-radius: 6px; }
+.gh-said > .gh-card { flex: 1; min-width: 0; }
+.gh-cardhead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 12px; border-bottom: 1px solid var(--gh-line); background: var(--gh-raised); color: var(--text-dim); }
+.gh-cardhead > b, .gh-event b { color: var(--text); }
+.gh-cardhead > code { overflow-wrap: anywhere; }
+.gh-cardhead > .btn, .gh-event .btn { margin-left: auto; }
+.gh-event { flex: 1; align-self: center; min-width: 0; color: var(--text-dim); }
+.gh-card > p { padding: 9px 12px; overflow-wrap: anywhere; white-space: pre-wrap; -webkit-user-select: text; user-select: text; }
+.gh-card > .gh-said { padding: 9px 12px; border-top: 1px solid var(--gh-line); }
+.gh-said--resolved > .gh-card > :not(.gh-cardhead) { opacity: 0.6; }
+.gh-tag { padding: 0 8px; border: 1px solid var(--gh-line-strong); border-radius: var(--radius-full); font-size: 11.5px; }
+.gh-merge, .gh-main > .box { margin-left: 37px; }
+.gh-merge > * { padding: 10px 13px; }
+.gh-merge > * + * { border-top: 1px solid var(--gh-line); }
+.gh-merge > :is(.box-meta, .belt, .belt-panel, .box-confirm) { margin: 0; border-inline: 0; border-bottom: 0; border-radius: 0; background: none; }
+.gh-merge > .box-meta { font-size: var(--text-sm); }
+.gh-stands { min-height: 48px; }
+.gh .btn.gh-more { align-self: center; }
+.gh .box-field { padding: 7px 10px; background: var(--gh-page); }
+.gh-main > .box-field { min-height: 70px; }
+
+/* ---- Its changed files, all of them, and the review ---------------------- */
+
+.gh-filesbar { position: relative; z-index: 3; display: flex; align-items: center; gap: 10px; }
+.gh-meter { width: 90px; height: 7px; overflow: hidden; border-radius: 9px; background: var(--gh-count); }
+.gh-meter > i { display: block; height: 100%; background: var(--gh-green); }
+.gh-seg { display: flex; overflow: hidden; border: 1px solid var(--gh-line-strong); border-radius: 6px; }
+.gh .gh-seg > .btn { padding: 4px 11px; border: 0; border-radius: 0; background: none; color: var(--text); font-weight: 400; }
+.gh .gh-seg > .btn.on { background: var(--gh-count); font-weight: 600; }
+.gh .gh-seg > .btn:focus-visible { outline-offset: -2px; }
+.gh-body--still > .gh-files { flex: 1 1 0; }
+.gh-files { display: flex; gap: 14px; min-height: 0; }
+.gh-tree { display: flex; flex: 0 0 218px; flex-direction: column; gap: 2px; overflow: hidden auto; }
+.gh-tree > * { flex: none; }
+.gh-tree .gh-icon { width: 14px; height: 14px; color: var(--gh-muted); }
+.gh-tree .gh-grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gh-dir { display: flex; align-items: center; gap: 7px; padding: 4px 6px; color: var(--gh-muted); font-size: 12.5px; }
+.gh .btn.gh-leaf { display: flex; align-items: center; gap: 7px; padding: 5px 8px 5px 24px; border: 0; background: none; color: var(--text); font-size: 12.5px; font-weight: 400; text-align: left; }
+.gh .btn.gh-leaf:hover { background: var(--gh-button); filter: none; }
+.gh .btn.gh-leaf:focus-visible { outline-offset: -2px; }
+
+/* `position`: the files' places are counted from it. */
+.gh-diffs { position: relative; display: flex; flex: 1; flex-direction: column; gap: 14px; min-width: 0; overflow: hidden auto; overflow-anchor: none; }
+.gh-file { flex: none; border: 1px solid var(--gh-line); border-radius: 6px; }
+.gh-filehead { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 6px 12px 6px 6px; border-bottom: 1px solid var(--gh-line); border-radius: 6px 6px 0 0; background: var(--gh-raised); }
+.gh-filehead > code { overflow-wrap: anywhere; }
+.gh-file--shut > .gh-filehead { border-bottom: 0; border-radius: 6px; }
+.gh-file--shut > .gh-filehead > code { color: var(--gh-muted); }
+.gh .btn.gh-fold { padding: 2px 6px; border: 0; background: none; color: var(--gh-muted); }
+.gh .btn.gh-seen { display: flex; align-items: center; gap: 7px; padding: 2px 9px; background: var(--gh-button); color: var(--text); font-size: var(--text-sm); }
+.gh .btn.gh-seen:hover { background: var(--gh-button-on); }
+.gh .btn.gh-seen:disabled { opacity: 0.5; }
+.gh-seen::before { content: ""; display: grid; place-items: center; width: 14px; height: 14px; border: 1px solid var(--gh-muted); border-radius: 3px; font-size: 11px; line-height: 1; }
+.gh .btn.gh-seen.on { border-color: var(--gh-blue); background: var(--gh-ref-fill); }
+.gh-seen.on::before { content: "✓"; border-color: var(--gh-blue); background: var(--gh-blue); color: var(--white); }
+.gh-note { padding: 8px 14px; border-bottom: 1px solid var(--gh-line); font-size: var(--text-sm); }
+.gh-note[hidden] { display: none; }
+.gh-note:last-child { border-bottom: 0; }
+.gh-note:not(.gh-dim) { background: color-mix(in srgb, var(--gh-amber) 12%, transparent); }
+.gh-there { display: flex; align-items: center; gap: 10px; }
+
+.gh-code { overflow: hidden; border-radius: 0 0 6px 6px; font: var(--text-sm) / 20px var(--font-mono); tab-size: 4; }
+.gh-hunk { padding: 3px 12px; background: var(--gh-ref-fill); color: var(--gh-muted); }
+/* 20 px a line: `LINE_PX` in files.ts. */
+.gh-line { display: flex; min-width: 0; min-height: 20px; }
+.gh-no { flex: 0 0 44px; padding-right: 9px; color: var(--gh-faint); text-align: right; font-variant-numeric: tabular-nums; -webkit-user-select: none; user-select: none; }
+.gh-sign { flex: 0 0 18px; text-align: center; -webkit-user-select: none; user-select: none; }
+.gh-line > .code-text { flex: 1; min-width: 0; padding-right: 10px; overflow-wrap: anywhere; white-space: pre-wrap; -webkit-user-select: text; user-select: text; }
+.gh-line--in { background: color-mix(in srgb, var(--gh-green) 14%, transparent); }
+.gh-line--in > .gh-no { background: color-mix(in srgb, var(--gh-green) 24%, transparent); color: var(--gh-text); }
+.gh-line--out { background: color-mix(in srgb, var(--gh-red) 13%, transparent); }
+.gh-line--out > .gh-no { background: color-mix(in srgb, var(--gh-red) 24%, transparent); color: var(--gh-text); }
+.gh-line--none { background: var(--gh-raised); }
+.gh-line mark { border-radius: 3px; background: color-mix(in srgb, var(--gh-green) 40%, transparent); color: inherit; }
+.gh-line--out mark { background: color-mix(in srgb, var(--gh-red) 40%, transparent); }
+.gh-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.gh-pair > :first-child { border-right: 1px solid var(--gh-line); }
+
+/* "Review changes ▾". */
+.gh-popper { position: relative; }
+.gh-pop { position: absolute; top: calc(100% + 6px); right: 0; display: flex; flex-direction: column; gap: 9px; width: 380px; max-height: max(220px, 100vh - 290px); padding: 13px; overflow-y: auto; border: 1px solid var(--gh-line-strong); border-radius: 9px; background: var(--gh-raised); box-shadow: var(--shadow-pop); }
+.gh-pick { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+.gh-pick > input { flex: none; margin: 3px 0 0; accent-color: var(--gh-blue); }
+.gh-pick > span > * { display: block; }
+.gh-pick:has(:disabled) { cursor: default; }
+.gh-pick:has(:disabled) b { opacity: 0.5; }
+
+/* Narrow (a small screen): what is beside goes under, and the files' list gives way. */
+@container (max-width: 760px) {
+  .gh-two { flex-direction: column; align-items: stretch; }
+  .gh-aside { flex-basis: auto; }
+  .gh-tree { flex-basis: 150px; }
+}
+@container (max-width: 560px) {
+  .gh-files > .gh-tree, .gh-meter { display: none; }
+}

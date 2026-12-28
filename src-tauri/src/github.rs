@@ -261,6 +261,11 @@ impl GithubState {
         })
     }
 
+    /// Whether Ferlo reads `login` now: turned on, shown, and it answers.
+    pub fn reads(&self, login: &str) -> bool {
+        self.read_now(login, |_| Some(())).is_some()
+    }
+
     /// The pull request at `url` of `login`'s own, open, as last read, still
     /// the one the box showed (`id`): the only one it asks reviews on.
     pub fn yours(
@@ -550,6 +555,7 @@ pub fn open_url(url: String, app: AppHandle, state: State<'_, GithubState>) -> R
             .any(|a| a.summary.as_ref().is_some_and(|s| s.has_url(&url)))
         // A reply's box, kept once GitHub's answer moved its notice on (#261).
         && !crate::reply::replied_to(&url)
+        && !crate::review::read_here(&url)
     {
         return Err("URL is not in the current GitHub summary".into());
     }

@@ -79,7 +79,7 @@ are doing.
   at the bottom corners). Pressed and dragged, the open island grows with the
   pointer. Never smaller than as it comes nor larger than the screen; the
   size is kept, and a double click on the grip puts it back as it came.
-- **The sidebar** (#305): Home; Work: Tasks and Agents always, PRs while GitHub is on
+- **The sidebar** (#305): Home; Work: Tasks and Agents always, GitHub while it is on
   with an account shown, and Atlantis from the first time the island has a
   plan's card to show since Ferlo started; Tools: the Terminal and Cleanup; at its
   foot, always in view while the rest scrolls, what Spotify plays (#314, see
@@ -94,12 +94,12 @@ are doing.
 - **Home** (#305): a greeting and the day in one sentence, counted here, with
   no AI; the other sections at a glance; **Waiting for you**, a line per
   thing, each leading to its exact place (the card in Agents, the pull
-  request open in PRs, its card in Atlantis), which lights up for a moment,
+  request's page in GitHub, its card in Atlantis), which lights up for a moment,
   with "‹ Home" to go back; × marks it done, with an **Undo** for 4.5 s. A
   card has no ×: only its answer ends it. Then **What happened**, the newest
   first: the time, a dot on what came since you last looked, and where it
   leads (in Ferlo while it still shows it, else its page on GitHub), of
-  everything or of Agents, PRs or Infra. With the island's keyboard, J and K
+  everything or of Agents, GitHub or Infra. With the island's keyboard, J and K
   walk the lines, ↵ opens one, E marks it done.
 - **The day on disk** (`day.json` in the data folder, `ferlo_core::day`):
   what happened in the last 48 hours, at most 200 lines, each a title, a
@@ -212,7 +212,7 @@ are doing.
   once. A card opening the island over a phrase holds the line; the phrase
   is said again, whole, once it folds. Opening the island, or a click on
   it, ends the line: nothing waits. A click on a line leads to its exact place
-  in the island, lit for a moment: the pull request in PRs, the plan's card
+  in the island, lit for a moment: the pull request's page in GitHub, the plan's card
   in Atlantis, the agent's row, or a group's section.
 - Notices alike join until the user looks (#258; Settings → Notices &
   sounds → "Join similar notices until you look", on by default): review
@@ -1699,15 +1699,15 @@ the text stays.
 
 Each person and each robot that opens a pull request is **Notify**, **List
 only** or **Hide**. Notify is as always: the notice, the sound, the count,
-Home. List only keeps their review requests in PRs, under "No notices", with
-none of it. Hide keeps only a line at the end of PRs, "Hidden · 2 show ▾",
+Home. List only keeps their review requests in GitHub, under "No notices", with
+none of it. Hide keeps only a line at the end of the list, "Hidden · 2 show ▾",
 which opens them. It is for what asks for your review and for the ones you
 approved. A mention, a comment on your own pull request, an approval,
 changes asked and an assignment reach you whoever did them, and your own
 pull requests never leave. GitHub lists 20 review requests at a time: the
 rest are told as "more", and count only where none of the 20 is quiet.
 
-- **Where:** **Who notifies you** at the top of PRs, with whoever has a pull
+- **Where:** **Who notifies you** at the top of GitHub, with whoever has a pull
   request in sight and whoever you chose; and "⋯" in someone's open pull
   request. The search looks there first, then on GitHub, among the people of
   the repositories of the pull requests in sight (up to 8 repositories of each account, once
@@ -1722,52 +1722,66 @@ rest are told as "more", and count only where none of the 20 is quiet.
 - The choices are in `github-people.json` in the data folder, at most 200;
   one that cannot be written is not made, and says so.
 
-### A pull request's row (#305)
+### The GitHub section (#324)
 
-Who asks for your review, by their photo, or the sign of a pull request;
-"#274 title", its repository and who opened it under it; beside the title
-the risk Claude saw and the belt; at the end how long it waits, or its state
-in its own color: checks failed (red), changes asked (amber), ready to merge
-(green), merged (purple, with the hour). Only what asks for something has a
-colored ring. The ones that merged today are listed; the ones before stay
-behind "Ended before · 8 show ▾", open when a click leads to one of them.
+It looks as GitHub does, in GitHub's own dark colors, and gives itself the room
+it needs (1240 × 724, or what the screen has), whatever size you left the
+island. Three filters: **All**, **Asking for your review** and **Yours**. A box
+for each group: what asks for your review, yours, the ones that merged today,
+the ones before ("Ended before · 8 show ▾"), whoever only stands in the list,
+and the hidden ones; and, under **All**, what was said to you on any other pull
+request.
 
-### A pull request beside the list (28/12)
+A row is one line: GitHub's sign (green open, gray a draft, purple merged), the
+title and the risk Claude saw, "#274 · repository · who · when" under it, the
+images of its robots, and its state in its own color: checks failed (red),
+changes asked (amber), ready to merge (green), merged (purple, with the hour).
+**×** marks what waits for you of it as done. A click anywhere on it opens its
+page.
 
-A click on a row, or a notice that leads to it ("asks for your review ·
-Review ›"), opens the pull request in the side panel, at the right of the
-list; the same click, × or Esc closes it, ⤢ gives it the whole island, and
-**Open on GitHub ↗** leaves it waiting. Its head says "#128 title", its
-repository, who opened it and "branch → base". Four tabs:
+### A pull request's page (28/12, #324)
 
-- **Summary:** its checks and size, the analysis, what was said to you on it,
-  what its author wrote, and the belt of its robots.
-- **Changes:** its files at the left, each ✓ once seen or ○, with its lines
-  added and removed; the open one's lines at the right, and **Next file ›**,
-  which goes to the next one not seen.
-- **Actions:** its checks, the failing first, how long each took, and **See
-  the run ↗** for one of its repository's Actions.
-- **Conversation:** its last 50 comments, 30 reviews and 30 conversations on
-  the code, as plain text, the oldest first, and **Reply…**, which comments on
-  the pull request as the account it is read as (2,000 characters).
+It takes the whole section. A notice of a review asked ("asks for your review ·
+Review ›") opens it at its files; any other, at its conversation. **‹ Pull
+requests** or Esc goes back to the list, where it was; **Open on GitHub ↗**
+leaves it waiting. Its head says its title and number, open, draft, merged or
+closed, what you said of it, and "ana wants to merge 3 commits into `main` from
+`cupom`". Four tabs, each with how many it has:
+
+- **Conversation:** what its author wrote; how it stands (its checks and size,
+  the belt of its robots, what it waits for and its buttons); what was said to
+  you on it; its last 50 comments, 30 reviews and 30 conversations on the code,
+  as plain text, the oldest first; and a field to comment on it as the account
+  it is read as (2,000 characters). At the right, its reviewers with what each
+  said (a team only as "a team": naming it takes a permission Ferlo does not
+  ask for), and the analysis.
+- **Commits:** the last 50, the latest first, each with its checks.
+- **Actions:** the checks of its last commit, the failing first, how long each
+  took, and **See the run ↗** for one of its repository's Actions.
+- **Files changed:** all of them, one under the other as on GitHub, in one
+  column or **Side by side**; at the left, the files by folder, each ✓ once
+  seen, ○, or ● when a new commit changed it since. **Seen** on a file marks it
+  and folds it. Only the lines near what is in sight are drawn.
 
 It is read through `gh` when it opens and again when GitHub says it changed
 (its last change, or its checks' state), with what was read in sight
 meanwhile. The commit is read before the files and again after them: another
 one came, and all is read once more. Up to 300 files; a change past 60,000
-characters or 3,000 lines, and what is not text, does not show here. One
-merged has only its summary.
+characters or 3,000 lines, and what is not text, does not show here. The page
+stays while Ferlo reads that account, after the pull request left the lists too
+(you approved it, say); one merged lately opens the same way.
 
-**Nothing is approved unseen.** Under one that asks for your review, "3 of 4
-files left to see before you approve", and **Approve…** stays off until there
-is none. Opening a file is seeing it, when all it changes shows as it is; one
+**Nothing is approved unseen.** "3 of 4 files seen", and in **Review ▾**
+**Approve** stays off until all are. Only your click on **Seen** marks a file,
+when all it changes shows as it is; one
 too big, not text, with a line cut (300 characters), a credential hidden, a
 character nobody sees, no lines (one only renamed) or fewer than GitHub counts
 says so, and counts once you click **See on
 GitHub ↗**, as do all the files past 300, together. A new commit asks again
 only for the files it changed: a file is known by its path, GitHub's id for
 what it says and what changes in it, so another branch to go into asks again
-too. A file made executable is not told: GitHub does not say so there. One that changes while it is open says so, with **I saw it**.
+too. A file made executable is not told: GitHub does not say so there. One that
+changed since you saw it opens again and says so.
 What was seen stays in memory, until Ferlo quits. Rust keeps what it read of
 the last 20 and checks the same before it sends an approval.
 
@@ -1779,7 +1793,7 @@ its last commit, or that wrote on it), with the app's own image in a ring of
 its state: running (turning), failed (red), a comment on the code still open
 (amber), done (green); in that order. GitHub Actions and the plain statuses
 are one stop, **Checks**; a robot with no image shows its initial. On a
-row only the images, each a click from its stop; in the open one's summary, also
+row only the images, each a click from its stop; in the open one's conversation, also
 the name and two or three words ("build failed", "1 open comment", "12 of
 12", "running · 1:24").
 
@@ -1799,24 +1813,24 @@ of GitHub's 5,000 an hour.
 
 ### Approving from the island
 
-One that asks for your review (#91, ADR 0007) has **Request changes…** and
-**Approve…** under it, beside the list, as the first shown account the
-request asks; it waits until it is reviewed or marked **Done**. **Approve…**,
-once every file was seen, asks first, in their place ("Approve #412 in
-infra-live, as @you?"), with a field for a note, which may stay empty, and what
+One that asks for your review (#91, ADR 0007) has **Review ▾** over its files,
+as the first shown account the request asks; it waits until it is reviewed or
+marked **Done**. It opens "Finish your review · #412 in infra-live, as @you",
+with one field for your words (up to 2,000 characters; ⌘↩ sends, Esc closes it
+and keeps them) and two choices, none made for you: **Approve**, once every file
+was seen, whose words may stay empty, with what
 deserves care when it is true: the checks still running or failing, and
 what its Atlantis plan destroys or replaces ("⚠ This PR destroys 2
-resources in production"). **Request changes…** asks the same, with a field
-for the words GitHub requires (up to 2,000 characters; ⌘↩ sends, Esc closes
-the question and keeps them). Only on the click on **Approve** or **Request
-changes**, Rust checks that the pull request is one it read as asking that
+resources in production"); and **Request changes**, for which GitHub requires
+words. Only on the click on **Submit review**,
+Rust checks that the pull request is one it read as asking that
 account for its review, still the one shown, and sends the review
 to GitHub's own id for it, as that account, through `gh`; an approval only
 while the commit seen is still the last one, and naming it;
 the review carries your words and nothing else: it does not mention Ferlo
-(28/12). Then it says "✓ Approved · #412" until GitHub's
-next answer takes the request away. A send that fails says so (without
-GitHub's words), and the question and its words stay; they stay too while
+(28/12). Then the page is read again and says "✓ You approved". A send that
+fails says so (without
+GitHub's words), and what you picked and wrote stays; it stays too while
 the island folds and opens again. The island holds the keyboard only while
 the field has it, from your click (ADR 0006).
 
@@ -1824,7 +1838,7 @@ the field has it, from your click (ADR 0006).
 
 Claude Code can read a pull request that asks for your review before you do,
 and say how risky it is and what to look at. **Off by default**: it runs on
-your own Claude Code account. The first time a review is asked of you, PRs
+your own Claude Code account. The first time a review is asked of you, GitHub
 offers it, **Turn on the analysis** or **Not now**, once; after that it is
 **Analyze the PRs that ask for my review** in Settings → Reviewer, in the mini
 reviewer's section, whose looks, strictness and instruction it uses, with a
@@ -1859,8 +1873,8 @@ model of its own: **Fast (Haiku)**, the factory one, or Claude Code's own.
 - **What it says:** the risk (low, medium, high) and why, one or two
   sentences on what changes, and up to five things to look at, with file and
   line. Never whether to approve: there is no such field, no button that
-  approves more than one, and **Approve…** still asks first.
-- **Where:** whole in the open one's summary in PRs; the risk on its row; the
+  approves more than one, and **Approve** still waits for you to see every file.
+- **Where:** whole in the open one's conversation, under its reviewers; the risk on its row; the
   risk and why on Home, the closed island and the peek, in place of the
   title. The notice comes at once, as before; the risk comes later, with no
   second sound.

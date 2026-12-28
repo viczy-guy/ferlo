@@ -6,6 +6,7 @@ import { wroteOf } from "./box/typed";
 import { openPage } from "./agents/agents";
 import { armCard } from "./cards/cards";
 import { shownAccounts } from "./github/github";
+import { openAt, type PullTab } from "./github/pull";
 import { sessionKey } from "./notch";
 import { homeClosed, showFeed } from "./home/home";
 import { musicOpened, musicThere } from "./music/music";
@@ -269,12 +270,15 @@ export function goTo(notice: ViewNotice): void {
       openOn("agents");
     }
   } else if (isAtlantis(notice)) goToCard(notice);
-  else openPull(notice.github.url, notice.key);
+  else openPull(notice.github.url, notice.key, notice.github.kind === "review" ? "files" : "talk");
 }
 
-/** PRs with that pull request open and lit; `key`, the notice that has a box of its own there. */
-export function openPull(url: string, key = ""): void {
+/** The page of that pull request, at `tab`; `key`, the notice that has a box of its own there, lit. */
+export function openPull(url: string, key = "", tab: PullTab = "talk"): void {
   isle.prOpen = pullOf(url) ?? url;
+  // No page of its own here: its notice is in the whole list.
+  if (!inPulls(url)) isle.prFilter = "all";
+  openAt(tab);
   light(isle.prOpen, key);
   openOn("prs");
 }

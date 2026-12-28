@@ -55,6 +55,13 @@ function inside(text: string, other: string | null): (HTMLElement | string)[] {
   return [...tint(text.slice(0, head)), el("mark", undefined, text.slice(head, text.length - tail)), ...tint(text.slice(text.length - tail))];
 }
 
+/** The words of a change's line `i`, in their colors, what changed inside it marked. */
+export function codeText(lines: readonly string[], i: number): HTMLElement {
+  const text = el("span", "code-text");
+  text.append(...inside(lines[i]?.slice(1) ?? "", twin(lines, i)));
+  return text;
+}
+
 /** A change's lines, one number each: where it is now, or was. */
 export function codeLines(hunks: readonly HistoryHunk[]): HTMLElement[] {
   return hunks.flatMap(({ old, new: now, lines }, nth) => {
@@ -66,9 +73,7 @@ export function codeLines(hunks: readonly HistoryHunk[]): HTMLElement[] {
       const node = el("div", `code-line${sign === "+" ? " code-line--in" : sign === "-" ? " code-line--out" : ""}`);
       const number = sign === "-" ? was++ : is++;
       if (sign === " ") was++;
-      const text = el("span", "code-text");
-      text.append(...inside(line.slice(1), twin(lines, i)));
-      node.append(el("i", "code-no", known ? String(number) : ""), el("i", "code-sign", sign === "-" ? "−" : sign), text);
+      node.append(el("i", "code-no", known ? String(number) : ""), el("i", "code-sign", sign === "-" ? "−" : sign), codeText(lines, i));
       return node;
     });
     return nth > 0 ? [el("div", "code-gap", "⋯"), ...out] : out;

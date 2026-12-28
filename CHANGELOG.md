@@ -8,16 +8,16 @@ follows [Semantic Versioning](https://semver.org).
 
 ### Added
 
-- **A pull request beside the list:** a click in PRs, or "Review" on the
-  notice, opens it at the right, with its summary, its changes file by file,
-  its Actions and its conversation, where you can reply. ⤢ gives it the whole
-  island.
+- **The GitHub tab**, where PRs was: it looks as GitHub does. A click on a pull
+  request, or "Review" on the notice, opens its page: the conversation, where
+  you can comment, its commits, its Actions, and all its changed files, in one
+  column or side by side.
 - An approval can carry a note of yours.
 
 ### Changed
 
-- **No approval without seeing it:** Approve… lights up once you opened every
-  file. A new commit asks again only for the files it changed, and an approval
+- **No approval without seeing it:** in "Review ▾", Approve lights up once you
+  marked every file as seen. A new commit asks again only for the files it changed, and an approval
   is of the commit you saw. What does not fit in Ferlo is seen on GitHub, with
   a click.
 - A review sent from Ferlo is yours alone on GitHub: it no longer ends with

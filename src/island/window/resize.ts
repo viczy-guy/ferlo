@@ -4,13 +4,14 @@ import { t } from "../../shared/i18n";
 import { SIDE_MIN, SIDE_NORMAL } from "../side/width";
 import { isle, OPEN_SIZE, root, standing, OPEN_PADDING, cornered, MAX_OPEN } from "../state";
 import { render } from "../draw";
-import { panelWide } from "../open/open";
+import { pageRoom, panelWide } from "../open/open";
 import { stopMorph, fitWindow, MAC, asked, sameSize, fitWindowToContent, sizeBefore } from "./fit";
 
-/** The size shown: the one kept, within the screen the island is on now. */
+/** The size shown: the one kept, or what the section needs, within the screen the island is on now. */
 export function shownSize(): [number, number] {
   const fit = (value: number, base: number, room: number): number => Math.round(Math.max(base, Math.min(value, room)));
-  return [fit(isle.openSize[0], OPEN_SIZE[0], window.screen.availWidth), fit(isle.openSize[1], OPEN_SIZE[1], window.screen.availHeight)];
+  const [wide, tall] = [window.screen.availWidth, window.screen.availHeight];
+  return [fit(isle.openSize[0], Math.max(OPEN_SIZE[0], Math.min(pageRoom[0], wide)), wide), fit(isle.openSize[1], Math.max(OPEN_SIZE[1], Math.min(pageRoom[1], tall)), tall)];
 }
 
 /** The open island's size as CSS lengths: its width, less at a side of the screen, where its sidebar is only icons, and the height of what it holds. Touched only when it changes (#51), on every draw: another screen may hold less. */

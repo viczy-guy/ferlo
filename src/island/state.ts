@@ -122,10 +122,10 @@ export const isle = {
   /** What a click led to, by its key or its address: lit for a moment where it is, and scrolled to once. */
   lit: new Set<string>(),
   scrollToLit: false,
-  /** The pull request open in PRs, by its address. */
+  /** The pull request whose page is open in GitHub, by its address. */
   prOpen: null as string | null,
-  /** It just opened there: it comes into view whole. */
-  scrollToPull: false,
+  /** Which ones its list shows, as GitHub's own filters. */
+  prFilter: "all" as "all" | "review" | "mine",
   /** A line of Home, or a task, led here: "‹ Home" goes back. */
   cameFrom: null as "notices" | "tasks" | "catalog" | NewSection | null,
   /** Answer clicked on Home (21/12), for a conversation the island runs: its reply box takes the keys if drawn this soon. */
@@ -187,7 +187,7 @@ export const REPLY_MS = 5000;
 
 export const UNDO_MS = 4500;
 
-/** Review requests that came as news: NEW in PRs until opened or seen there (#179). */
+/** Review requests that came as news: NEW in GitHub until opened or seen there (#179). */
 export const arrived = new Set<string>();
 /** The new ones PRs showed: once the island folds, they are not new anymore. */
 export const reviewsSeen = new Set<string>();

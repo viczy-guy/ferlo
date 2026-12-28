@@ -18,7 +18,7 @@ import { asking as askOpen, closeAsk, setAskHooks, setTalkMenu, talkMenuOpen } f
 import "./box/typed";
 import { openPage, readGuides, setAgentsPrefs } from "./agents/agents";
 import { armCard, cardKey } from "./cards/cards";
-import { keepReviews, setReviewHooks } from "./github/approve";
+import { closeReview, keepReviews, setReviewHooks } from "./github/approve";
 import { setReviewAskHooks } from "./github/ask";
 import { keepReplies, replyTurn, setReplyHooks } from "./github/reply";
 import { setPhotos } from "./github/faces";
@@ -516,8 +516,9 @@ async function start(): Promise<void> {
       render();
       return;
     }
-    if (isle.view === "prs" && isle.prOpen !== null && root.querySelector(".side-panel")) {
-      isle.prOpen = null;
+    // The review being written first, then the pull request's page (#324).
+    if (isle.view === "prs" && isle.prOpen !== null && root.querySelector(".gh-nav")) {
+      if (!root.querySelector(".gh-pop") || !closeReview()) isle.prOpen = null;
       render();
       return;
     }

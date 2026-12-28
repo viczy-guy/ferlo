@@ -68,11 +68,31 @@ const ODD: &str = "unexpected response from gh";
 struct ReadHere {
     login: String,
     id: String,
+    pull: PullRequest,
     head: String,
     marks: Vec<String>,
 }
 static READ: Mutex<Vec<ReadHere>> = Mutex::new(Vec::new());
 const KEPT_READ: usize = 20;
+
+/// The one `login` reads and comments on: in Ferlo's last answer, or read
+/// whole here before it left it (approved, say), its page still open.
+fn in_sight(state: &GithubState, login: &str, url: &str, id: &str) -> Option<PullRequest> {
+    let read = || {
+        let kept = READ.lock().unwrap_or_else(|e| e.into_inner());
+        let read = |k: &&ReadHere| k.id == id && k.login == login && k.pull.url == url;
+        kept.iter().find(read).map(|k| k.pull.clone())
+    };
+    // Its own lock let go first: `open_url` takes the two the other way round.
+    let read = state.in_sight(login, url, id).or_else(read)?;
+    state.reads(login).then_some(read)
+}
+
+/// A page of one read whole here: it opens in the browser after it left the lists.
+pub(crate) fn read_here(url: &str) -> bool {
+    let kept = READ.lock().unwrap_or_else(|e| e.into_inner());
+    kept.iter().any(|k| k.pull.has_page(url))
+}
 
 /// The pull request at `url` (`id`, GitHub's own) whole, as `login` sees it.
 #[tauri::command]
@@ -82,10 +102,7 @@ pub async fn github_pull(
     url: String,
     id: String,
 ) -> Result<Whole, String> {
-    let pull = app
-        .state::<GithubState>()
-        .in_sight(&login, &url, &id)
-        .ok_or(NOT_IN_SIGHT)?;
+    let pull = in_sight(&app.state::<GithubState>(), &login, &url, &id).ok_or(NOT_IN_SIGHT)?;
     tauri::async_runtime::spawn_blocking(move || {
         let gh = github::find_gh().ok_or("GitHub CLI not found")?;
         let read = read(&gh, &login, &pull)?;
@@ -97,6 +114,7 @@ pub async fn github_pull(
         kept.push(ReadHere {
             login,
             id,
+            pull,
             head: read.head.clone(),
             marks: read.marks(),
         });
@@ -155,11 +173,11 @@ pub async fn github_comment(
     tauri::async_runtime::spawn_blocking(move || {
         let text = clean_text(&text).map_err(|e| e.to_string())?;
         let state = app.state::<GithubState>();
-        let pull = state.in_sight(&login, &url, &id).ok_or(NOT_IN_SIGHT)?;
+        let pull = in_sight(&state, &login, &url, &id).ok_or(NOT_IN_SIGHT)?;
         let _writing = Writing::start()?;
         let gh = github::find_gh().ok_or("GitHub CLI not found")?;
         say(&gh, &login, &pull, &text, || {
-            state.in_sight(&login, &url, &id)
+            in_sight(&state, &login, &url, &id)
         })
     })
     .await
@@ -694,6 +712,7 @@ mod tests {
         READ.lock().unwrap().push(ReadHere {
             login: "voce".into(),
             id: "PR_seen".into(),
+            pull: asked(),
             head: whole.head.clone(),
             marks: whole.marks(),
         });

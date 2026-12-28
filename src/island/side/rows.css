@@ -9,12 +9,12 @@
 /* The rows of Agents and PRs (#255): the reviews' row, ringed in its color
    when it asks for something. */
 /* With its helpers under it (#257), a conversation's row and their list are one card. */
-:is(.rev-row, .pr-group):is(.tone-green, .tone-blue, .tone-amber, .tone-red, .tone-atlantis) { box-shadow: var(--shadow-card), inset 0 0 0 1px color-mix(in srgb, var(--row-tone) 45%, transparent); }
-:is(.rev-row, .pr-group).tone-green { --row-tone: var(--tone-green); }
-:is(.rev-row, .pr-group).tone-blue { --row-tone: var(--tone-blue); }
-:is(.rev-row, .pr-group).tone-amber { --row-tone: var(--tone-amber); }
-:is(.rev-row, .pr-group).tone-red { --row-tone: var(--tone-red); }
-:is(.rev-row, .pr-group).tone-atlantis { --row-tone: var(--tone-atlantis); }
+.rev-row:is(.tone-green, .tone-blue, .tone-amber, .tone-red, .tone-atlantis) { box-shadow: var(--shadow-card), inset 0 0 0 1px color-mix(in srgb, var(--row-tone) 45%, transparent); }
+.rev-row.tone-green { --row-tone: var(--tone-green); }
+.rev-row.tone-blue { --row-tone: var(--tone-blue); }
+.rev-row.tone-amber { --row-tone: var(--tone-amber); }
+.rev-row.tone-red { --row-tone: var(--tone-red); }
+.rev-row.tone-atlantis { --row-tone: var(--tone-atlantis); }
 /* What it has to say, until you click its row. */
 .agent-row { align-items: center; }
 .agent-row .tag { align-self: start; }
@@ -34,7 +34,6 @@
 
 /* What Claude says of a pull request (#305). */
 .ana { display: flex; flex-direction: column; gap: 6px; margin: 2px 12px 10px; padding: 9px 11px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--text) 4%, transparent); font-size: var(--text-sm); }
-.rev-rows > .ana { margin: 0; }
 .ana p, .ana ul { margin: 0; overflow-wrap: anywhere; }
 .ana ul { padding-left: 16px; }
 .ana li { margin: 2px 0; }

@@ -13,7 +13,7 @@ import { aim, keepPace, type Layered, layeredMascot } from "../../shared/mascot-
 import type { Mascot } from "../../shared/mascots";
 import { FLASK } from "../../shared/ui/kit";
 import { keepFocus } from "../history/history";
-import { atlantisIcon, prIcon, type Tone } from "../notch";
+import { atlantisIcon, type Tone } from "../notch";
 import { inOrder } from "./order";
 import { savedOrder, sortable, sorting } from "./sort";
 import { SIDE_MAX, SIDE_MIN, SIDE_NORMAL, sideKey, sideWidth } from "./width";
@@ -81,6 +81,9 @@ const GLYPHS = {
   ferlo: "M8 2.2l5.3 2.9v5.8L8 13.8l-5.3-2.9V5.1zM2.7 5.1L8 8l5.3-2.9M8 8v5.8",
 };
 
+/** GitHub's mark. */
+export const GITHUB = "M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z";
+
 /** A light bulb: a suggestion. */
 export const BULB = "M5.8 11.2c0-1.2-1.9-2.2-1.9-4.6a4.1 4.1 0 0 1 8.2 0c0 2.4-1.9 3.4-1.9 4.6zM6.3 13.8h3.4";
 
@@ -121,7 +124,7 @@ export function glyph(d: string): SVGSVGElement {
 export function sectionIcon(id: Section): HTMLElement {
   const tile = el("span", `side-icon sec-${id}`);
   tile.setAttribute("aria-hidden", "true");
-  tile.append(id === "prs" ? prIcon() : id === "atlantis" ? atlantisIcon() : glyph(GLYPHS[id]));
+  tile.append(id === "prs" ? glyph(GITHUB) : id === "atlantis" ? atlantisIcon() : glyph(GLYPHS[id]));
   return tile;
 }
 

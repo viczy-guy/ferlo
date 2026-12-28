@@ -310,6 +310,16 @@ pub(crate) fn urgency(c: &Checks) -> u8 {
     }
 }
 
+/// The state of all of a commit's checks together, as GitHub writes it.
+pub(crate) fn rollup(state: Option<&str>) -> Checks {
+    match state {
+        Some("SUCCESS") => Checks::Passing,
+        Some("FAILURE" | "ERROR") => Checks::Failing,
+        Some("PENDING" | "EXPECTED") => Checks::Pending,
+        _ => Checks::None,
+    }
+}
+
 /// One check of a rollup: its whole name and its state; none for one that
 /// says neither.
 pub(crate) fn check_state(node: &Value) -> Option<(String, Checks)> {
@@ -325,12 +335,10 @@ pub(crate) fn check_state(node: &Value) -> Option<(String, Checks)> {
         };
         (node["name"].as_str(), state)
     } else {
-        let state = match node["state"].as_str() {
-            Some("SUCCESS") => Checks::Passing,
-            Some("FAILURE" | "ERROR") => Checks::Failing,
-            Some("PENDING" | "EXPECTED") => Checks::Pending,
-            _ => return None,
-        };
+        let state = rollup(node["state"].as_str());
+        if state == Checks::None {
+            return None;
+        }
         (node["context"].as_str(), state)
     };
     let name = name.map(clean_line).filter(|n| !n.is_empty())?;
@@ -479,19 +487,24 @@ impl GithubSummary {
             .chain(&self.merged)
             .chain(&self.approved_merged)
             .chain(&self.hidden)
-            .any(|p| {
-                p.url == url
-                    || in_plan(p.plan.as_ref())
-                    || crate::robots::is_comment_of(url, &p.url)
-                    || url.strip_suffix("/files") == Some(&p.url)
-                    || crate::notices::is_run_page(url, &p.repo)
-            })
+            .any(|p| p.has_page(url))
             || self
                 .notices
                 .iter()
                 .any(|n| n.url == url || in_plan(n.plan.as_ref()))
     }
 }
+impl PullRequest {
+    /// Whether `url` is a page of it, of a run in its repository, or a link of its plan.
+    pub fn has_page(&self, url: &str) -> bool {
+        self.url == url
+            || self.plan.as_ref().is_some_and(|p| p.has_link(url))
+            || crate::robots::is_comment_of(url, &self.url)
+            || url.strip_suffix("/files") == Some(&self.url)
+            || crate::notices::is_run_page(url, &self.repo)
+    }
+}
+
 /// A link the island may open: on github.com, bounded, in one piece.
 pub(crate) fn is_github_url(url: &str) -> bool {
     url.starts_with("https://github.com/")
@@ -559,15 +572,10 @@ fn pulls(v: &Value, viewer: &str) -> Vec<PullRequest> {
             if clean.chars().count() > MAX_TITLE_CHARS {
                 title.push('…');
             }
-            let checks = match n
-                .pointer("/commits/nodes/0/commit/statusCheckRollup/state")
-                .and_then(Value::as_str)
-            {
-                Some("SUCCESS") => Checks::Passing,
-                Some("FAILURE" | "ERROR") => Checks::Failing,
-                Some("PENDING" | "EXPECTED") => Checks::Pending,
-                _ => Checks::None,
-            };
+            let checks = rollup(
+                n.pointer("/commits/nodes/0/commit/statusCheckRollup/state")
+                    .and_then(Value::as_str),
+            );
             let review = match n["reviewDecision"].as_str() {
                 Some("APPROVED") => Review::Approved,
                 Some("CHANGES_REQUESTED") => Review::ChangesRequested,
