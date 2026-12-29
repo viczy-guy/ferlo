@@ -153,6 +153,8 @@ pub fn overall_state(accounts: impl Iterator<Item = &'static str>) -> &'static s
 }
 
 pub const MAX_PULLS: usize = 20;
+/// The open ones read of one repository (`crate::repos::PULLS`).
+pub(crate) const MAX_REPO_PULLS: usize = 50;
 /// A pull request's checks shown by name, and its approvers named (#255).
 const MAX_CHECK_RUNS: usize = 8;
 pub(crate) const MAX_CHECK_NAME_CHARS: usize = 60;
@@ -558,7 +560,7 @@ fn requested(n: &Value, viewer: &str) -> (Option<String>, Option<String>) {
         .filter(|s| !s.is_empty() && s.chars().count() <= MAX_LOGIN_CHARS);
     (at(event).map(str::to_owned), by.map(str::to_owned))
 }
-fn pulls(v: &Value, viewer: &str) -> Vec<PullRequest> {
+pub(crate) fn pulls(v: &Value, viewer: &str, most: usize) -> Vec<PullRequest> {
     v["nodes"]
         .as_array()
         .into_iter()
@@ -698,7 +700,7 @@ fn pulls(v: &Value, viewer: &str) -> Vec<PullRequest> {
                 robots: crate::robots::robots(n),
             })
         })
-        .take(MAX_PULLS)
+        .take(most)
         .collect()
 }
 /// Parse the stdout of the fixed `gh api graphql` query.
@@ -713,21 +715,21 @@ pub fn parse_summary(json: &str, now_ms: u64) -> Option<GithubSummary> {
     let reviews = d.get("reviews").filter(|v| v.is_object())?;
     Some(GithubSummary {
         login: login.into(),
-        mine: pulls(mine, login),
+        mine: pulls(mine, login, MAX_PULLS),
         mine_total: count(mine),
-        review_requests: pulls(reviews, login),
+        review_requests: pulls(reviews, login, MAX_PULLS),
         review_requests_total: count(reviews),
         fetched_at_ms: now_ms,
         // Optional: an answer without them still counts.
         merged: d
             .get("merged")
             .filter(|v| v.is_object())
-            .map(|v| pulls(v, login))
+            .map(|v| pulls(v, login, MAX_PULLS))
             .unwrap_or_default(),
         approved_merged: d
             .get("approved")
             .filter(|v| v.is_object())
-            .map(|v| pulls(v, login))
+            .map(|v| pulls(v, login, MAX_PULLS))
             .unwrap_or_default()
             .into_iter()
             .filter(|p| p.you_approved && p.merged_at.is_some())

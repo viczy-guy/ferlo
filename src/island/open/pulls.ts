@@ -4,7 +4,9 @@ import { analysisOffer } from "../github/analysis";
 import { shownAccounts } from "../github/github";
 import { actionsPage } from "../github/actions";
 import { codePage } from "../github/code";
-import { areaNow, areaTabs } from "../github/repos";
+import { homePage } from "../github/home";
+import { pullsInside } from "../github/inside";
+import { areaNow, homeNow, homeTabs, repoNow } from "../github/repos";
 import { ghBox, ghPage } from "../github/page";
 import { whoButton, whoPanel } from "../github/people";
 import { endedByDay } from "../github/ended";
@@ -37,7 +39,7 @@ function foldBox(title: string, shown: boolean, key: string, toggle: () => void,
   return ghBox([el("b", "gh-grow", title), show], ...(shown ? rows() : []));
 }
 
-/** The GitHub section (#305, #324): the page of the pull request open; else what asks for your review, yours, the ones that ended, and what was said on any other. */
+/** The GitHub section (#305, #324, #333): the page of the pull request open; the repository you are in; the repositories; else what asks for your review, yours, the ones that ended, and what was said on any other. */
 export function pullItems(accounts: ReturnType<typeof shownAccounts>, reviews: ReturnType<typeof reviewsNow>, waiting: Waiting): HTMLElement[] {
   for (const row of reviews.rows) if (row.fresh) reviewsSeen.add(row.key);
   const stand = activeNotices();
@@ -76,10 +78,21 @@ export function pullItems(accounts: ReturnType<typeof shownAccounts>, reviews: R
     listed: quietRows(listed, actions),
     hidden: quietRows(hidden, actions),
   };
+  const repo = repoNow();
+  const area = areaNow();
+  // After those: one that is in both opens as yours.
+  const inside = repo && area === "pulls" ? pullsInside(repo, actions) : null;
   const page = openedPage(actions);
-  if (page) return [page];
-  if (areaNow() === "actions") return [actionsPage(boxActions.open, render)];
-  if (areaNow() === "code") return [codePage(boxActions.open, render)];
+  if (page) {
+    inside?.follow(page);
+    return [page];
+  }
+  // Told of by a notice, and in no list: nothing of it is open.
+  isle.prOpen = null;
+  if (inside) return [inside.page()];
+  if (area === "actions") return [actionsPage(boxActions.open, render)];
+  if (area === "code") return [codePage(boxActions.open, render)];
+  if (homeNow() === "repos") return [homePage(reviews.count + mine, boxActions.open, render)];
   const others = waiting.needs.flatMap((need) => need.notices).filter((n) => n.github && !isAtlantis(n) && !inPulls(n.github.url));
   const ignore = (notices: ViewNotice[]): void => {
     const [lead] = notices;
@@ -109,10 +122,11 @@ export function pullItems(accounts: ReturnType<typeof shownAccounts>, reviews: R
   const yours = filter !== "review";
   return [ghPage({
     key: "gh list",
+    stays: true,
     buttons: [whoButton(render)],
     body: [
       ...(isle.github ? whoPanel(accounts.map(({ summary }) => summary), isle.github.people, render) : []),
-      areaTabs(render),
+      homeTabs(reviews.count + mine, render),
       chips,
       ...(toReview && reviews.rows.length > 0 ? analysisOffer() : []),
       ...(toReview ? box(t("prs.review", reviews.count), rows.review) : []),

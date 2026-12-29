@@ -42,6 +42,7 @@ pub mod protocol;
 pub mod pull;
 pub mod recovery;
 pub mod reply;
+pub mod repos;
 pub mod requests;
 pub mod review;
 pub mod robots;

@@ -10,7 +10,7 @@ import { api, type ActionRun, type PullCheck } from "../../shared/ipc";
 import { keepFocus } from "../history/history";
 import { jobsView } from "./jobs";
 import { ghBox, standClock, standSign, standWords } from "./page";
-import { accounts, areaNow, closeRepos, follow, load, placeOf, type Read, readOf, repoPage, toArea, toRepo, waiting } from "./repos";
+import { accounts, areaNow, follow, load, placeOf, type Read, readOf, repoPage, toldBy, toRepo, visitNow, waiting } from "./repos";
 import { waited } from "./reviews";
 import { LATER, SOON } from "./watch";
 
@@ -25,34 +25,36 @@ const runs = new Map<string, Read<WholeRun>>();
 const LIST_MS = 15_000;
 
 function change(name: string): void {
-  if (of !== name) workflow = run = null;
-  of = name;
+  const now = `${visitNow()} ${name}`;
+  if (of !== now) workflow = run = null;
+  of = now;
 }
 
 /** Opens the run a notice tells of; `false` for a page that is no run of a repository in sight. */
 export function openRun(url: string): boolean {
   const place = placeOf(url);
-  if (!place || !toRepo(place.repo)) return false;
-  toArea("actions");
+  // As the account it was told to, when two see that repository.
+  const told = accounts().find(({ state, summary }) => state === "ok" && summary.notices.some((n) => n.url === url));
+  const login = place && (told?.login ?? toldBy(place.repo));
+  if (!place || !login) return false;
+  toRepo(place.repo, login, "actions");
   change(place.repo);
   run = place.run;
   return true;
 }
 
-/** Esc: back from a run to its list, then to the pull requests. */
+/** Esc: back from a run to its list. */
 export function actionsBack(): boolean {
-  if (areaNow() !== "actions") return false;
-  if (closeRepos()) return true;
-  if (run !== null) run = null;
-  else toArea("pulls");
+  if (areaNow() !== "actions" || run === null) return false;
+  run = null;
   return true;
 }
 
 export function actionsPage(open: (url: string) => void, redraw: () => void): HTMLElement {
   return repoPage((name, login) => {
     change(name);
-    return { key: String(run ?? ""), still: true, inside: run !== null, body: run === null ? runList(name, login, redraw) : runPage(name, login, run, open, redraw) };
-  }, redraw);
+    return { key: String(run ?? ""), still: true, within: run !== null, body: run === null ? runList(name, login, redraw) : runPage(name, login, run, open, redraw) };
+  }, open, redraw);
 }
 
 /** "pull request #131, by bruno"; "on a schedule". */
@@ -141,5 +143,5 @@ function runPage(name: string, login: string, id: number, open: (url: string) =>
   if (clock.length > 0) fact(t("gh.fact.took"), ...clock);
   fact(t("gh.fact.branch"), el("code", undefined, one.branch));
   top.append(facts);
-  return [top, jobsView({ key: `run ${key}`, login, repo: name, groups: [{ title: `${one.workflow} #${one.number}`, jobs: data.jobs }], open, again, redraw })];
+  return [top, jobsView({ key: `run ${key}`, login, repo: name, groups: [{ title: `${one.workflow} #${one.number}`, jobs: data.jobs }], look: toldBy(name, login) === null, open, again, redraw })];
 }

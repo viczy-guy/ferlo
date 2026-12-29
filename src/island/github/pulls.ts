@@ -8,7 +8,7 @@
 
 import { button, copy, el } from "../../shared/dom";
 import { t } from "../../shared/i18n";
-import type { GithubNotice, PullRequest } from "../../shared/ipc";
+import type { GithubNotice, PullRequest, RepoPull } from "../../shared/ipc";
 import { keepFocus } from "../history/history";
 import type { Tone } from "../notch";
 import { type BoxActions, facts, noticeBox } from "../notices/boxes";
@@ -61,6 +61,8 @@ interface Row {
   others?: true;
   /** Yours, and the account it is of: its "⋯" has Copy the link, its box your buttons. */
   mine?: string;
+  /** Of a repository's list, neither yours nor asked of you: the account it is read as, and nothing more. */
+  look?: string;
 }
 
 /** The row whose page is open, from its drawing to `openedPage`'s, just after; and the last one, its page open after it left the lists. */
@@ -71,7 +73,7 @@ let last: { row: Row; login: string } | null = null;
 export function openedPage(actions: PullActions): HTMLElement | null {
   const now = opened;
   opened = null;
-  if (now) last = { row: now.row, login: now.row.reviewer ?? actions.seer(now.row.pull.url) ?? "" };
+  if (now) last = { row: now.row, login: now.row.reviewer ?? now.row.look ?? actions.seer(now.row.pull.url) ?? "" };
   // Approved, say: GitHub's next answer takes it away, never the page from under you.
   else if (last?.row.pull.url !== actions.shown || !actions.reads(last?.login ?? "")) last = null;
   if (!last) {
@@ -79,7 +81,7 @@ export function openedPage(actions: PullActions): HTMLElement | null {
     return null;
   }
   const { row, login } = last;
-  return pullPage(row.pull, parts(now ? row : { pull: row.pull, tone: "gray", say: "", who: row.who }, login, now === null, actions));
+  return pullPage(row.pull, parts(now ? row : { pull: row.pull, tone: "gray", say: "", who: row.who, look: row.look }, login, now === null, actions));
 }
 
 const SIGNS: Record<Row["tone"], Parts["say"]["sign"]> = { green: "passing", red: "failing", amber: "pending", merged: "merged", gray: "none", blue: "passing", atlantis: "none" };
@@ -96,6 +98,7 @@ function parts(row: Row, login: string, gone: boolean, actions: PullActions): Pa
     login: login || null,
     reviewer,
     gone,
+    look: row.look !== undefined,
     running: actions,
     say: reviewer
       ? { sign: "pending", text: t("gh.waits"), small: [pull.requested_by && t("gh.askedBy", pull.requested_by), waited(pull.requested_at)].filter(Boolean).join(" · ") }
@@ -239,3 +242,13 @@ export function endedRows(pulls: PullRequest[], ofOthers: (pull: PullRequest) =>
   const now = Date.now();
   return pulls.map((pull) => pullRow({ pull, tone: "merged", say: mergedWords(pull, now), who: pull.author ?? "", others: ofOthers(pull) || undefined }, actions));
 }
+
+/** The open ones of a repository (#333), read as `login`; one of your lists is that list's own row, its page too. */
+export const repoRows = (pulls: RepoPull[], login: string, asks: (pull: PullRequest) => boolean, actions: PullActions): HTMLElement[] =>
+  pulls.map(({ pull, opened_at, comments }) => pullRow({
+    pull,
+    ...ownState(pull),
+    who: pull.author_name ?? pull.author ?? "",
+    when: [opened_at && t("gr.opened", waited(opened_at)), asks(pull) && t("gr.asks"), comments > 0 && t("gr.comments", comments)].filter(Boolean).join(" · "),
+    look: login,
+  }, actions));

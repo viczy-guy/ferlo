@@ -44,7 +44,7 @@ export const island = {
   "tour.home": "Home gathers your agenda, what is running now and your PRs.",
   "tour.tasks": "In Tasks, write as you would say it: \"meeting tomorrow at 2pm, important\". I read the day, the hour and the urgency.",
   "tour.notes": "Notes opens your Obsidian vault, and the ObsidianBot answers about it and organizes it.",
-  "tour.prs": "In GitHub, the pull requests that ask for your review, and yours. A click opens one's page: the conversation, the files, and Review right there.",
+  "tour.prs": "In GitHub, your repositories, the pull requests that ask for your review, and yours. A click opens one's page: the conversation, the files, and Review right there.",
   "tour.agents": "Agents holds Claude Code and Codex. Security holds the rules each one follows.",
   "tour.jira": "JiraBot opens cards and pages beside the chat and changes nothing without your Allow.",
   "tour.music": "The cover opens the player. It already shows what Spotify is playing.",

@@ -27,6 +27,8 @@ export interface JobsView {
   groups: JobGroup[];
   /** Under the list. */
   note?: string;
+  /** Only to be read: none is run again. */
+  look?: boolean;
   open: (url: string) => void;
   /** Reads the list again. */
   again: () => void;
@@ -204,7 +206,7 @@ function head(view: JobsView, now: PullCheck, id: number, page: string | undefin
     });
     node.append(el("span", mine.error ? "box-error" : "gh-dim", mine.error ? t("review.failed", fromRust(mine.error)) : t("gh.rerunAsk", view.login)), no, go);
   } else if (mine) node.append(el("span", "gh-pending", t(mine.phase === "sent" ? "gh.rerunSent" : "review.sending")));
-  else if (now.state === "failing") {
+  else if (now.state === "failing" && !view.look) {
     node.append(keepFocus(button("btn-neutral", t("gh.rerun"), () => {
       rerun = { key, phase: "ask" };
       focusOnDraw("rerun go");

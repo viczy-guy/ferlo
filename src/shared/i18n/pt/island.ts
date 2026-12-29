@@ -43,7 +43,7 @@ export const island: typeof import("../en/island").island = {
   "tour.home": "O Início junta a agenda, o que está rodando agora e os PRs.",
   "tour.tasks": "Em Tarefas, escreva como você fala: \"reunião amanhã às 14h, importante\". Eu entendo o dia, a hora e a urgência.",
   "tour.notes": "Notas abre o seu vault do Obsidian, e o ObsidianBot responde sobre ele e o organiza.",
-  "tour.prs": "Em GitHub, os PRs que pedem a sua revisão e os seus. Um clique abre a página do PR: a conversa, os arquivos, e Revisar ali mesmo.",
+  "tour.prs": "Em GitHub, os seus repositórios, os PRs que pedem a sua revisão e os seus. Um clique abre a página do PR: a conversa, os arquivos, e Revisar ali mesmo.",
   "tour.agents": "Em Agentes ficam o Claude Code e o Codex. Em Segurança, as regras que valem para cada um.",
   "tour.jira": "O JiraBot abre cards e páginas ao lado e só muda algo com o seu Permitir.",
   "tour.music": "A capa da música abre o player. Ele já mostra o que está tocando no Spotify.",

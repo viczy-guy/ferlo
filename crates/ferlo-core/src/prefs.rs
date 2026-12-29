@@ -134,6 +134,8 @@ pub struct Prefs {
     /// The cards and pages you starred in the JiraBot (21/12), in your
     /// order: each one's address, key and title only.
     pub jira_favs: Vec<crate::jira::favs::Fav>,
+    /// The repositories you pinned in GitHub (29/12), each on its account.
+    pub github_pins: Vec<crate::repos::Pin>,
     /// The news last walked through on the island (22/12, "0.13"): one id per
     /// release line, so a dev build of it does not show them again.
     pub news_seen: Option<String>,
@@ -477,6 +479,7 @@ pub fn checked_prefs_from_json(json: &str) -> Option<Prefs> {
         }),
         // A broken list costs only the favorites.
         jira_favs: crate::jira::favs::favs_from(&v["jira_favs"]).unwrap_or_default(),
+        github_pins: crate::repos::pins_from(&v["github_pins"]),
         news_seen: v["news_seen"]
             .as_str()
             .filter(|s| is_version(s))
@@ -506,6 +509,7 @@ pub fn prefs_to_json(prefs: &Prefs) -> String {
     v["note_favs"] = serde_json::json!(prefs.note_favs);
     v["notes_changed"] = serde_json::json!(prefs.notes_changed);
     v["jira_favs"] = serde_json::json!(prefs.jira_favs);
+    v["github_pins"] = serde_json::json!(prefs.github_pins);
     v["mascot_cube"] = serde_json::json!(prefs.mascot_cube);
     v["dress"] = serde_json::json!(prefs.dress);
     v["news_seen"] = serde_json::json!(prefs.news_seen);
@@ -677,6 +681,20 @@ mod tests {
         let odd =
             prefs_from_json(r#"{"version":1,"github":true,"jira_favs":[{"url":"http://x.y/z"}]}"#);
         assert!(odd.github && odd.jira_favs.is_empty());
+    }
+
+    #[test]
+    fn the_pinned_repositories_round_trip_and_a_broken_list_costs_only_them() {
+        let p = Prefs {
+            github_pins: vec![crate::repos::Pin {
+                login: "voce".into(),
+                repo: "loja/site".into(),
+            }],
+            ..Prefs::default()
+        };
+        assert_eq!(prefs_from_json(&prefs_to_json(&p)), p);
+        let odd = prefs_from_json(r#"{"version":1,"github":true,"github_pins":7}"#);
+        assert!(odd.github && odd.github_pins.is_empty());
     }
 
     #[test]
@@ -970,6 +988,12 @@ mod tests {
             notes_vault: Some(format!("/{}", "\\".repeat(511))),
             note_favs: Some(longest_favs()),
             notes_changed: Some(longest_changed()),
+            github_pins: (0..crate::repos::MAX_PINS)
+                .map(|i| crate::repos::Pin {
+                    login: "a".repeat(39),
+                    repo: format!("{}/{i:0>100}", "a".repeat(39)),
+                })
+                .collect(),
             jira_favs: (0..crate::jira::favs::MAX_FAVS)
                 .map(|i| crate::jira::favs::Fav {
                     url: format!("https://acme.atlassian.net/wiki/{i:0>268}"),

@@ -95,6 +95,17 @@ pub(crate) fn in_sight(
     state.reads(login).then_some(read)
 }
 
+/// The one `login` only reads: those, and the ones of a repository whose list
+/// it opened (#333). What writes asks [`in_sight`].
+pub(crate) fn readable(
+    state: &GithubState,
+    login: &str,
+    url: &str,
+    id: &str,
+) -> Option<PullRequest> {
+    in_sight(state, login, url, id).or_else(|| crate::repos::pull(state, login, url, id))
+}
+
 /// A page of one read whole here: it opens in the browser after it left the lists.
 pub(crate) fn read_here(url: &str) -> bool {
     let kept = READ.lock().unwrap_or_else(|e| e.into_inner());
@@ -116,10 +127,16 @@ pub async fn github_pull(
     url: String,
     id: String,
 ) -> Result<Whole, String> {
-    let pull = in_sight(&app.state::<GithubState>(), &login, &url, &id).ok_or(NOT_IN_SIGHT)?;
+    let state = app.state::<GithubState>();
+    let pull = readable(&state, &login, &url, &id).ok_or(NOT_IN_SIGHT)?;
+    let only_read = in_sight(&state, &login, &url, &id).is_none();
     tauri::async_runtime::spawn_blocking(move || {
         let gh = github::find_gh().ok_or("GitHub CLI not found")?;
         let read = read(&gh, &login, &pull)?;
+        // Kept, it would be one to comment on and to merge.
+        if only_read {
+            return Ok(read);
+        }
         let mut kept = READ.lock().unwrap_or_else(|e| e.into_inner());
         kept.retain(|k| !(k.id == id && k.login == login));
         if kept.len() >= KEPT_READ {

@@ -393,7 +393,7 @@ pub(crate) fn graphql_most(
 
 /// As [`graphql_with`], with what GitHub did answer when it refuses a part:
 /// `gh` fails then too. Its diagnostics are never surfaced either.
-pub(super) fn graphql_partly(
+pub(crate) fn graphql_partly(
     gh: &Path,
     token: &str,
     query: &str,

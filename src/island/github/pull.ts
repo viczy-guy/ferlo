@@ -73,6 +73,8 @@ export interface Parts {
   reviewer?: string;
   /** It left the lists: how it stands is only in what is read whole. */
   gone: boolean;
+  /** Of a repository's list, neither yours nor asked of you: only to be read. */
+  look: boolean;
   /** How it stands, in its box in the conversation: its words (none, only whether it is open), what is behind them, and its buttons. */
   say: { sign: Checks | "merged"; text: string; small: string };
   over: HTMLElement[];
@@ -334,10 +336,10 @@ function conversation(open: Open, pull: PullRequest, parts: Parts, readable: boo
   line.append(...(sign === "merged" ? [ghIcon("merge", "merged")] : stateSign(sign)), words);
   if (parts.reviewer && !did && !went) line.append(button("btn-allow", t("gh.review"), () => go("files")));
   if (!went) line.append(...parts.buttons, ...parts.main(runs?.open === true, running.toBox));
-  const merge = whole && readable ? mergeBox({ key: open.key, login: open.login, id: open.id, pull, whole, asked: parts.reviewer !== undefined && !did, open: parts.open, toPlan: () => go("plan"), toChecks: () => go("checks"), again, redraw: parts.redraw }) : [];
+  const merge = whole && readable && !parts.look ? mergeBox({ key: open.key, login: open.login, id: open.id, pull, whole, asked: parts.reviewer !== undefined && !did, open: parts.open, toPlan: () => go("plan"), toChecks: () => go("checks"), again, redraw: parts.redraw }) : [];
   box.append(...parts.over, line, ...(parts.panel ? [parts.panel] : []), ...merge);
   main.append(box, ...parts.notices);
-  if (whole) main.append(...more(whole.talk_more, () => parts.open(pull.url)), ...whole.talk.map((one) => said(one, parts)), ...composer(open, parts, again));
+  if (whole) main.append(...more(whole.talk_more, () => parts.open(pull.url)), ...whole.talk.map((one) => said(one, parts)), ...(parts.look ? [el("p", "gh-none", t("gr.look"))] : composer(open, parts, again)));
   const aside = el("aside", "gh-aside");
   if (whole && whole.reviewers.length > 0) {
     aside.append(el("b", undefined, t("gh.reviewers")));
@@ -370,7 +372,7 @@ function commits(whole: PullWhole): HTMLElement[] {
 
 function actions(open: Open, pull: PullRequest, key: string, groups: JobGroup[], parts: Parts, again: () => void): HTMLElement[] {
   if (groups.length === 0) return [el("p", "gh-none", t("gh.noRuns"))];
-  return [jobsView({ key, login: open.login, repo: pull.repo, groups, note: t("gh.jobsNote"), open: parts.open, again, redraw: parts.redraw })];
+  return [jobsView({ key, login: open.login, repo: pull.repo, groups, note: t("gh.jobsNote"), look: parts.look, open: parts.open, again, redraw: parts.redraw })];
 }
 
 /** What stays on GitHub only; `go`, the way there. */

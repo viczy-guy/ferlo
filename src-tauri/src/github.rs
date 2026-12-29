@@ -266,7 +266,7 @@ impl GithubState {
         self.read_now(login, |_| Some(())).is_some()
     }
 
-    /// Whether `login`'s lists tell of `repo`: the only ones whose Actions it reads.
+    /// Whether `login`'s lists tell of `repo`: the only ones whose jobs it runs again (`crate::runs`).
     pub fn has_repo(&self, login: &str, repo: &str) -> bool {
         self.read_now(login, |summary| {
             ferlo_core::runs::has_repo(summary, repo).then_some(())
@@ -565,7 +565,8 @@ pub fn open_url(url: String, app: AppHandle, state: State<'_, GithubState>) -> R
         // A reply's box, kept once GitHub's answer moved its notice on (#261).
         && !crate::reply::replied_to(&url)
         && !crate::review::read_here(&url)
-        && !crate::runs::code_page(&app, &url)
+        && !crate::runs::repo_page(&app, &url)
+        && !crate::repos::has_page(&state, &url)
     {
         return Err("URL is not in the current GitHub summary".into());
     }

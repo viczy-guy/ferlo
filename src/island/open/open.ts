@@ -36,7 +36,7 @@ import { isle, unseen, requestNotices, root, REPLY_MS, onTest, PANEL_W, ENTER_MS
 import { atWorkNow } from "../mode";
 import { taskActions, noteActions, catalogActions, jiraActions, talkActions } from "../actions";
 import { setTurning, scrollsNow, setClass, keepScroll, drawnMode, render } from "../draw";
-import { goTo, openOn, setClock, pick, openFerlo, minimize, goToCards, openLink } from "../go";
+import { goTo, openOn, openPulls, setClock, pick, openFerlo, minimize, goToCards, openLink } from "../go";
 import { light, litAt, undoToast, isLit } from "../toast";
 import { quiet, type Waiting, colorNow, activeNotices } from "../notices/stand";
 import { reviewsNow, atlantisCards, atlantisWriter } from "../github/now";
@@ -88,7 +88,8 @@ export function openPhrase(phrase: Phrase): void {
   light(...phrase.notices.flatMap((n) => [n.key, ...(n.github ? [pullOf(n.github.url) ?? ""] : [])]));
   // Mentions, comments, assignments and merges (#260) are told only on Home.
   if (!one || phrase.many || (one.github && NOTICE_SWITCH[one.github.kind])) openOn("notices");
-  else openOn(!one.github ? "agents" : isAtlantis(one) ? "atlantis" : "prs");
+  else if (one.github && !isAtlantis(one)) openPulls();
+  else openOn(one.github ? "atlantis" : "agents");
 }
 
 /** The open island: its sidebar and the section shown, the same size on each. */

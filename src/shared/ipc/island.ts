@@ -3,7 +3,7 @@ import type { Hat } from "../mascot-hats";
 import type { RequestAgent } from "./requests";
 import type { JiraFav } from "./jira";
 import type { NoteSecret } from "./notes";
-import type { GithubNotice } from "./github";
+import type { GithubNotice, RepoPin } from "./github";
 
 export const RULES_EVENT = "ferlo://rules";
 export const HOOKS_EVENT = "ferlo://hooks";
@@ -133,6 +133,8 @@ export interface IslandPrefs {
   notes_changed: { path: string; kind: NoteSecret["kind"] }[];
   /** The cards and pages starred in the JiraBot (21/12), in your order. */
   jira_favs: JiraFav[];
+  /** The repositories pinned in GitHub (29/12). */
+  github_pins: RepoPin[];
   /** The news last walked through on the island (22/12); `null`, never. */
   news_seen: string | null;
   /** The JiraBot's model (23/12): one of Claude Code's, by its id or by "haiku", "sonnet" (unless chosen), "opus". */

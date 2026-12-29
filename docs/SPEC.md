@@ -1726,8 +1726,29 @@ rest are told as "more", and count only where none of the 20 is quiet.
 
 It looks as GitHub does, in GitHub's own dark colors, and gives itself the room
 it needs (1240 × 724, or what the screen has), whatever size you left the
-island. On top, **Code**, **Pull
-requests** and **Actions** (below). Three filters: **All**, **Asking for your
+island. It opens on **Repositories**, and stays where you left it; beside it,
+**Your pull requests**, whatever their repository.
+
+**Repositories** (29/12, #333) are the ones an account sees, its organizations'
+too: with more than one account, **Account** picks whose, and the last one
+picked is there the next time. The ones you pinned (☆, 30 at most, kept in the
+preferences) come first, then the others, the last changed on top. A line says
+its name, whether it is private or archived, how many of its pull requests ask
+for your review, what it is, its language, how many pull requests are open, how
+its Actions stand on its own branch's last commit, and when it was last pushed
+to. The field finds one by its name or what it is. The first 100 come in about
+a second and the others after them, 500 at most (the rest are on GitHub); it is
+read again every 2 minutes while in sight. How each one stands is asked only
+for the 30 on screen, more with **Show 30 more**, and again after a minute.
+
+A click goes into one, on its **Code**; its "3 PRs" and its "Actions" go
+straight there. Inside, **Code**, **Pull requests** and **Actions** (below) are
+that repository's, and **‹ Repositories** or Esc goes back. Its pull requests
+are its last 50 open, whoever opened them, with the same three filters. One
+that is yours or asks for you opens as from your list; another opens only to be
+read: no comment, no review, no merge.
+
+**Your pull requests** has three filters: **All**, **Asking for your
 review** and **Yours**. A box
 for each group: what asks for your review, yours, the ones that merged today,
 the ones before ("Ended before · 8 show ▾"), whoever only stands in the list,
@@ -1840,17 +1861,17 @@ preparation apart; the rest is counted, on GitHub.
 **The Actions of a repository:** its workflows at the left, its last 40 runs
 (what started it, by whom, its branch, when and how long), read again every 15
 seconds while in sight; a click opens a run with its jobs, as above (read again
-every 5 seconds while it goes, 30 once it ended: it may be run again). The
-repositories, here and in **Code**, are the ones of your pull requests and
-notices: **Switch repository ▾**. The notice of a failed action opens its run here, and the run
-says "I told you"; Esc goes back to the list, then to the pull requests.
+every 5 seconds while it goes, 30 once it ended: it may be run again).
+**Run again** is only in the repositories of your pull requests and notices.
+The notice of a failed action opens its run here, and the run
+says "I told you"; Esc goes back to the list, then to the repositories.
 
 **The code of a repository** (29/12), only to be read: its own branch, or
 another (**⎇ main ▾**, the 50 latest); its last commit; the folders first, then
 the files, each with the last commit that changed it (the first 60, which come
 after the list); under them the folder's README. A click opens a folder, or a
 file with its lines numbered and in colors; the path above goes back, and so
-does Esc, a folder at a time, then to the pull requests. **Copy the address** is
+does Esc, a folder at a time, then to the repositories. **Copy the address** is
 for `git clone`; **See on GitHub ↗** opens that page. A value that looks like a
 credential is covered, and seen on GitHub, as are a file that is no text or
 too big for GitHub to hand over whole, a line past 300 characters, the ones past

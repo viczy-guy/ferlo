@@ -11,7 +11,7 @@ import { focusOnDraw, keepFocus } from "../history/history";
 import { drawDoc } from "../notes/markdown";
 import { face } from "./faces";
 import { ghBox, ghIcon, stateSign } from "./page";
-import { areaNow, chipsOf, closeRepos, follow, load, type Read, readOf, repoPage, toArea, waiting } from "./repos";
+import { areaNow, chipsOf, follow, load, type Read, readOf, repoPage, visitNow, waiting } from "./repos";
 import { waited } from "./reviews";
 
 type Part = Pick<CodeEntry, "name" | "shown">;
@@ -31,27 +31,27 @@ const MAX_LASTS = 60;
 /** A file's lines and a README, drawn once: a redraw (any agent's event) puts the same node back. */
 const drawn = new WeakMap<RepoCode, HTMLElement>();
 
-/** Esc: the lists of branches and repositories close, then the folder above, then the pull requests. */
+/** Esc: the list of branches closes, then the folder above. */
 export function codeBack(): boolean {
   if (areaNow() !== "code") return false;
-  if (closeRepos()) return true;
   if (choosing) choosing = false;
   else if (parts.length > 0) parts = parts.slice(0, -1);
-  else toArea("pulls");
+  else return false;
   return true;
 }
 
 export function codePage(open: (url: string) => void, redraw: () => void): HTMLElement {
   return repoPage((name, login) => {
-    if (of !== name) {
+    const now = `${visitNow()} ${name}`;
+    if (of !== now) {
       branch = null;
       parts = [];
       copied = "";
       choosing = false;
     }
-    of = name;
+    of = now;
     return { key: `${branch ?? ""}:${pathNow()}`, body: body(name, login, open, redraw) };
-  }, redraw);
+  }, open, redraw);
 }
 
 const pathNow = (): string => parts.map((part) => part.name).join("/");

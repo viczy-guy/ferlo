@@ -1,22 +1,26 @@
 /**
- * What the areas of the GitHub section share (#324): which one is on, the
- * repository shown, its page, and how what GitHub says of it is read. The
- * repositories are the ones your pull requests and notices are of.
+ * What the areas of the GitHub section share (#324): where you are (the
+ * repositories, your pull requests, or inside one repository), a
+ * repository's page, and how what GitHub says of it is read.
  */
 
 import { button, el } from "../../shared/dom";
 import { fromRust, t } from "../../shared/i18n";
-import { focusOnDraw, keepFocus } from "../history/history";
+import { api, type RepoNow } from "../../shared/ipc";
+import { keepFocus } from "../history/history";
 import { isle } from "../state";
 import { shownAccounts } from "./github";
 import { ghPage, ghTabs } from "./page";
 import { LATER, watch, watched } from "./watch";
 
+export type Home = "repos" | "mine";
+let home: Home = "repos";
+/** The repository you are in, and the account it is read as. */
 export type Area = "code" | "pulls" | "actions";
-let area: Area = "pulls";
-/** The repository shown, and whether the others are. */
-let repo: string | null = null;
-let choosing = false;
+let inside: { name: string; login: string } | null = null;
+let area: Area = "code";
+/** Goes up at each entry into one: a folder or a run open in it is of that visit. */
+let visit = 0;
 
 export interface Read<T> {
   data: T | null;
@@ -25,24 +29,33 @@ export interface Read<T> {
 }
 const KEPT = 10;
 
-export const areaNow = (): Area => area;
-export function toArea(to: Area): void {
+export const accounts = () => (isle.github?.enabled ? shownAccounts(isle.github.accounts) : []);
+
+export const homeNow = (): Home => home;
+/** The one you are in; `null` outside of any. */
+export function repoNow(): { name: string; login: string } | null {
+  // Its account is gone: signed out, or hidden in Settings.
+  if (inside && !accounts().some(({ login }) => login === inside?.login)) inside = null;
+  return inside;
+}
+export const visitNow = (): number => visit;
+export const areaNow = (): Area | null => (repoNow() ? area : null);
+
+export function toHome(to: Home): void {
+  inside = null;
+  home = to;
+}
+export function toRepo(name: string, login: string, to: Area): void {
+  inside = { name, login };
   area = to;
+  visit++;
 }
 
-/** Shows that repository, once it is in sight. */
-export function toRepo(name: string): boolean {
-  if (!repos().has(name)) return false;
-  repo = name;
-  choosing = false;
+/** Esc: out of the repository; `false`, you are in none. */
+export function leaveRepo(): boolean {
+  if (!repoNow()) return false;
+  toHome("repos");
   return true;
-}
-
-/** Esc: the others close first. */
-export function closeRepos(): boolean {
-  const was = choosing;
-  choosing = false;
-  return was;
 }
 
 /** "loja/site" and 7, of a run's page; without a number, its repository's Actions. */
@@ -51,18 +64,42 @@ export function placeOf(url: string): { repo: string; run: number | null } | nul
   return name ? { repo: name, run: id ? Number(id) : null } : null;
 }
 
-export const accounts = () => (isle.github?.enabled ? shownAccounts(isle.github.accounts) : []);
-
-/** The repositories in sight, each with the first account that sees it: what Rust reads (`ferlo_core::runs::has_repo`). */
-function repos(): Map<string, string> {
-  const all = new Map<string, string>();
+/** The first account whose pull requests or notices are of that repository (`ferlo_core::runs::has_repo`): what is written to GitHub goes only there. */
+export function toldBy(name: string, as?: string): string | null {
   for (const { login, state, summary } of accounts()) {
-    if (state !== "ok") continue;
+    if (state !== "ok" || (as !== undefined && as !== login)) continue;
     const told = summary.notices.filter((n) => n.kind === "action").map((n) => placeOf(n.url)?.repo);
     const pulls = [...summary.mine, ...summary.review_requests, ...(summary.hidden ?? []), ...summary.approved_merged];
-    for (const name of [...told, ...pulls.map((pull) => pull.repo)]) if (name && !all.has(name)) all.set(name, login);
+    if ([...told, ...pulls.map((pull) => pull.repo)].includes(name)) return login;
   }
-  return all;
+  return null;
+}
+
+/** How each repository stood when last asked, and when that was; `null`, GitHub did not say. */
+const stands = new Map<string, { now: RepoNow | null; at: number }>();
+const STAND_MS = 60_000;
+/** As Rust asks them (`ferlo_core::repos::MAX_NOWS`). */
+const MAX_NOWS = 30;
+let asking = false;
+
+export const standOf = (login: string, name: string): RepoNow | null => stands.get(`${login} ${name}`)?.now ?? null;
+
+/** Its own list says it better. */
+export function toldPulls(login: string, name: string, pulls: number): void {
+  const now = standOf(login, name);
+  if (now) now.pulls = pulls;
+}
+
+/** Asks how these stand, the ones not known or known for a minute; the rest of them once those answered. */
+export function askStands(login: string, names: string[], redraw: () => void): void {
+  const due = names.filter((name) => Date.now() - (stands.get(`${login} ${name}`)?.at ?? 0) >= STAND_MS).slice(0, MAX_NOWS);
+  if (asking || due.length === 0) return;
+  asking = true;
+  void api.githubRepoNows(login, due).catch((): RepoNow[] => []).then((all) => {
+    for (const name of due) stands.set(`${login} ${name}`, { now: all.find((one) => one.name === name) ?? standOf(login, name), at: Date.now() });
+    asking = false;
+    redraw();
+  });
 }
 
 export function readOf<T>(all: Map<string, Read<T>>, key: string): Read<T> {
@@ -106,32 +143,38 @@ export function follow<T>(key: string, node: HTMLElement, read: Read<T>, ask: ()
 export interface RepoPage {
   key: string;
   still?: boolean;
-  inside?: boolean;
+  within?: boolean;
   body: HTMLElement[];
 }
 
-/** The page of the repository picked, as the area on draws it. */
-export function repoPage(draw: (name: string, login: string) => RepoPage, redraw: () => void): HTMLElement {
-  const all = repos();
-  // None at all: the account did not answer now, and the one picked waits for it.
-  if (all.size > 0 && !(repo && all.has(repo))) repo = all.keys().next().value ?? null;
-  const nav = areaTabs(redraw);
-  const login = repo ? all.get(repo) : undefined;
-  if (!repo || !login) return ghPage({ key: `gh ${area} none`, buttons: [], body: [nav, el("p", "gh-none", t("gh.noRepo"))] });
-  const name = repo;
-  const change = keepFocus(button("btn-neutral", `${t("gh.switch")} ${choosing ? "▴" : "▾"}`, () => {
-    choosing = !choosing;
+/** The page of the repository you are in, as the area on draws it. */
+export function repoPage(draw: (name: string, login: string) => RepoPage, open: (url: string) => void, redraw: () => void): HTMLElement {
+  const { name, login } = repoNow() ?? { name: "", login: "" };
+  const { key, still, within, body } = draw(name, login);
+  const tabs = ghTabs<Area>(t("gh.areas"), "gh area", [["code", t("gh.code")], ["pulls", t("gh.pulls"), standOf(login, name)?.pulls], ["actions", "Actions"]], area, (to) => {
+    area = to;
     redraw();
-  }), "gh repos");
-  change.setAttribute("aria-expanded", String(choosing));
-  const { key, still, inside, body } = draw(name, login);
-  const chips = choosing ? [chipsOf("gh repo", [...all.keys()], name, (one) => {
-    repo = one;
-    choosing = false;
-    focusOnDraw("gh repos");
+  });
+  return ghPage({
+    key: `gh ${area} ${login} ${name} ${key}`,
+    repo: name,
+    back: keepFocus(button("btn-text gh-link", `‹ ${t("gr.repos")}`, () => {
+      toHome("repos");
+      redraw();
+    }), "gh back"),
+    buttons: [button("btn-neutral", `${t("merge.open")} ↗`, () => open(`https://github.com/${name}`))],
+    still,
+    stays: area === "pulls",
+    body: [...(within ? [] : [tabs]), ...body],
+  });
+}
+
+/** On top, outside of a repository; `yours`, how many pull requests are yours or ask for you. */
+export function homeTabs(yours: number, redraw: () => void): HTMLElement {
+  return ghTabs<Home>(t("gh.areas"), "gh home", [["repos", t("gr.repos")], ["mine", t("gr.yours"), yours || null]], home, (to) => {
+    home = to;
     redraw();
-  })] : [];
-  return ghPage({ key: `gh ${area} ${name} ${key}`, repo: name, buttons: all.size > 1 ? [change] : [], still, body: [...(inside ? [] : [nav]), ...chips, ...body] });
+  });
 }
 
 /** One of many: a chip each. */
@@ -143,14 +186,6 @@ export function chipsOf(key: string, all: readonly string[], on: string, pick: (
     chips.append(chip);
   }
   return chips;
-}
-
-/** On top of each. */
-export function areaTabs(redraw: () => void): HTMLElement {
-  return ghTabs<Area>(t("gh.areas"), "gh area", [["code", t("gh.code")], ["pulls", t("gh.pulls")], ["actions", "Actions"]], area, (to) => {
-    area = to;
-    redraw();
-  });
 }
 
 /** While it is read, or why it could not be. */
