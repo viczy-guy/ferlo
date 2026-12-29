@@ -112,7 +112,7 @@ function openOne(pull: PullRequest, login: string | null): Open {
   opened.delete(key);
   // The same one, never a copy: a read or a comment under way ends on it.
   now = kept ?? { key, login: login ?? "", url: pull.url, id: pull.node_id ?? "", tab: "talk", whole: null, version: "", reading: false, failed: null, sending: false, unsent: null, seen: new Map(), folded: new Set(), box: null, runs: null, ran: false, merged: null };
-  Object.assign(now, { tab, version: "", failed: null, box: null, runs: null, ran: false });
+  Object.assign(now, { tab, version: "", failed: null, box: null, runs: now.whole && runsOf(now.whole), ran: false });
   opened.set(key, now);
   for (const old of [...opened.values()].slice(0, -KEPT)) {
     old.whole = null;
@@ -162,6 +162,8 @@ function moves(open: Open, pull: PullRequest): boolean {
 function follow(open: Open, pull: PullRequest, page: HTMLElement, redraw: () => void): void {
   watch(`pull ${open.key}`, page, async () => {
     if (now !== open || !moves(open, pull)) return null;
+    // Read whole meanwhile: an older answer never goes over a newer one.
+    if (open.reading) return SOON;
     try {
       const live = await api.githubLive(open.login, open.url, open.id);
       const { whole } = open;

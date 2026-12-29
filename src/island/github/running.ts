@@ -51,6 +51,8 @@ export interface RunningActions extends BeltActions {
 
 const atlantisGoes = (pull: PullRequest): boolean => pull.plan !== null && (running(pull.plan) || askedNow(pull.url, pull.plan) !== null);
 
+const planFailed = (pull: PullRequest): boolean => (pull.plan?.stage === "plan_failed" || pull.plan?.stage === "apply_failed") && !atlantisGoes(pull);
+
 /** The box: open by itself while something runs or failed; `toggle`, your click. */
 export function runningBox(whole: PullWhole, pull: PullRequest, known: Set<number>, shown: boolean | null, toggle: (open: boolean) => void, actions: RunningActions): { node: HTMLElement; open: boolean } | null {
   const rows = others(whole, pull);
@@ -59,22 +61,24 @@ export function runningBox(whole: PullWhole, pull: PullRequest, known: Set<numbe
   const now = rows.filter(goes);
   const bad = rows.filter(failed);
   const names = (list: PullCheck[], atlantis: boolean): string => words([...(atlantis ? ["Atlantis"] : []), ...list.map(({ name }) => name)]);
-  const planFailed = plan !== null && (plan.stage === "plan_failed" || plan.stage === "apply_failed") && !atlantisGoes(pull);
   const going = now.length + Number(atlantisGoes(pull));
-  const wrong = bad.length + Number(planFailed);
+  const wrong = bad.length + Number(planFailed(pull));
+  const more = whole.checks_more + whole.after_more;
+  // One of those not read may have failed.
+  const unsure = more > 0 && pull.checks !== "passing";
   const open = shown ?? going + wrong > 0;
   const passed = rows.length - now.length - bad.length;
-  const say = wrong > 0 ? t("gh.someFailed", wrong) : going > 0 ? t("prs.going", going) : t("gh.allPassed");
+  const say = wrong > 0 ? t("gh.someFailed", wrong) : going > 0 ? t("prs.going", going) : unsure ? t("gh.nChecks", rows.length + more) : t("gh.allPassed");
   const small = wrong > 0
-    ? [names(bad, planFailed), going > 0 ? t("prs.going", going) : "", passed > 0 ? t("gh.alsoPassed", passed) : ""].filter(Boolean).join(" · ")
-    : going > 0 ? names(now, atlantisGoes(pull)) : [rows.length > 0 ? t("gh.nChecks", rows.length + whole.checks_more + whole.after_more) : "", plan ? "Atlantis" : ""].filter(Boolean).join(" · ");
+    ? [names(bad, planFailed(pull)), going > 0 ? t("prs.going", going) : "", passed > 0 ? t("gh.alsoPassed", passed) : ""].filter(Boolean).join(" · ")
+    : going > 0 ? names(now, atlantisGoes(pull)) : [rows.length > 0 ? t("gh.nChecks", rows.length + more) : "", plan ? "Atlantis" : ""].filter(Boolean).join(" · ");
   const node = el("section", "gh-card gh-runs");
   const head = keepFocus(button("gh-toggle", "", () => toggle(!open)), `runs ${pull.url}`);
   head.className = "gh-toggle";
   head.setAttribute("aria-expanded", String(open));
   const about = el("span", "gh-grow");
   about.append(el("b", undefined, say), el("small", undefined, small));
-  head.append(standSign({ state: wrong > 0 ? "failing" : going > 0 ? "pending" : "passing" }), about, el("i", "gh-dim", open ? "▴" : "▾"));
+  head.append(standSign({ state: wrong > 0 ? "failing" : going > 0 ? "pending" : unsure ? pull.checks : "passing" }), about, el("i", "gh-dim", open ? "▴" : "▾"));
   node.append(head);
   if (!open) return { node, open };
   const inside = el("div", "gh-inside");
@@ -82,7 +86,6 @@ export function runningBox(whole: PullWhole, pull: PullRequest, known: Set<numbe
   if (rows.length > 0) {
     const list = el("div", "gh-checks");
     for (const check of rows) list.append(checkRow(check, known, actions));
-    const more = whole.checks_more + whole.after_more;
     if (more > 0) list.append(el("p", "gh-none", t("gh.more", more)));
     inside.append(list);
   }
@@ -118,9 +121,11 @@ export function runningLine(whole: PullWhole, pull: PullRequest, ran: boolean, a
     if (!ran) return null;
     const bad = rows.filter(failed);
     const [first] = bad;
-    const node = el("div", `gh-now gh-now--${first ? "bad" : "done"}`);
-    node.append(ghIcon(first ? "failing" : "passing", first ? "failing" : "passing"), el("b", undefined, t("gh.ended")), el("span", "gh-grow gh-dim", first ? `${t("gh.someFailed", bad.length)}: ${words(bad.map(({ name }) => name))}` : t("gh.endedGood")));
-    node.append(button("btn-neutral", t(first ? "box.seeError" : "gh.see"), () => (first?.job === undefined ? actions.toBox() : actions.show(first))));
+    const names = [...(planFailed(pull) ? ["Atlantis"] : []), ...bad.map(({ name }) => name)];
+    const wrong = names.length > 0;
+    const node = el("div", `gh-now gh-now--${wrong ? "bad" : "done"}`);
+    node.append(ghIcon(wrong ? "failing" : "passing", wrong ? "failing" : "passing"), el("b", undefined, t("gh.ended")), el("span", "gh-grow gh-dim", wrong ? `${t("gh.someFailed", names.length)}: ${words(names)}` : t("gh.endedGood")));
+    node.append(button("btn-neutral", t(wrong ? "box.seeError" : "gh.see"), () => (first?.job === undefined ? actions.toBox() : actions.show(first))));
     return node;
   }
   const node = el("div", "gh-now");

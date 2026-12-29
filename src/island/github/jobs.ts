@@ -44,25 +44,32 @@ interface Read {
   steps: Set<number>;
   /** The error is to be brought in sight. */
   jump: boolean;
+  /** Times its words were asked for once it ended: GitHub takes a moment to have them. */
+  tries: number;
 }
-const reads = new Map<number, Read>();
+/** By account, repository and job: what one account sees is not shown as another. */
+const reads = new Map<string, Read>();
+const keyOf = ({ login, repo }: JobsView, id: number): string => `${login} ${repo} ${id}`;
 const KEPT = 12;
-/** By list: the job you picked; run again, it has another id and the same name. */
-const picked = new Map<string, { id: number; name: string }>();
-let rerun: { job: number; phase: "ask" | "sending" | "sent"; error?: string } | null = null;
+const LOG_TRIES = 6;
+/** Something of it is still to come. */
+const comes = ({ whole, tries }: Read): boolean => !whole || whole.state === "pending" || (whole.no_log !== undefined && tries < LOG_TRIES);
+/** By list: the job you picked; run again, it has another id, in the same run and with the same name. */
+const picked = new Map<string, { id: number; name: string; run?: number }>();
+let rerun: { key: string; phase: "ask" | "sending" | "sent"; error?: string } | null = null;
 /** What a step wrote, drawn once: every event on the island draws it all again. */
 const logs = new WeakMap<JobStep, HTMLElement>();
 /** GitHub takes a moment to put it in the queue: the list is read again after each. */
 const QUEUE_MS = [3_000, 10_000];
 
-export function pickJob(key: string, { job, name }: PullCheck): void {
-  if (job !== undefined) picked.set(key, { id: job, name });
+export function pickJob(key: string, { job, name, run }: PullCheck): void {
+  if (job !== undefined) picked.set(key, { id: job, name, run: run?.id });
 }
 
-function readOf(id: number): Read {
-  const kept = reads.get(id) ?? { whole: null, asked: "", reading: false, failed: null, steps: new Set<number>(), jump: false };
-  reads.delete(id);
-  reads.set(id, kept);
+function readOf(key: string): Read {
+  const kept = reads.get(key) ?? { whole: null, asked: "", reading: false, failed: null, steps: new Set<number>(), jump: false, tries: 0 };
+  reads.delete(key);
+  reads.set(key, kept);
   for (const old of [...reads.keys()].slice(0, -KEPT)) reads.delete(old);
   return kept;
 }
@@ -77,6 +84,7 @@ async function load(id: number, read: Read, { login, repo }: JobsView): Promise<
     // Still going: only its states and clocks may have changed.
     if (was && whole.state === "pending" && JSON.stringify(was) === JSON.stringify(whole)) return false;
     read.whole = whole;
+    if (whole.no_log) read.tries += 1;
     if (whole.state === "failing" && was?.state !== "failing") {
       const bad = whole.steps.findIndex((step) => step.state === "failing" && !step.odd);
       if (bad >= 0) read.steps.add(bad);
@@ -94,7 +102,7 @@ function current({ key, groups }: JobsView): PullCheck | undefined {
   const all = groups.flatMap(({ jobs }) => jobs);
   const mine = picked.get(key);
   const now = all.find(({ job }) => job === mine?.id)
-    ?? all.find(({ name }) => name === mine?.name)
+    ?? all.find(({ name, run }) => name === mine?.name && run?.id === mine.run)
     ?? all.find(({ state }) => state === "failing")
     ?? all.find(({ state }) => state === "pending")
     ?? all[0];
@@ -130,7 +138,8 @@ export function jobsView(view: JobsView): HTMLElement {
 }
 
 function pane(view: JobsView, check: PullCheck, id: number): HTMLElement {
-  const read = readOf(id);
+  const key = keyOf(view, id);
+  const read = readOf(key);
   const { redraw } = view;
   const { whole } = read;
   const node = el("section", "gh-diffs gh-dark");
@@ -143,9 +152,9 @@ function pane(view: JobsView, check: PullCheck, id: number): HTMLElement {
     read.asked = check.state;
     again();
   }
-  if (!whole || whole.state === "pending") {
-    watch(`job ${id}`, node, async () => {
-      if (read.whole && read.whole.state !== "pending") return null;
+  if (comes(read)) {
+    watch(`job ${key}`, node, async () => {
+      if (!comes(read)) return null;
       if (!read.reading && (await load(id, read, view))) redraw();
       return read.failed ? LATER : SOON;
     });
@@ -184,7 +193,8 @@ function head(view: JobsView, now: PullCheck, id: number, page: string | undefin
   }
   words.append(el("b", undefined, now.name), small);
   node.append(words);
-  const mine = rerun?.job === id ? rerun : null;
+  const key = keyOf(view, id);
+  const mine = rerun?.key === key ? rerun : null;
   if (mine?.phase === "ask") {
     const go = keepFocus(button("btn-allow", t("gh.rerunGo"), () => void send(view, id)), "rerun go");
     const no = button("btn-neutral", t("common.cancel"), () => {
@@ -196,7 +206,7 @@ function head(view: JobsView, now: PullCheck, id: number, page: string | undefin
   } else if (mine) node.append(el("span", "gh-pending", t(mine.phase === "sent" ? "gh.rerunSent" : "review.sending")));
   else if (now.state === "failing") {
     node.append(keepFocus(button("btn-neutral", t("gh.rerun"), () => {
-      rerun = { job: id, phase: "ask" };
+      rerun = { key, phase: "ask" };
       focusOnDraw("rerun go");
       redraw();
     }), "rerun ask"));
@@ -207,7 +217,7 @@ function head(view: JobsView, now: PullCheck, id: number, page: string | undefin
 
 async function send(view: JobsView, job: number): Promise<void> {
   if (rerun?.phase !== "ask") return;
-  const mine: NonNullable<typeof rerun> = { job, phase: "sending" };
+  const mine: NonNullable<typeof rerun> = { key: keyOf(view, job), phase: "sending" };
   rerun = mine;
   view.redraw();
   try {

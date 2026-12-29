@@ -14,7 +14,7 @@ import { shownAccounts } from "./github";
 import { jobsView } from "./jobs";
 import { ghBox, ghPage, ghTabs, standClock, standSign, standWords } from "./page";
 import { waited } from "./reviews";
-import { LATER, watch } from "./watch";
+import { LATER, SOON, watch } from "./watch";
 
 export type Area = "pulls" | "actions";
 let area: Area = "pulls";
@@ -34,7 +34,6 @@ const lists = new Map<string, Read<ActionRun[]>>();
 const runs = new Map<string, Read<WholeRun>>();
 const KEPT = 10;
 const LIST_MS = 15_000;
-const RUN_MS = 5_000;
 
 export const areaNow = (): Area => area;
 export function toArea(to: Area): void {
@@ -92,6 +91,7 @@ function readOf<T>(all: Map<string, Read<T>>, key: string): Read<T> {
 
 /** Whether what was read changed. */
 async function load<T>(read: Read<T>, ask: () => Promise<T>): Promise<boolean> {
+  if (read.reading) return false;
   const was = JSON.stringify([read.data, read.failed]);
   read.reading = true;
   try {
@@ -104,13 +104,12 @@ async function load<T>(read: Read<T>, ask: () => Promise<T>): Promise<boolean> {
   return JSON.stringify([read.data, read.failed]) !== was;
 }
 
-/** Reads it at once, then again while it is in sight and `goes`. */
-function follow<T>(key: string, node: HTMLElement, read: Read<T>, ask: () => Promise<T>, goes: (data: T) => boolean, ms: number, redraw: () => void): void {
+/** Reads it at once, then again while it is in sight, every `beat` ms. */
+function follow<T>(key: string, node: HTMLElement, read: Read<T>, ask: () => Promise<T>, beat: (data: T) => number, redraw: () => void): void {
   watch(key, node, async () => {
-    if (!read.reading && (await load(read, ask))) redraw();
-    if (read.failed) return LATER;
-    return read.data !== null && goes(read.data) ? ms : null;
-  }, read.data ? ms : 0);
+    if (await load(read, ask)) redraw();
+    return read.failed || !read.data ? LATER : beat(read.data);
+  }, 0);
 }
 
 export function actionsPage(open: (url: string) => void, redraw: () => void): HTMLElement {
@@ -181,7 +180,7 @@ function runList(name: string, login: string, redraw: () => void): HTMLElement[]
   const read = readOf(lists, `${login} ${name}`);
   const ask = (): Promise<ActionRun[]> => api.githubRuns(login, name);
   const node = read.data ? el("div", "gh-files") : waiting(read, "gh runs again", () => load(read, ask), redraw);
-  follow(`runs ${login} ${name}`, node, read, ask, () => true, LIST_MS, redraw);
+  follow(`runs ${login} ${name}`, node, read, ask, () => LIST_MS, redraw);
   if (!read.data) return [node];
   const flows = [...new Set(read.data.map((one) => one.workflow))].sort((a, b) => a.localeCompare(b));
   const side = el("div", "gh-tree gh-jobs");
@@ -235,7 +234,8 @@ function runPage(name: string, login: string, id: number, open: (url: string) =>
   line.append(back);
   top.append(line);
   const { data } = read;
-  if (!data || data.run.state === "pending") follow(`run ${key}`, top, read, ask, (one) => one.run.state === "pending", RUN_MS, redraw);
+  // One that ended may be run again, on GitHub too.
+  follow(`run ${key}`, top, read, ask, (one) => (one.run.state === "pending" ? SOON : LATER), redraw);
   if (!data) return [top, waiting(read, "gh run again", () => load(read, ask), redraw)];
   const one = data.run;
   const title = el("h3", "gh-grow", `${one.title || one.workflow} `);

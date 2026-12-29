@@ -1796,7 +1796,8 @@ it is kept on disk. **Run again**, on a failed one, asks first and says as whom.
 
 **The Actions of a repository:** its workflows at the left, its last 40 runs
 (what started it, by whom, its branch, when and how long), read again every 15
-seconds while in sight; a click opens a run with its jobs, as above. The
+seconds while in sight; a click opens a run with its jobs, as above (read again
+every 5 seconds while it goes, 30 once it ended: it may be run again). The
 repositories are the ones of your pull requests and notices: **Switch
 repository ▾**. The notice of a failed action opens its run here, and the run
 says "I told you"; Esc goes back to the list, then to the pull requests.
