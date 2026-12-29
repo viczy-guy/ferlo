@@ -58,10 +58,10 @@ impl Drop for Writing {
 
 const BUSY: &str = "Something else is being sent to GitHub.";
 const NOT_ASKING: &str = "That pull request no longer asks for your review.";
-const NOT_IN_SIGHT: &str = "That pull request is no longer in sight.";
+pub(crate) const NOT_IN_SIGHT: &str = "That pull request is no longer in sight.";
 const NOT_SEEN: &str = "See every file it changes before approving it.";
 const NEW_COMMIT: &str = "It got a new commit: see what changed before approving it.";
-const ODD: &str = "unexpected response from gh";
+pub(crate) const ODD: &str = "unexpected response from gh";
 
 /// The pull requests read whole to be shown, the last ones: what must be seen
 /// of each, at which commit, before it is approved.
@@ -77,7 +77,12 @@ const KEPT_READ: usize = 20;
 
 /// The one `login` reads and comments on: in Ferlo's last answer, or read
 /// whole here before it left it (approved, say), its page still open.
-fn in_sight(state: &GithubState, login: &str, url: &str, id: &str) -> Option<PullRequest> {
+pub(crate) fn in_sight(
+    state: &GithubState,
+    login: &str,
+    url: &str,
+    id: &str,
+) -> Option<PullRequest> {
     let read = || {
         let kept = READ.lock().unwrap_or_else(|e| e.into_inner());
         let read = |k: &&ReadHere| k.id == id && k.login == login && k.pull.url == url;
@@ -92,6 +97,13 @@ fn in_sight(state: &GithubState, login: &str, url: &str, id: &str) -> Option<Pul
 pub(crate) fn read_here(url: &str) -> bool {
     let kept = READ.lock().unwrap_or_else(|e| e.into_inner());
     kept.iter().any(|k| k.pull.has_page(url))
+}
+
+/// Whether `login` read one of that repository whole here: its Actions stay read too.
+pub(crate) fn read_repo(login: &str, repo: &str) -> bool {
+    let kept = READ.lock().unwrap_or_else(|e| e.into_inner());
+    kept.iter()
+        .any(|k| k.login == login && k.pull.repo.eq_ignore_ascii_case(repo))
 }
 
 /// The pull request at `url` (`id`, GitHub's own) whole, as `login` sees it.
@@ -115,7 +127,7 @@ pub async fn github_pull(
             login,
             id,
             pull,
-            head: read.head.clone(),
+            head: read.live.head.clone(),
             marks: read.marks(),
         });
         Ok(read)
@@ -713,7 +725,7 @@ mod tests {
             login: "voce".into(),
             id: "PR_seen".into(),
             pull: asked(),
-            head: whole.head.clone(),
+            head: whole.live.head.clone(),
             marks: whole.marks(),
         });
         assert_eq!(may(&head, &[]), Err(NOT_SEEN.into()));

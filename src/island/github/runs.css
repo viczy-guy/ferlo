@@ -1,0 +1,64 @@
+/* ---- What runs, and GitHub's Actions (#324) ------------------------------ */
+
+.gh-spin, .gh-queue { display: inline-block; flex: none; width: 14px; height: 14px; border: 2px solid var(--gh-amber); border-radius: 50%; }
+.gh-queue { opacity: 0.6; }
+.gh-spin { border-color: color-mix(in srgb, var(--gh-amber) 28%, transparent); border-top-color: var(--gh-amber); animation: atl-spin var(--spin) linear infinite; }
+.gh .atl-timer, .gh-took { font-variant-numeric: tabular-nums; }
+.gh :is(.gh-leaf, .gh-check, .gh-step, .gh-when, .gh-live) .atl-timer { color: var(--gh-amber); font-size: var(--text-sm); }
+.gh-tag--new { margin-left: 7px; border-color: var(--gh-blue); color: var(--gh-ref); font-style: normal; font-weight: 500; }
+.gh-tag--told { margin-left: 7px; border-color: color-mix(in srgb, var(--gh-red) 45%, transparent); color: var(--gh-red); font-style: normal; font-weight: 500; }
+
+/* On top of a pull request's other tabs. */
+.gh-now { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--gh-amber) 40%, transparent); border-radius: 6px; background: color-mix(in srgb, var(--gh-amber) 10%, transparent); }
+.gh-now--done { border-color: color-mix(in srgb, var(--gh-green) 40%, transparent); background: color-mix(in srgb, var(--gh-green) 10%, transparent); }
+.gh-now--bad { border-color: color-mix(in srgb, var(--gh-red) 40%, transparent); background: color-mix(in srgb, var(--gh-red) 10%, transparent); }
+.gh .btn.gh-live { display: flex; align-items: center; gap: 6px; max-width: 260px; padding: 3px 9px; background: var(--gh-page); font-size: var(--text-sm); }
+.gh-live > b { overflow: hidden; text-overflow: ellipsis; }
+
+/* In its conversation: a line, or all of it. */
+.gh-toggle { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 48px; padding: 8px 13px; border: 0; background: none; color: var(--text); font: var(--text-md) / 1.5 var(--font); text-align: left; cursor: pointer; }
+.gh-toggle:hover { background: var(--gh-raised); }
+.gh-toggle small { overflow-wrap: anywhere; }
+.gh :is(.gh-toggle, .gh-step, .gh-run):focus-visible { outline: 2px solid var(--gh-link); outline-offset: -2px; }
+.gh-inside { display: flex; flex-direction: column; gap: 12px; padding: 12px 13px; border-top: 1px solid var(--gh-line); background: var(--gh-deep); }
+.gh-inside > .atl-card { margin: 0; }
+.gh-checks { overflow: hidden; border: 1px solid var(--gh-line); border-radius: 6px; }
+.gh-check { display: flex; align-items: center; gap: 9px; min-height: 36px; padding: 5px 14px; background: var(--gh-page); }
+.gh-check + * { border-top: 1px solid var(--gh-line); }
+.gh-check > b { overflow-wrap: anywhere; font-weight: 600; }
+.gh-check > .gh-grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The jobs, and the one picked. */
+.gh .gh-jobs { flex-basis: 232px; }
+.gh-group { padding: 8px 8px 3px; overflow-wrap: anywhere; }
+.gh-group:first-child { padding-top: 0; }
+.gh .gh-jobs > .btn.gh-leaf { padding-left: 14px; }
+.gh .gh-jobs > .btn.gh-leaf.on { background: var(--gh-button); font-weight: 600; }
+.gh-jobs .gh-icon.gh-passing { color: var(--gh-green); }
+.gh-jobs .gh-icon.gh-failing { color: var(--gh-red); }
+.gh-jobs-note { padding: 12px 8px 0; color: var(--gh-muted); font-size: var(--text-sm); }
+.gh-dark { gap: 0; border: 1px solid var(--gh-line); border-radius: 6px; background: var(--gh-deep); }
+.gh-dark > * { flex: none; }
+.gh-jobhead { position: sticky; top: 0; z-index: 2; padding: 10px 14px; border-bottom: 1px solid var(--gh-line); background: var(--gh-page); }
+.gh .btn.gh-step { display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 14px; border: 0; border-radius: 0; background: none; color: var(--text); font-weight: 400; text-align: left; white-space: normal; }
+.gh .btn.gh-step:hover:enabled { background: var(--gh-raised); filter: none; }
+.gh .btn.gh-step--none { color: var(--gh-muted); opacity: 1; }
+.gh-step > i { width: 10px; }
+.gh-hint { padding: 5px 14px 10px 60px; color: var(--gh-muted); font-size: var(--text-sm); }
+.gh-log { padding: 5px 0 9px; font: var(--text-sm) / 19px var(--font-mono); }
+.gh-log > div { padding: 0 14px 0 70px; overflow-wrap: anywhere; white-space: pre-wrap; -webkit-user-select: text; user-select: text; }
+.gh-log > div > i { display: inline-block; width: 56px; margin-left: -60px; padding-right: 14px; color: var(--gh-faint); text-align: right; white-space: nowrap; -webkit-user-select: none; user-select: none; }
+.gh-log > .gh-log--error { background: color-mix(in srgb, var(--gh-red) 15%, transparent); color: var(--gh-word); }
+.gh-log > .gh-log--warning { background: color-mix(in srgb, var(--gh-amber) 12%, transparent); }
+.gh-log > .gh-log--group { color: var(--gh-ref); }
+
+/* A repository's runs, and one's page. */
+.gh-run { display: flex; align-items: center; gap: 11px; width: 100%; padding: 9px 14px; border: 0; background: none; color: var(--text); font: var(--text-md) / 1.5 var(--font); text-align: left; cursor: pointer; }
+.gh-run:hover { background: var(--gh-raised); }
+.gh-run .gh-grow > b { font-size: 14.5px; font-weight: 600; overflow-wrap: anywhere; }
+.gh-run small b { font-weight: 600; }
+.gh :is(.gh-run, .gh-facts) code { max-width: 220px; overflow: hidden; padding: 1px 8px; border-radius: 6px; background: var(--gh-ref-fill); color: var(--gh-ref); text-overflow: ellipsis; white-space: nowrap; }
+.gh-when { display: flex; flex: 0 0 84px; flex-direction: column; align-items: flex-end; font-size: var(--text-sm); }
+.gh-facts { display: flex; flex-wrap: wrap; gap: 6px 26px; margin: 0; }
+.gh-facts dt { color: var(--gh-muted); font-size: var(--text-sm); }
+.gh-facts dd { margin: 0; font-weight: 500; }

@@ -12,6 +12,10 @@ follows [Semantic Versioning](https://semver.org).
   request, or "Review" on the notice, opens its page: the conversation, where
   you can comment, its commits, its Actions, and all its changed files, in one
   column or side by side.
+- **What is running, live:** a pull request's page shows everything that runs on
+  it, Atlantis too, and its Actions tab has each job's steps and log, opened at
+  the error. **Actions**, beside Pull requests, has a repository's runs; the
+  notice of a failed one opens there, and **Run again** runs it once you confirm.
 - An approval can carry a note of yours.
 
 ### Changed

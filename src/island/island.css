@@ -27,6 +27,7 @@
 @import "./github/belt.css";
 @import "./github/page.css";
 @import "./github/pull.css";
+@import "./github/runs.css";
 @import "./box/box.css";
 @import "./conversations/conversations.css";
 @import "./atlantis/explain.css";

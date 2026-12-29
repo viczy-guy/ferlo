@@ -44,6 +44,7 @@ pub mod reply;
 pub mod requests;
 pub mod review;
 pub mod robots;
+pub mod runs;
 pub mod session;
 pub mod suggestion;
 pub mod talk;

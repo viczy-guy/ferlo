@@ -10,10 +10,10 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::analysis::is_unseen;
-use crate::github::{check_state, is_valid_login, rollup, urgency, Checks, PullRequest};
-use crate::notices::is_run_page;
+use crate::github::{is_valid_login, rollup, Checks, PullRequest};
 use crate::project::{change, MAX_LINES};
 use crate::robots::{is_comment_of, one_line, plain, when, MAX_PATH_CHARS};
+use crate::runs::{contexts, live_of, Live};
 use crate::transcripts::history::{hunks, Hunk};
 
 /// Files read at once, as many as GitHub gives, and at most.
@@ -24,7 +24,13 @@ pub const MAX_FILE_PAGES: u64 = 3;
 pub const FILES_JQ: &str = r#"[foreach .[] as $f (0; . + (($f.patch // "") | tojson | utf8bytelength); {filename: $f.filename, previous_filename: $f.previous_filename, status: $f.status, sha: $f.sha, additions: $f.additions, deletions: $f.deletions, patch: (if . > 900000 or (($f.patch // "") | length) > 60000 then null else $f.patch end)})]"#;
 
 /// The rest of it, in one read, by GitHub's own id.
-pub const QUERY: &str = "query($id: ID!) { node(id: $id) { ... on PullRequest { state headRefOid headRefName baseRefName body changedFiles comments(last: 50) { totalCount nodes { body url createdAt author { __typename login } } } reviews(last: 30) { nodes { state body url submittedAt author { __typename login } } } reviewThreads(last: 30) { totalCount nodes { isResolved path line comments(first: 10) { totalCount nodes { body url createdAt author { __typename login } } } } } last: commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { totalCount nodes { __typename ... on CheckRun { name status conclusion startedAt completedAt detailsUrl } ... on StatusContext { context state createdAt } } } } } } } commits(last: 50) { totalCount nodes { commit { oid messageHeadline committedDate author { name user { login } } statusCheckRollup { state } } } } reviewRequests(first: 20) { nodes { requestedReviewer { __typename ... on User { login } } } } } } }";
+pub const QUERY: &str = concat!(
+    "query($id: ID!) { node(id: $id) { ... on PullRequest { state headRefOid headRefName baseRefName body changedFiles comments(last: 50) { totalCount nodes { body url createdAt author { __typename login } } } reviews(last: 30) { nodes { state body url submittedAt author { __typename login } } } reviewThreads(last: 30) { totalCount nodes { isResolved path line comments(first: 10) { totalCount nodes { body url createdAt author { __typename login } } } } } last: commits(last: 1) { nodes { commit { ",
+    contexts!(),
+    " } } } commits(last: 50) { totalCount nodes { commit { oid messageHeadline committedDate author { name user { login } } statusCheckRollup { state } } } } mergeCommit { ",
+    contexts!(),
+    " } reviewRequests(first: 20) { nodes { requestedReviewer { __typename ... on User { login } } } } } } }"
+);
 /// The commit it is at, alone: asked again once its files were read, and
 /// again just before it is approved.
 pub const HEAD: &str = "query($id: ID!) { node(id: $id) { ... on PullRequest { headRefOid } } }";
@@ -32,14 +38,11 @@ pub const HEAD: &str = "query($id: ID!) { node(id: $id) { ... on PullRequest { h
 const MAX_BODY_CHARS: usize = 12_000;
 const MAX_SAID_CHARS: usize = 4_000;
 const MAX_NAME_CHARS: usize = 120;
-const MAX_CHECKS: usize = 60;
 /// GitHub gave no id for what a file says: its mark is this commit's.
 const NO_SHA: &str = "?";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Whole {
-    /// The commit all of it is of.
-    pub head: String,
     /// Its branch, and the one it goes into.
     pub from: String,
     pub into: String,
@@ -48,26 +51,17 @@ pub struct Whole {
     /// Files past the ones read, seen on GitHub only.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rest: Option<Rest>,
-    /// The failing first.
-    pub checks: Vec<Check>,
-    pub checks_more: u64,
     /// What was said on it, the oldest first.
     pub talk: Vec<Said>,
     pub talk_more: u64,
-    pub state: State,
+    /// The commit all of it is of, and what ran on it.
+    #[serde(flatten)]
+    pub live: Live,
     /// The latest last, and the ones before those read.
     pub commits: Vec<Commit>,
     pub commits_more: u64,
     /// Who is asked for a review, then who gave one.
     pub reviewers: Vec<Reviewer>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum State {
-    Open,
-    Merged,
-    Closed,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -129,19 +123,6 @@ pub enum Status {
     Changed,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Check {
-    pub name: String,
-    pub state: Checks,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub started: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub ended: Option<String>,
-    /// Its run's page, in this repository's Actions.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub url: Option<String>,
-}
-
 /// What a review said of it, beside its words.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -180,7 +161,7 @@ pub fn files_path(pull: &PullRequest, page: u64) -> Option<String> {
     ))
 }
 
-fn oid(v: &Value) -> Option<&str> {
+pub(crate) fn oid(v: &Value) -> Option<&str> {
     v.as_str()
         .filter(|o| (40..=64).contains(&o.len()) && o.bytes().all(|b| b.is_ascii_hexdigit()))
 }
@@ -334,18 +315,6 @@ pub fn read(json: &str, mut files: Vec<File>, pull: &PullRequest) -> Option<Whol
     }
     talk.sort_by(|a, b| a.at.cmp(&b.at));
 
-    let contexts = node
-        .pointer("/last/nodes/0/commit/statusCheckRollup/contexts")
-        .unwrap_or(&Value::Null);
-    let runs = list(contexts);
-    let mut checks: Vec<Check> = runs
-        .iter()
-        .filter_map(|run| check(run, &pull.repo))
-        .collect();
-    checks.sort_by_key(|c| urgency(&c.state));
-    let left = checks.len().saturating_sub(MAX_CHECKS) as u64;
-    checks.truncate(MAX_CHECKS);
-
     let count = node["changedFiles"]
         .as_u64()?
         .saturating_sub(files.len() as u64);
@@ -355,11 +324,6 @@ pub fn read(json: &str, mut files: Vec<File>, pull: &PullRequest) -> Option<Whol
         .filter_map(|c| commit(&c["commit"]))
         .collect();
     Some(Whole {
-        state: match node["state"].as_str() {
-            Some("MERGED") => State::Merged,
-            Some("CLOSED") => State::Closed,
-            _ => State::Open,
-        },
         commits_more: past(&node["commits"], commits.len()),
         reviewers: reviewers(&list(&node["reviewRequests"]), &talk),
         commits,
@@ -371,11 +335,9 @@ pub fn read(json: &str, mut files: Vec<File>, pull: &PullRequest) -> Option<Whol
             count,
             mark: format!("{head} +{count}"),
         }),
-        checks,
-        checks_more: past(contexts, runs.len()) + left,
         talk,
         talk_more,
-        head,
+        live: live_of(node, &pull.repo)?,
     })
 }
 
@@ -422,22 +384,6 @@ fn reviewers(asked: &[Value], talk: &[Said]) -> Vec<Reviewer> {
         }
     }
     all
-}
-
-fn check(run: &Value, repo: &str) -> Option<Check> {
-    let (name, state) = check_state(run)?;
-    // "…/actions/runs/1/job/2": the run's own page.
-    let url = run["detailsUrl"].as_str().map(|url| {
-        let end = url.find("/job/").unwrap_or(url.len());
-        &url[..end]
-    });
-    Some(Check {
-        name: one_line(&name, MAX_NAME_CHARS),
-        state,
-        started: when(&run["startedAt"]).map(str::to_owned),
-        ended: when(&run["completedAt"]).map(str::to_owned),
-        url: url.filter(|url| is_run_page(url, repo)).map(str::to_owned),
-    })
 }
 
 impl Whole {
@@ -589,11 +535,11 @@ mod tests {
         assert_eq!(rest.count, 2);
         assert_eq!(whole.marks().len(), 2);
         assert!(!all_seen(&whole.marks(), &[whole.files[0].mark.clone()]));
-        let names: Vec<_> = whole.checks.iter().map(|c| c.name.as_str()).collect();
+        let names: Vec<_> = whole.live.checks.iter().map(|c| c.name.as_str()).collect();
         assert_eq!(names, ["Testes", "Lint"]);
-        assert_eq!(whole.checks[0].url, None);
+        assert_eq!(whole.live.checks[0].url, None);
         assert_eq!(
-            whole.checks[1].url.as_deref(),
+            whole.live.checks[1].url.as_deref(),
             Some("https://github.com/loja/site/actions/runs/7")
         );
         let talk: Vec<_> = whole
@@ -629,7 +575,7 @@ mod tests {
             ]
         );
         assert_eq!(whole.commits_more, 1);
-        assert_eq!(whole.state, State::Merged);
+        assert_eq!(whole.live.state, crate::runs::State::Merged);
         let reviewers: Vec<_> = whole
             .reviewers
             .iter()

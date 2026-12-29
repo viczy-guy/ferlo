@@ -9,17 +9,15 @@
 
 import { button, el } from "../../shared/dom";
 import { fromRust, t } from "../../shared/i18n";
-import { api, type Plan, type PullRequest, type Robot, type RobotComment } from "../../shared/ipc";
-import { applyButton, askButtons, askedNow, asking, asPlanned, type AtlantisActions, atlantisOnly } from "../atlantis/act";
-import { counts, logLink, nowLine, timer } from "../atlantis/atlantis";
-import { explainButton, explanation } from "../atlantis/explain";
-import { alertLine, alerts, appliedLine, planRows, resumo } from "../atlantis/plans";
+import { api, type PullRequest, type Robot, type RobotComment } from "../../shared/ipc";
+import { applyButton, askedNow, type AtlantisActions } from "../atlantis/act";
+import { counts, timer } from "../atlantis/atlantis";
 import { focusOnDraw, keepFocus } from "../history/history";
 import { atlantisIcon } from "../notch";
 import { checkChips } from "../notices/boxes";
 import { face } from "./faces";
 import { waited } from "./reviews";
-import { ATLANTIS, openStop, type Stop, stopsOf } from "./stops";
+import { openStop, type Stop, stopsOf } from "./stops";
 
 export interface BeltActions extends AtlantisActions {
   /** The account a robot's comments are read as: one this pull request shows for. */
@@ -44,8 +42,12 @@ const reads = new Map<string, Read>();
 
 const stopsNow = (pull: PullRequest): Stop[] => stopsOf(pull, pull.plan !== null && askedNow(pull.url, pull.plan) !== null);
 
-/** How many go now. */
-export const goingNow = (pull: PullRequest): number => stopsNow(pull).filter((stop) => stop.state === "run").length;
+/** What goes now, by name: Atlantis, then each check. */
+export function goingNow(pull: PullRequest): string[] {
+  const runs = stopsNow(pull).filter((stop) => stop.state === "run");
+  const checks = (pull.check_runs ?? []).filter(({ name, state }) => state === "pending" && !(pull.plan && name.startsWith("atlantis/"))).map(({ name }) => name);
+  return [...runs.filter((stop) => stop.plan).map(nameOf), ...(checks.length > 0 ? checks : runs.filter((stop) => stop.robot).map(nameOf))];
+}
 
 const nameOf = (stop: Stop): string => (stop.robot ? (stop.robot.id === "github-actions" ? t("belt.checks") : stop.robot.name) : "Atlantis");
 
@@ -97,9 +99,6 @@ function saying(pull: PullRequest, stop: Stop): { say: string; since?: string; h
   }
 }
 
-/** Where a plan goes that asks for care: production. */
-const production = (stop: Stop): string | null => (stop.plan?.production ? stop.plan.env : null);
-
 /** A closed row's: only the images, each opening the row on its stop. */
 export function miniBelt(pull: PullRequest, name: string, go: () => void): HTMLElement | null {
   const stops = stopsNow(pull);
@@ -119,9 +118,9 @@ export function miniBelt(pull: PullRequest, name: string, go: () => void): HTMLE
   return node;
 }
 
-/** The open row's: every stop with its words, and what the open one left. */
+/** The open row's: every robot that wrote on it with its words, and what the open one left; Atlantis and the checks are in the box of what runs. */
 export function belt(pull: PullRequest, name: string, actions: BeltActions): HTMLElement[] {
-  const stops = stopsNow(pull);
+  const stops = stopsNow(pull).filter((stop) => stop.robot?.said_at);
   if (stops.length === 0) return [];
   const open = openStop(stops, picked.get(pull.url));
   const line = el("div", "belt");
@@ -133,14 +132,11 @@ export function belt(pull: PullRequest, name: string, actions: BeltActions): HTM
     }), `belt ${pull.url} ${stop.id}`);
     one.className = `belt-stop${on ? " on" : ""}`;
     one.setAttribute("aria-expanded", String(on));
-    const title = el("b", undefined, nameOf(stop));
-    const env = production(stop);
-    if (env) title.append(" ", el("em", "belt-prod", env));
     const { say, since, hot } = saying(pull, stop);
     const small = el("small", stop.state === "bad" || hot ? "belt-hot" : stop.state === "left" ? "belt-left" : undefined, since ? `${say} · ` : say);
     if (since) small.append(timer(since));
     const words = el("span", "belt-words");
-    words.append(title, small);
+    words.append(el("b", undefined, nameOf(stop)), small);
     one.append(sign(stop), words);
     // A short line joins each stop to the next one.
     if (line.childElementCount > 0) line.append(el("span", "belt-link"));
@@ -161,27 +157,15 @@ function panel(pull: PullRequest, stop: Stop, name: string, actions: BeltActions
   }), `belt close ${pull.url}`);
   close.className = "belt-x";
   close.setAttribute("aria-label", `${t("common.close")} · ${nameOf(stop)}`);
-  const env = production(stop);
   const when = el("span", "belt-when");
-  head.append(sign(stop), el("b", undefined, nameOf(stop)), ...(env ? [el("em", "belt-prod", env)] : []), when, close);
+  head.append(sign(stop), el("b", undefined, nameOf(stop)), when, close);
   box.append(head);
   if (stop.robot) {
     when.textContent = stop.robot.said_at ? t("belt.saidAgo", waited(stop.robot.said_at)) : "";
     box.append(...robotLeft(pull, stop.robot, name, actions));
-  } else if (stop.plan) {
-    when.textContent = stop.state === "ok" ? t(stop.plan.stage === "applied" ? "belt.appliedAgo" : "belt.planAgo", waited(stop.plan.at)) : "";
-    box.append(...planLeft(pull, stop.plan, name, actions));
   }
   return box;
 }
-
-const foot = (name: string, nodes: HTMLElement[]): HTMLElement[] => {
-  if (nodes.length === 0) return [];
-  for (const node of nodes) if (!node.hasAttribute("aria-label")) node.setAttribute("aria-label", `${node.firstChild?.textContent ?? ""} · ${name}`);
-  const row = el("div", "box-buttons");
-  row.append(...nodes);
-  return [row];
-};
 
 /** A robot's: its checks by name, when they say more than the stop, and its comments. The row's own button opens GitHub. */
 function robotLeft(pull: PullRequest, robot: Robot, name: string, actions: BeltActions): HTMLElement[] {
@@ -189,9 +173,7 @@ function robotLeft(pull: PullRequest, robot: Robot, name: string, actions: BeltA
   const runs = robot.runs ?? [];
   if (robot.state === "failed" || runs.length > 1) out.push(checkChips(runs));
   if (robot.total > runs.length) out.push(el("p", "belt-note", t("belt.moreChecks", robot.total - runs.length)));
-  if (robot.said_at) out.push(...comments(pull, robot, name, actions));
-  else if (robot.state === "running" && robot.id !== "github-actions") out.push(el("p", "belt-note", t("belt.reading")));
-  else if (robot.state === "done" && robot.id !== "github-actions") out.push(el("p", "belt-note", t("belt.nothing")));
+  out.push(...comments(pull, robot, name, actions));
   return out;
 }
 
@@ -266,63 +248,8 @@ function commentBox(comment: RobotComment, name: string, actions: BeltActions): 
   return box;
 }
 
-/**
- * Atlantis's: what the plan creates, changes and destroys, or what runs,
- * failed or is locked; then what may be asked of it, as today (#163).
- */
-function planLeft(pull: PullRequest, raw: Plan, name: string, actions: BeltActions): HTMLElement[] {
-  const { url } = pull;
-  const plan = asPlanned(raw);
-  const { top, question } = asking(url, raw, name, actions);
-  const asked = askedNow(url, raw) !== null;
-  const out: HTMLElement[] = [...top];
-  const done = plan.stage === "planned" || plan.stage === "applied";
-  // Asked from here: its line says what runs, until Atlantis takes it.
-  if (!done && !asked) out.push(nowLine({ pull, own: true, merged: false, order: 0, at: "" }, plan, actions.open));
-  if (plan.stage === "applied") out.push(appliedLine(plan));
-  const links: HTMLElement[] = [];
-  if (done || plan.stage === "applying") {
-    if (plan.stage !== "applied") {
-      out.push(...planRows(plan));
-      for (const alert of alerts(plan)) out.push(alertLine(alert));
-    }
-    const explain = explainButton(url, plan, actions.redraw, "btn-text");
-    if (explain) links.push(explain);
-    const all = whole.has(url);
-    const list = resumo(plan, url, atlantisOnly(url, raw, name, actions));
-    const comment = plan.comment_url;
-    // "Plan inteiro" (21/12): the Resumo, and the plan's own comment on GitHub.
-    if (list || comment) {
-      const more = keepFocus(button("btn-text", t("plan.whole"), () => {
-        if (all) whole.delete(url);
-        else whole.add(url);
-        actions.redraw();
-      }), `belt plan ${url}`);
-      more.setAttribute("aria-expanded", String(all));
-      links.push(more);
-      if (all && list) out.push(list);
-      if (all && comment) out.push(commentLine(comment, name, actions));
-    }
-    const explained = explanation(url, plan);
-    if (explained) out.push(explained);
-  } else if (plan.comment_url) out.push(commentLine(plan.comment_url, name, actions));
-  if (question) return [...out, question];
-  return [...out, ...foot(name, [...links, ...(links.length > 0 ? [el("span", "box-gap")] : []), ...askButtons(url, raw, actions, "btn-neutral", { again: true, apply: "btn-allow" })])];
-}
-
-/** The plan's comment on GitHub, a click away. */
-function commentLine(url: string, name: string, actions: BeltActions): HTMLElement {
-  const go = logLink(url, false, actions.open);
-  go.textContent = `${t("belt.openPlan")} ↗`;
-  go.setAttribute("aria-label", `${t("belt.openComment")} · ${name}`);
-  const line = el("p", "belt-note");
-  line.append(go);
-  return line;
-}
-
-/** "Apply…" among the open row's own buttons: it opens Atlantis's stop on its question. None with the stop open, which has it. */
-export function applyInFoot(pull: PullRequest, actions: BeltActions): HTMLElement[] {
-  if (!pull.plan || openStop(stopsNow(pull), picked.get(pull.url))?.id === ATLANTIS) return [];
-  const apply = applyButton(pull.url, pull.plan, actions, "btn-allow", () => picked.set(pull.url, ATLANTIS));
+/** "Apply…" among the open row's own buttons: `show` opens Atlantis's card on its question. */
+export function applyInFoot(pull: PullRequest, actions: BeltActions, show: () => void): HTMLElement[] {
+  const apply = pull.plan ? applyButton(pull.url, pull.plan, actions, "btn-allow", show) : null;
   return apply ? [apply] : [];
 }

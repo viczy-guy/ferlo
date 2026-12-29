@@ -152,6 +152,19 @@ pub(crate) fn gh_output(
     output_within(command, GH_TIMEOUT, MAX_STDOUT)
 }
 
+/// As [`gh_output`], for an answer that is long and slow to come: a job's log.
+pub(crate) fn gh_output_most(
+    gh: &Path,
+    args: &[&str],
+    token: &str,
+    within: Duration,
+    most: u64,
+) -> Result<(bool, Vec<u8>, Vec<u8>), GhError> {
+    let mut command = child_command(gh);
+    command.args(args).env("GH_TOKEN", token);
+    output_within(command, within, most)
+}
+
 /// `command` run to its end, at most `within`: whether it exited well, and
 /// what it wrote. Its pipes are its caller's to ask for.
 pub(crate) fn output_within(
@@ -300,7 +313,7 @@ pub(super) fn auth_status(gh: &Path) -> Result<String, GhError> {
 }
 
 /// The account's token for the checks, as it was a few minutes ago at most.
-pub(super) fn check_token(gh: &Path, login: &str) -> Result<String, GhError> {
+pub(crate) fn check_token(gh: &Path, login: &str) -> Result<String, GhError> {
     let key = login.to_ascii_lowercase();
     let generation = {
         let auth = auth();

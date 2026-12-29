@@ -320,19 +320,24 @@ pub(crate) fn rollup(state: Option<&str>) -> Checks {
     }
 }
 
+/// Where one run stands, a check's or a job's, as GraphQL writes it.
+pub(crate) fn run_state(status: Option<&str>, conclusion: Option<&str>) -> Option<Checks> {
+    match (status, conclusion) {
+        (Some("COMPLETED"), Some("SUCCESS" | "NEUTRAL" | "SKIPPED")) => Some(Checks::Passing),
+        (
+            Some("COMPLETED"),
+            Some("FAILURE" | "TIMED_OUT" | "CANCELLED" | "ACTION_REQUIRED" | "STARTUP_FAILURE"),
+        ) => Some(Checks::Failing),
+        (Some("COMPLETED"), _) | (None, _) => None,
+        _ => Some(Checks::Pending),
+    }
+}
+
 /// One check of a rollup: its whole name and its state; none for one that
 /// says neither.
 pub(crate) fn check_state(node: &Value) -> Option<(String, Checks)> {
     let (name, state) = if node["__typename"] == "CheckRun" {
-        let state = match (node["status"].as_str(), node["conclusion"].as_str()) {
-            (Some("COMPLETED"), Some("SUCCESS" | "NEUTRAL" | "SKIPPED")) => Checks::Passing,
-            (
-                Some("COMPLETED"),
-                Some("FAILURE" | "TIMED_OUT" | "CANCELLED" | "ACTION_REQUIRED" | "STARTUP_FAILURE"),
-            ) => Checks::Failing,
-            (Some("COMPLETED"), _) | (None, _) => return None,
-            _ => Checks::Pending,
-        };
+        let state = run_state(node["status"].as_str(), node["conclusion"].as_str())?;
         (node["name"].as_str(), state)
     } else {
         let state = rollup(node["state"].as_str());
@@ -492,6 +497,7 @@ impl GithubSummary {
                 .notices
                 .iter()
                 .any(|n| n.url == url || in_plan(n.plan.as_ref()))
+            || crate::runs::repo_of(url).is_some_and(|repo| crate::runs::has_repo(self, repo))
     }
 }
 impl PullRequest {
@@ -500,7 +506,9 @@ impl PullRequest {
         self.url == url
             || self.plan.as_ref().is_some_and(|p| p.has_link(url))
             || crate::robots::is_comment_of(url, &self.url)
-            || url.strip_suffix("/files") == Some(&self.url)
+            || ["/files", "/checks"]
+                .iter()
+                .any(|page| url.strip_suffix(page) == Some(&self.url))
             || crate::notices::is_run_page(url, &self.repo)
     }
 }

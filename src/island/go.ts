@@ -6,6 +6,7 @@ import { wroteOf } from "./box/typed";
 import { openPage } from "./agents/agents";
 import { armCard } from "./cards/cards";
 import { shownAccounts } from "./github/github";
+import { openRun, toArea } from "./github/actions";
 import { openAt, type PullTab } from "./github/pull";
 import { sessionKey } from "./notch";
 import { homeClosed, showFeed } from "./home/home";
@@ -270,12 +271,21 @@ export function goTo(notice: ViewNotice): void {
       openOn("agents");
     }
   } else if (isAtlantis(notice)) goToCard(notice);
-  else openPull(notice.github.url, notice.key, notice.github.kind === "review" ? "files" : "talk");
+  else if (!openAction(notice)) openPull(notice.github.url, notice.key, notice.github.kind === "review" ? "files" : "talk");
+}
+
+/** A failed action's run, in its repository's Actions, the notice staying; `false`, only GitHub has it. */
+function openAction(notice: ViewNotice): boolean {
+  if (notice.github?.kind !== "action" || !openRun(notice.github.url)) return false;
+  isle.prOpen = null;
+  openOn("prs");
+  return true;
 }
 
 /** The page of that pull request, at `tab`; `key`, the notice that has a box of its own there, lit. */
 export function openPull(url: string, key = "", tab: PullTab = "talk"): void {
   isle.prOpen = pullOf(url) ?? url;
+  toArea("pulls");
   // No page of its own here: its notice is in the whole list.
   if (!inPulls(url)) isle.prFilter = "all";
   openAt(tab);
@@ -376,6 +386,7 @@ export function actOn(notice: ViewNotice): void {
     openConversation(record?.agent ?? notice.agent ?? "", session ?? notice.conversation ?? null);
     return;
   }
+  if (openAction(notice)) return;
   if (notice.url) {
     if (!notice.github || !STAYS.has(notice.github.kind)) {
       seenNotices.add(notice.key);

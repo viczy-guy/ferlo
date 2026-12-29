@@ -18,6 +18,7 @@ import { asking as askOpen, closeAsk, setAskHooks, setTalkMenu, talkMenuOpen } f
 import "./box/typed";
 import { openPage, readGuides, setAgentsPrefs } from "./agents/agents";
 import { armCard, cardKey } from "./cards/cards";
+import { actionsBack } from "./github/actions";
 import { closeReview, keepReviews, setReviewHooks } from "./github/approve";
 import { setReviewAskHooks } from "./github/ask";
 import { keepReplies, replyTurn, setReplyHooks } from "./github/reply";
@@ -513,6 +514,10 @@ async function start(): Promise<void> {
     if (isle.view === "tasks" && closeTask(taskActions)) return;
     if (isle.view === "notes" && notesEscape()) return;
     if (isle.view === "jira" && closeDoc()) {
+      render();
+      return;
+    }
+    if (isle.view === "prs" && isle.prOpen === null && actionsBack()) {
       render();
       return;
     }

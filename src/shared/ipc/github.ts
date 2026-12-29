@@ -293,8 +293,7 @@ export interface RobotComment {
   resolved: boolean;
 }
 /** A pull request read whole, for its page (`ferlo_core::review::whole`). */
-export interface PullWhole {
-  head: string;
+export interface PullWhole extends PullLive {
   /** Its branch, and the one it goes into. */
   from: string;
   into: string;
@@ -302,13 +301,9 @@ export interface PullWhole {
   files: PullFile[];
   /** Files past the ones read, seen on GitHub only. */
   rest?: { count: number; mark: string };
-  /** The failing first. */
-  checks: PullCheck[];
-  checks_more: number;
   /** The oldest first. */
   talk: PullSaid[];
   talk_more: number;
-  state: "open" | "merged" | "closed";
   /** The latest last. */
   commits: PullCommit[];
   commits_more: number;
@@ -348,10 +343,55 @@ export interface PullFile {
 export interface PullCheck {
   name: string;
   state: Checks;
+  /** It did not start yet. */
+  waiting?: boolean;
+  odd?: "skipped" | "cancelled";
   started?: string;
   ended?: string;
   /** Its run's page. */
   url?: string;
+  /** What an app says of it, in a line. */
+  said?: string;
+  /** A job of GitHub's Actions, and the run it is of. */
+  job?: number;
+  run?: { id: number; number: number; workflow: string };
+}
+/** What runs on a pull request (`ferlo_core::runs::Live`). */
+export interface PullLive {
+  /** The commit all of it is of. */
+  head: string;
+  state: "open" | "merged" | "closed";
+  /** The failing first. */
+  checks: PullCheck[];
+  checks_more: number;
+  /** Once merged: what its merge started. */
+  after: PullCheck[];
+  after_more: number;
+}
+/** A run of a repository's Actions. */
+export interface ActionRun extends Omit<PullCheck, "name" | "said" | "job" | "run"> {
+  id: number;
+  number: number;
+  workflow: string;
+  title: string;
+  /** What started it, as GitHub writes it. */
+  event: string;
+  branch: string;
+  by?: string;
+  pull?: number;
+  url: string;
+}
+export interface JobStep extends Omit<PullCheck, "url" | "said" | "job" | "run"> {
+  /** What it wrote, once its job ended: the last lines. */
+  lines: { text: string; kind?: "error" | "warning" | "group" }[];
+  /** Lines before those. */
+  more: number;
+}
+export interface JobWhole extends PullCheck {
+  steps: JobStep[];
+  page: string;
+  /** Why what it wrote is not there. */
+  no_log?: string;
 }
 export interface PullSaid {
   by: string;

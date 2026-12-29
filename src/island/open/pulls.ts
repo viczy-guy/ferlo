@@ -2,6 +2,7 @@ import { button, el } from "../../shared/dom";
 import { t } from "../../shared/i18n";
 import { analysisOffer } from "../github/analysis";
 import { shownAccounts } from "../github/github";
+import { actionsPage, areaNow, areaTabs } from "../github/actions";
 import { ghBox, ghPage } from "../github/page";
 import { whoButton, whoPanel } from "../github/people";
 import { endedByDay } from "../github/ended";
@@ -75,6 +76,7 @@ export function pullItems(accounts: ReturnType<typeof shownAccounts>, reviews: R
   };
   const page = openedPage(actions);
   if (page) return [page];
+  if (areaNow() === "actions") return [actionsPage(boxActions.open, render)];
   const others = waiting.needs.flatMap((need) => need.notices).filter((n) => n.github && !isAtlantis(n) && !inPulls(n.github.url));
   const ignore = (notices: ViewNotice[]): void => {
     const [lead] = notices;
@@ -107,6 +109,7 @@ export function pullItems(accounts: ReturnType<typeof shownAccounts>, reviews: R
     buttons: [whoButton(render)],
     body: [
       ...(isle.github ? whoPanel(accounts.map(({ summary }) => summary), isle.github.people, render) : []),
+      areaTabs(render),
       chips,
       ...(toReview && reviews.rows.length > 0 ? analysisOffer() : []),
       ...(toReview ? box(t("prs.review", reviews.count), rows.review) : []),
