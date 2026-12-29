@@ -11,8 +11,10 @@ use std::collections::BTreeMap;
 pub mod ask;
 
 mod comments;
+mod cover;
 mod detail;
 mod fields;
+mod parts;
 mod sheet;
 #[cfg(test)]
 mod sheet_tests;

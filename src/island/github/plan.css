@@ -40,6 +40,7 @@
 .gh-was { color: var(--gh-red); text-decoration: line-through; }
 .gh-is { color: var(--gh-green); }
 .gh-tag--forces { margin-left: 8px; border-color: var(--gh-orange); color: var(--gh-orange); font-style: normal; }
+.gh-fieldthen { padding: 4px 12px; }
 .gh-fielddiff { border: 1px solid var(--gh-line); border-radius: 6px; background: var(--gh-deep); }
 
 .gh-raw { padding: 9px 14px; border-top: 1px solid var(--gh-line); font: var(--text-sm) / 19px var(--font-mono); overflow-wrap: anywhere; white-space: pre-wrap; -webkit-user-select: text; user-select: text; }

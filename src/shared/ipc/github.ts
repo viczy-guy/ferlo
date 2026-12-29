@@ -377,7 +377,9 @@ export interface PlanField {
   after?: PlanShown;
   /** It is why the resource is replaced. */
   forces?: boolean;
-  /** Instead of the two: lines in and out, "+", "-" or " " first. */
+  /** Only the beginning of its value is here. */
+  cut?: boolean;
+  /** Lines in and out, "+", "-" or " " first; with `after`, what they become. */
   diff?: string[];
 }
 export interface PlanResource {
@@ -423,6 +425,8 @@ export interface PlanSheets {
   at: string;
   /** Its beginning was out of the comments read. */
   cut: boolean;
+  /** Projects it has and are not here. */
+  missing: number;
   /** It is the plan its statuses tell of; else an older one's. */
   current: boolean;
   projects: PlanSheet[];

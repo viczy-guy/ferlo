@@ -1815,8 +1815,9 @@ status, when the tab opens and each time Atlantis moves; one split in several
 comments is joined where it was cut. **Original text** has what Atlantis wrote,
 its preparation (download, start, check) folded apart. What Ferlo does not
 understand (a resource without an end, or fewer than Terraform's own "Plan:"
-counts) is said on the project and stays in that text; so is an older plan, and
-one that begins before the comments read. A value that looks like a credential
+counts) is said on the project and stays in that text; so is an older plan,
+one that begins before the comments read, and the projects of it that are only
+on GitHub. A value over 4,000 characters shows its beginning, without **Copy**. A value that looks like a credential
 is covered until your click; inside a policy and in the original text it stays
 covered, and is seen on GitHub. What Terraform hides stays hidden. Nothing of a
 plan is kept on disk nor logged. Up to 6,000 lines a project, 1,000 of

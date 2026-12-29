@@ -34,8 +34,12 @@ type Only = (typeof COUNTED)[number] | "outputs";
 /** One plan as read, and where you are in it. */
 interface Look {
   sheets: PlanSheets | null;
+  /** The plan they are of (`planned_at`): never drawn for another. */
+  of: string;
   /** What Atlantis said when it was last read: another, and it is read again. */
   version: string;
+  /** The pull request's own time then: its comment may come after its status. */
+  seen: string;
   reading: boolean;
   failed: string | null;
   /** Counts the reads: what is drawn is of one of them. */
@@ -57,7 +61,7 @@ const KEPT = 3;
 let drawn: { key: string; node: HTMLElement } | null = null;
 
 function lookOf(key: string): Look {
-  const look = looks.get(key) ?? { sheets: null, version: "", reading: false, failed: null, read: 0, only: null, raw: false, every: null, turned: new Map(), bare: new Set(), copied: null };
+  const look = looks.get(key) ?? { sheets: null, of: "", version: "", seen: "", reading: false, failed: null, read: 0, only: null, raw: false, every: null, turned: new Map(), bare: new Set(), copied: null };
   looks.delete(key);
   looks.set(key, look);
   for (const old of [...looks.keys()].slice(0, -KEPT)) looks.delete(old);
@@ -75,14 +79,23 @@ export interface PlanView {
   actions: RunningActions;
 }
 
+/** Everything its statuses tell of is in the comments read. */
+const whole = (sheets: PlanSheets | null, { stage }: Plan): boolean =>
+  sheets !== null && sheets.current && sheets.missing === 0 && ((stage !== "applied" && stage !== "apply_failed") || sheets.projects.some(({ applied }) => applied !== null));
+
 /** A plan of its own is only there once planned; what an apply hands out, once it ends. */
 function read(look: Look, { login, id, pull, plan, actions }: PlanView): void {
-  const version = `${plan.stage} ${plan.at} ${plan.planned_at} ${plan.runs_done}`;
-  if (plan.stage === "planning" || look.reading || look.version === version) return;
+  if (look.of !== plan.planned_at) look.sheets = null;
+  const of = look.of = plan.planned_at;
+  const version = `${plan.stage} ${plan.at} ${of} ${plan.runs_done}`;
+  if (plan.stage === "planning" || look.reading) return;
+  if (look.version === version && (look.seen === pull.updated_at || whole(look.sheets, plan))) return;
   look.version = version;
+  look.seen = pull.updated_at;
   look.reading = true;
   void api.githubPlan(login, pull.url, id).then(
     (sheets) => {
+      if (look.of !== of) return;
       if (sheets?.at !== look.sheets?.at) {
         look.turned.clear();
         look.bare.clear();
@@ -116,7 +129,9 @@ function projectsOf({ sheets }: Look, plan: Plan): Project[] {
   const runs = new Map(plan.runs.map((run) => [run.name, run]));
   // A plan going: the one before it is of another commit.
   const all = plan.stage === "planning" ? [] : (sheets?.projects ?? []);
-  const known: Project[] = all.map((sheet) => ({ id: sheet.id, label: sheet.label, run: runs.get(sheet.id), sheet }));
+  // Two workspaces of a folder share its label: each by its id then.
+  const twice = (label: string): boolean => all.filter((one) => one.label === label).length > 1;
+  const known: Project[] = all.map((sheet) => ({ id: sheet.id, label: twice(sheet.label) ? sheet.id : sheet.label, run: runs.get(sheet.id), sheet }));
   const seen = new Set(known.map(({ id }) => id));
   return [...known, ...plan.runs.filter(({ name }) => !seen.has(name)).map((run) => ({ id: run.name, label: run.env ? `${run.env} · ${run.label}` : run.label, run, sheet: undefined }))];
 }
@@ -134,8 +149,9 @@ export function planView(view: PlanView): HTMLElement[] {
 
   const head = el("div", "gh-planhead");
   const icon = atlantisIcon();
-  const now = nowLine({ pull, own: actions.mine(pull.url) !== undefined, merged: view.merged, order: 0, at: plan.at }, plan, actions.open);
-  const asks = atlantisAsks(pull.url, raw, name, actions, "btn-allow");
+  const own = actions.mine(pull.url) !== undefined;
+  const now = nowLine({ pull, own, merged: view.merged, order: 0, at: plan.at }, plan, actions.open);
+  const asks = atlantisAsks(pull.url, raw, name, actions, own && pull.review === "approved" ? "btn-allow" : null);
   const comment = look.sheets?.url ?? plan.comment_url;
   head.append(icon, now, envTags(plan), el("span", "gh-grow"), ...(comment ? [button("btn-text gh-link", `${t("belt.openPlan")} ↗`, () => actions.open(comment))] : []), ...(asks ? [asks] : []));
   const over = [head, ...top, ...(question ? [question] : [])];
@@ -151,11 +167,11 @@ export function planView(view: PlanView): HTMLElement[] {
   if (sheets.length === 0 && raw.stage !== "planning") return [...over, el("p", "gh-none", t(look.reading ? "gh.reading" : "gp.none"))];
 
   const some = tools(look, sheets, redraw);
-  const stale = look.sheets && raw.stage !== "planning" ? [...(look.sheets.current ? [] : ["gp.older" as const]), ...(look.sheets.cut ? ["gp.cut" as const] : [])] : [];
+  const stale = look.sheets && raw.stage !== "planning" ? [...(look.sheets.current ? [] : [t("gp.older")]), ...(look.sheets.cut ? [t("gp.cut")] : []), ...(look.sheets.missing > 0 ? [t("gp.missing", look.sheets.missing)] : [])] : [];
   const both = el("div", "gh-files");
   const panes = paned(look, view, projects);
   both.append(list(look, projects, panes), panes);
-  return [...over, ...some, ...stale.map((why) => el("p", "gh-note gh-note--box", t(why))), both];
+  return [...over, ...some, ...stale.map((why) => el("p", "gh-note gh-note--box", why)), both];
 }
 
 /** What to see: all, only what is created, changed…; tidy, or as Atlantis wrote it. */
@@ -241,6 +257,13 @@ function list(look: Look, projects: Project[], panes: HTMLElement): HTMLElement 
 
 function paned(look: Look, view: PlanView, projects: Project[]): HTMLElement {
   const { key, pull, plan, actions, login } = view;
+  // The one with the keys is taken out and put back: they go back to it, unless something else took them.
+  const held = document.activeElement;
+  if (held instanceof HTMLElement && drawn?.node.contains(held)) {
+    queueMicrotask(() => {
+      if (held.isConnected && document.activeElement === document.body) held.focus({ preventScroll: true });
+    });
+  }
   const state = JSON.stringify([key, language(), look.read, look.only, look.raw, look.every, [...look.turned], [...look.bare], look.copied, plan, login, actions.writer(pull.url), askedNow(pull.url, plan)]);
   if (drawn?.key !== state) {
     const node = el("div", "gh-diffs");
@@ -275,7 +298,7 @@ function box(look: Look, { pull, plan, actions }: PlanView, project: Project): H
   if (only) head.append(only);
   if (run?.url) head.append(logLink(run.url, run.state === "running", actions.open));
   node.append(head);
-  if (!sheet) node.append(el("p", "gh-hint gh-hint--flat", t(run?.state === "queued" ? "gp.waits" : "gp.comes")));
+  if (!sheet) node.append(el("p", "gh-hint gh-hint--flat", t(!running(plan) ? "gp.elsewhere" : run?.state === "queued" ? "gp.waits" : "gp.comes")));
   else if (look.raw) node.append(...original(look, sheet, actions.redraw));
   else node.append(...tidy(look, sheet, rows, outs, actions));
   if (node.childElementCount === 1) node.classList.add("gh-file--shut");
@@ -307,7 +330,7 @@ function tidy(look: Look, sheet: PlanSheet, rows: PlanResource[], outs: PlanFiel
     const node = el("div", "gh-fields gh-outs");
     const title = el("p");
     title.append(el("b", undefined, "Outputs"), " ", el("small", undefined, t(done ? "gp.outsNow" : "gp.outsPlan")));
-    node.append(title, ...outs.map((one) => field(look, `${sheet.id} out`, one, redraw, done)));
+    node.append(title, ...outs.map((one, i) => field(look, `${sheet.id} out ${done} ${i}`, one, redraw, done)));
     out.push(node);
   }
   if (!look.only) out.push(...notices(look, `${sheet.id} plan`, sheet, false, redraw), ...(now ? notices(look, `${sheet.id} apply`, now, false, redraw) : []));
@@ -339,7 +362,7 @@ function resource(look: Look, sheet: PlanSheet, one: PlanResource, redraw: () =>
   if (!on) return [row];
   const node = el("div", "gh-fields");
   if (one.why) node.append(el("p", "gh-dim", one.why));
-  node.append(...one.fields.map((f) => field(look, key, f, redraw, false)));
+  node.append(...one.fields.map((f, i) => field(look, `${key} ${i}`, f, redraw, false)));
   if (one.later.length > 0) node.append(el("p", "gh-dim", `${one.later.join(", ")}: ${t("gp.later")}`));
   if (one.same > 0) node.append(el("p", "gh-dim", t("gp.same", one.same)));
   if (one.cut) node.append(el("p", "gh-dim", t("gp.moreInRaw")));
@@ -361,14 +384,16 @@ function field(look: Look, key: string, one: PlanField, redraw: () => void, copi
       node.append(el("span", "gh-sign", sign), el("span", "code-text", line.slice(1)));
       value.append(node);
     }
+    if (one.after) value.append(el("p", "gh-dim gh-fieldthen", `→ ${t("gp.later")}`));
   } else {
     if (one.before) value.append(shown(look, `${mine} before`, one.before, "gh-was", redraw), el("span", "gh-dim", " → "));
     if (one.after) value.append(shown(look, `${mine} after`, one.after, copies ? "" : "gh-is", redraw));
     else value.append(el("span", "gh-dim", t("gp.gone")));
   }
   if (one.forces) value.append(el("em", "gh-tag gh-tag--forces", t("gp.forces")));
+  if (one.cut) value.append(el("p", "gh-dim", t("gp.long")));
   row.append(value);
-  const text = copies && typeof one.after === "object" ? ("text" in one.after ? one.after.text : one.after.covered) : null;
+  const text = copies && !one.cut && typeof one.after === "object" ? ("text" in one.after ? one.after.text : one.after.covered) : null;
   if (text !== null) {
     const go = keepFocus(button("btn-text gh-link", t(look.copied === mine ? "gp.copied" : "gp.copy"), () => {
       // As a value, not as Terraform quotes it.
@@ -384,6 +409,13 @@ function field(look: Look, key: string, one: PlanField, redraw: () => void, copi
 }
 
 function unquoted(text: string): string {
+  // "<<EOT", its lines, "EOT"; with "<<-", they are moved to the right.
+  const [, dash, , inside] = /^<<(-?)(\w+)\n(?:([^]*)\n)?[ \t]*\2$/.exec(text) ?? [];
+  if (dash !== undefined) {
+    const lines = (inside ?? "").split("\n");
+    const edge = dash ? Math.min(...lines.filter((line) => line.trim()).map((line) => line.search(/\S/))) : 0;
+    return lines.map((line) => line.slice(edge)).join("\n");
+  }
   if (!/^".*"$/s.test(text)) return text;
   try {
     return String(JSON.parse(text));

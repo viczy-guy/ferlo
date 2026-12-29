@@ -2,9 +2,11 @@
 //! resources field by field, its outputs, its warnings, and the text it was
 //! read from. What is not understood is said (`odd`) and stays in the text.
 
+use super::cover::{cover, start};
 use super::fields::{fields, signed, values, Nest};
+use super::parts::{begins, gather, Raw};
 use super::*;
-use crate::notes::secrets::{hidden, mask};
+use crate::notes::secrets::mask;
 
 /// Comments read, by GitHub's own id for the pull request. A long plan is
 /// tens of them, 65,000 characters each.
@@ -25,6 +27,8 @@ pub struct Sheets {
     pub at: String,
     /// Its beginning was out of the comments read.
     pub cut: bool,
+    /// Projects it has and are not here.
+    pub missing: usize,
     /// It is the plan its statuses tell of; else an older one's.
     pub current: bool,
     pub projects: Vec<Sheet>,
@@ -122,7 +126,10 @@ pub struct Field {
     /// It is why the resource is replaced.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub forces: bool,
-    /// Instead of the two: lines in and out, "+", "-" or " " first.
+    /// Only the beginning of its value is here.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub cut: bool,
+    /// Lines in and out, "+", "-" or " " first; with `after`, what they become.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub diff: Vec<String>,
 }
@@ -136,15 +143,6 @@ pub enum Shown {
     Later,
     /// Terraform's own "(sensitive value)".
     Hidden,
-}
-
-/// A project's part of the comments, as its lines came.
-struct Raw {
-    head: Project,
-    at: String,
-    failed: bool,
-    refused: Option<String>,
-    lines: Vec<String>,
 }
 
 /// The answer to [`SHEETS_QUERY`]: the comments of the account that wrote
@@ -186,11 +184,12 @@ pub fn sheets(comments: &[Comment], plan: &Plan) -> Option<Sheets> {
         ),
     };
     let first = Some(&comments[from]).filter(|c| crate::github::is_github_url(c.url))?;
-    let mut projects: Vec<Sheet> = gather(&comments[from..], "plan", cut)
+    let (planned_here, missing) = gather(&comments[from..], "plan", cut);
+    let mut projects: Vec<Sheet> = planned_here
         .into_iter()
         .map(|raw| planned(raw, cut))
         .collect();
-    for raw in gather(&comments[from..], "apply", false) {
+    for raw in gather(&comments[from..], "apply", false).0 {
         let head = sheet_of(&raw.head);
         let read = read(&raw, true);
         let applied = Applying {
@@ -211,111 +210,21 @@ pub fn sheets(comments: &[Comment], plan: &Plan) -> Option<Sheets> {
         url: first.url.into(),
         at: first.created_at.chars().take(25).collect(),
         cut,
+        missing,
         current: same_run(first.created_at, &plan.planned_at),
         projects,
     })
 }
 
-fn begins(body: &str, words: &str) -> bool {
-    body.trim_start().starts_with(words)
-}
-
 fn sheet_of(head: &Project) -> Sheet {
     let env = environment(&head.dir).or_else(|| environment(&head.name));
     Sheet {
-        id: head.id(),
-        label: project_label(head),
+        id: mask(&head.id()),
+        label: mask(&project_label(head)),
         production: env.is_some_and(is_production),
         env: env.map(str::to_owned),
         ..Sheet::default()
     }
-}
-
-/// The lines of each project in the "plan" or "apply" comments. A text too
-/// long for a comment goes on in the next one, cut anywhere: its two halves
-/// are one line again. `inside`: the first one only goes on.
-fn gather(comments: &[Comment], ask: &str, inside: bool) -> Vec<Raw> {
-    let start = if ask == "plan" {
-        "Ran Plan for"
-    } else {
-        "Ran Apply for"
-    };
-    let goes_on = format!("Continued {ask} output");
-    let mut all: Vec<Raw> = Vec::new();
-    let mut mine = inside;
-    for comment in comments {
-        let first = begins(comment.body, start);
-        let next = begins(comment.body, &goes_on)
-            || (mine && begins(comment.body, "Continued from previous comment"));
-        mine = first || next;
-        if !mine {
-            // One plan only: what comes after another comment is another one's.
-            if ask == "plan" {
-                break;
-            }
-            continue;
-        }
-        let mut glue = next && !all.is_empty();
-        let mut fenced = false;
-        for line in comment.body.lines() {
-            let after = line.trim_start_matches(' ');
-            if line.len() - after.len() <= 3 && after.starts_with("```") {
-                // "```diff" only ever opens.
-                fenced = after.trim_end().len() > 3 || !fenced;
-                continue;
-            }
-            // Of a text cut between two blocks, the fences open where they close.
-            if line.starts_with("### ") || !fenced {
-                if let Some(head) = header(line.trim()) {
-                    if all.len() >= MAX_PROJECTS {
-                        return all;
-                    }
-                    all.push(Raw {
-                        head,
-                        at: comment.created_at.chars().take(25).collect(),
-                        failed: false,
-                        refused: None,
-                        lines: Vec::new(),
-                    });
-                    (fenced, glue) = (false, false);
-                    continue;
-                }
-            }
-            if all.is_empty() && fenced {
-                // Its beginning is out of reach.
-                all.push(Raw {
-                    head: Project::default(),
-                    at: comment.created_at.chars().take(25).collect(),
-                    failed: false,
-                    refused: None,
-                    lines: Vec::new(),
-                });
-            }
-            let Some(now) = all.last_mut() else { continue };
-            if fenced {
-                match now.lines.last_mut().filter(|_| glue) {
-                    Some(last) => last.push_str(line),
-                    None => now.lines.push(line.to_owned()),
-                }
-                glue = false;
-                continue;
-            }
-            let words = line.trim();
-            if words.starts_with("### Plan Summary") || words.starts_with("### Apply Summary") {
-                break;
-            }
-            let refused = ["**Plan Failed**:", "**Apply Failed**:"]
-                .iter()
-                .find_map(|w| words.strip_prefix(w));
-            if let Some(why) = refused {
-                now.failed = true;
-                now.refused = Some(clip(why));
-            } else if words.starts_with("**Plan Error**") || words.starts_with("**Apply Error**") {
-                now.failed = true;
-            }
-        }
-    }
-    all
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -457,8 +366,11 @@ fn read(raw: &Raw, applied: bool) -> Known {
             continue;
         }
         if words.starts_with('╷') {
-            let end = until(&lines, at, |(_, l)| l.trim().starts_with('╵'));
-            let inside = lines[at + 1..end.max(at + 1).min(lines.len())]
+            // One that lost its last line ends where the others' words begin.
+            let end = until(&lines, at + 1, |(f, l)| {
+                *f == From::Tool && !l.trim_start().starts_with('│')
+            });
+            let inside = lines[(at + 1).min(end)..end]
                 .iter()
                 .filter(|(f, _)| *f == From::Tool)
                 .map(|(_, l)| {
@@ -468,7 +380,10 @@ fn read(raw: &Raw, applied: bool) -> Known {
             let inside: Vec<&str> = inside.collect();
             let error = inside.iter().any(|l| l.trim().starts_with("Error:"));
             notice(&mut out.told, error, inside.into_iter());
-            at = end + 1;
+            let closed = lines
+                .get(end)
+                .is_some_and(|(_, l)| l.trim().starts_with('╵'));
+            at = end + usize::from(closed);
             continue;
         }
         if let Some((op, address)) = line.strip_prefix("  # ").and_then(|_| act(words)) {
@@ -506,9 +421,9 @@ fn read(raw: &Raw, applied: bool) -> Known {
                 let mut part = part.split(' ');
                 let n = part.next().and_then(|n| n.parse().ok()).unwrap_or(0u64);
                 match part.nth(1).map(|w| w.trim_end_matches('.')) {
-                    Some("add") => *add += n,
-                    Some("change") => *change += n,
-                    Some("destroy") => *destroy += n,
+                    Some("add") => *add = add.saturating_add(n),
+                    Some("change") => *change = change.saturating_add(n),
+                    Some("destroy") => *destroy = destroy.saturating_add(n),
                     _ => {}
                 }
             }
@@ -543,11 +458,12 @@ fn until<'a>(
 
 fn notice<'a>(told: &mut Told, error: bool, lines: impl Iterator<Item = &'a str>) {
     let lines: Vec<&str> = lines.map(str::trim_end).collect();
-    let text = lines.join("\n");
+    // Covered whole: of a key cut first, nothing says it is one.
+    let text = cover(start(&lines.join("\n"), 2 * MAX_VALUE_CHARS));
     let text = text.trim_matches('\n');
-    let title = lines
-        .iter()
-        .map(|l| l.trim())
+    let title = text
+        .lines()
+        .map(str::trim)
         .find(|l| !l.is_empty())
         .unwrap_or_default();
     let title = title
@@ -556,8 +472,8 @@ fn notice<'a>(told: &mut Told, error: bool, lines: impl Iterator<Item = &'a str>
         .unwrap_or(title);
     let one = Notice {
         error,
-        title: mask(&clip(title)),
-        text: mask(&crate::session::truncate(text, MAX_VALUE_CHARS)),
+        title: clip(title),
+        text: crate::session::truncate(text, MAX_VALUE_CHARS),
     };
     // Terraform says the same one for each resource of a kind.
     if !text.is_empty() && !told.notices.contains(&one) && told.notices.len() < MAX_FIELDS {
@@ -568,32 +484,19 @@ fn notice<'a>(told: &mut Told, error: bool, lines: impl Iterator<Item = &'a str>
 
 /// Its text as it came, credentials covered, its preparation apart.
 fn write(told: &mut Told, raw: &Raw, lines: &[(From, &str)]) {
-    let covered = hidden(raw.lines.iter().map(String::as_str));
-    let (mut text, mut noise) = (Vec::new(), Vec::new());
-    for ((whole, ranges), (from, words)) in raw.lines.iter().zip(covered).zip(lines) {
-        let line = if ranges.is_empty() {
-            whole.clone()
-        } else {
-            let mut out = String::new();
-            let mut at = 0;
-            for (start, end) in ranges {
-                out.push_str(&whole[at..start]);
-                out.push_str(crate::notes::secrets::MASK);
-                at = end;
-            }
-            out + &whole[at..]
-        };
-        // Terraform's own line, without the prefix that repeats on each.
+    // Terraform's own line, without the prefix that repeats on each.
+    let whole = raw.lines.iter().zip(lines).map(|(whole, (from, words))| {
         let line = if *from == From::Tool {
-            source(&line).1.to_owned()
+            words
         } else {
-            line
+            &whole[..]
         };
-        let line: String = line
-            .chars()
-            .filter(|c| *c == '\t' || (!c.is_control() && !crate::analysis::is_unseen(*c)))
-            .take(MAX_LINE_CHARS)
-            .collect();
+        start(line, 2 * MAX_LINE_CHARS)
+    });
+    let covered = cover(&whole.collect::<Vec<_>>().join("\n"));
+    let (mut text, mut noise) = (Vec::new(), Vec::new());
+    for ((from, words), line) in lines.iter().zip(covered.split('\n')) {
+        let line = start(line, MAX_LINE_CHARS).to_owned();
         let quiet = *from == (From::Runner { error: false }) || prepares(words.trim());
         if quiet && noise.len() < MAX_NOISE {
             noise.push(line);
@@ -655,7 +558,10 @@ fn act(words: &str) -> Option<(Act, &str)> {
 fn resource(lines: &[(From, &str)], at: usize, op: Act, address: &str) -> (Resource, usize, bool) {
     let mut one = Resource {
         op,
-        address: address.chars().take(MAX_NAME_CHARS).collect(),
+        address: mask(start(address, 2 * MAX_NAME_CHARS))
+            .chars()
+            .take(MAX_NAME_CHARS)
+            .collect(),
         kind: resource_type(address)
             .chars()
             .take(MAX_NAME_CHARS)
@@ -667,13 +573,20 @@ fn resource(lines: &[(From, &str)], at: usize, op: Act, address: &str) -> (Resou
         cut: false,
     };
     let mut at = at + 1;
-    while let Some(why) = lines
+    // "# (because …)", "# Warning: this will destroy the imported resource".
+    let mut why = Vec::new();
+    while let Some(words) = lines
         .get(at)
-        .and_then(|(_, l)| l.trim().strip_prefix("# ("))
+        .map(|(_, l)| l.trim())
+        .filter(|words| act(words).is_none())
+        .and_then(|words| words.strip_prefix("# "))
     {
-        one.why
-            .get_or_insert_with(|| clip(why.trim_end().trim_end_matches(')')));
+        let words = words.strip_prefix('(').unwrap_or(words);
+        why.push(words.strip_suffix(')').unwrap_or(words));
         at += 1;
+    }
+    if !why.is_empty() {
+        one.why = Some(clip(&cover(start(&why.join(" · "), 2 * MAX_VALUE_CHARS))));
     }
     let Some((_, first)) = lines.get(at) else {
         return (one, at, true);

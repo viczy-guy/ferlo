@@ -311,3 +311,152 @@ fn a_strange_text_never_breaks_the_reader() {
         ]);
     }
 }
+
+/// One resource changed, by the lines of its block.
+fn changed(lines: &str) -> Sheet {
+    one(&format!("  # aws_x.y will be updated in-place\n  ~ resource \"aws_x\" \"y\" {{\n{lines}\n    }}\n\nPlan: 0 to add, 1 to change, 0 to destroy."))
+}
+
+#[test]
+fn both_sides_of_a_changed_credential_are_covered() {
+    let sheet = changed("      ~ password = \"velha-1234\" -> \"nova-5678\"\n      ~ env = [\n          ~ {\n                name  = \"DB_PASSWORD\"\n              ~ value = \"cedo-1234\" -> \"tarde-5678\"\n            },\n        ]\n      ~ variavel {\n            name  = \"DB_SENHA\"\n          ~ value = \"antes-1234\" -> \"depois-5678\"\n        }");
+    let env = field(&sheet.resources[0], "env").diff.join("\n");
+    for secret in ["velha", "nova", "cedo", "tarde", "antes", "depois"] {
+        assert!(!sheet.told.text.contains(secret), "{secret}");
+        assert!(!env.contains(secret), "{secret}");
+    }
+    assert!(sheet.told.text.contains("\"DB_PASSWORD\""));
+    assert!(matches!(
+        field(&sheet.resources[0], "variavel.value").after,
+        Some(Shown::Covered(_))
+    ));
+}
+
+#[test]
+fn a_credential_is_covered_in_names_reasons_and_cut_texts() {
+    let key = format!("ghp_{}", "a1".repeat(18));
+    let long = "x ".repeat(95);
+    let sheet = one(&format!("  # aws_x.y[\"{key}\"] will be created\n  # (because of {key})\n  + resource \"aws_x\" \"y\" {{\n      + a = 1\n    }}\n\n╷\n│ Warning: {long}{key}\n╵\nPlan: 1 to add, 0 to change, 0 to destroy."));
+    let said = format!("{sheet:?}");
+    assert!(!said.contains("a1a1"), "{said}");
+    let refused = format!("Ran Plan for project: `rede` dir: `rede` workspace: `default`\n**Plan Failed**: {long}{key}");
+    let sheet = read_all(&[(&refused, AT)]).projects.remove(0);
+    assert!(sheet.told.failed && !format!("{sheet:?}").contains("a1a1"));
+}
+
+#[test]
+fn what_nobody_sees_is_taken_out_of_names_and_values() {
+    let sheet = changed("      ~ no\u{200b}me = \"a\u{202e}b\" -> \"c\"");
+    assert_eq!(field(&sheet.resources[0], "nome").before, text("\"ab\""));
+}
+
+#[test]
+fn a_box_without_its_end_leaves_what_follows() {
+    let sheet = one("╷\n│ Warning: velho\n│ \n\n  # aws_x.y will be destroyed\n  - resource \"aws_x\" \"y\" {\n    }\n\nPlan: 0 to add, 0 to change, 1 to destroy.");
+    assert_eq!((sheet.told.notices.len(), sheet.resources.len()), (1, 1));
+}
+
+#[test]
+fn a_heading_cut_between_comments_is_whole_again() {
+    let first = "Ran Plan for 2 projects:\n\n### 1. project: `rede` dir: `rede` workspace: `default`\n```diff\n  # aws_x.a will be created\n\nPlan: 1 to add, 0 to change, 0 to destroy.\n```\n\n### 2. project: `fi\n```\n</details>\n<br>\n\n**Warning**: Output length greater than max comment size. Continued in next comment.";
+    let second = "Continued plan output from previous comment.\n<details><summary>Show Output</summary>\n\n```diff\nla` dir: `fila` workspace: `default`\n```diff\n  # aws_x.b will be destroyed\n\nPlan: 0 to add, 0 to change, 1 to destroy.\n```\n";
+    let sheets = read_all(&[(first, AT), (second, AT)]);
+    let read: Vec<_> = sheets
+        .projects
+        .iter()
+        .map(|p| (p.id.as_str(), p.resources.len(), p.told.odd))
+        .collect();
+    assert_eq!(read, [("rede", 1, false), ("fila", 1, false)]);
+    assert_eq!(sheets.missing, 0);
+    // Another one's comment in the middle: the rest is not taken, and is said.
+    let sheets = read_all(&[(first, AT), ("Ran Apply for x", AT), (second, AT)]);
+    assert_eq!((sheets.projects.len(), sheets.missing), (1, 1));
+}
+
+#[test]
+fn projects_past_the_limit_are_counted() {
+    let all: String = (0..MAX_PROJECTS + 3)
+        .map(|n| format!("### {n}. project: `p{n}` dir: `p{n}` workspace: `default`\n```\nNo changes.\n```\n"))
+        .collect();
+    let body = format!(
+        "Ran Plan for {} projects:\n\n{all}### Plan Summary\n",
+        MAX_PROJECTS + 3
+    );
+    let sheets = read_all(&[(&body, AT)]);
+    assert_eq!((sheets.projects.len(), sheets.missing), (MAX_PROJECTS, 3));
+}
+
+#[test]
+fn a_reformatted_policy_does_not_end_the_resource() {
+    let sheet = changed("      ~ policy = jsonencode( # whitespace changes\n            {\n                Version = \"1\"\n            }\n        )\n      ~ protegido = true -> false");
+    assert_eq!(field(&sheet.resources[0], "protegido").after, text("false"));
+}
+
+#[test]
+fn a_list_in_a_text_is_not_taken_for_what_goes() {
+    let sheet = changed("      + novo  = <<-EOT\n            hosts:\n              - a.loja\n        EOT\n      ~ velho = <<-EOT\n            hosts:\n              - a.loja\n          -   - b.loja\n          +   - c.loja\n        EOT\n      ~ json  = jsonencode(\n          ~ {\n              + texto = <<-EOT\n                    - d.loja\n                EOT\n            }\n        )");
+    let of = |name: &str| field(&sheet.resources[0], name).diff.clone();
+    assert_eq!(of("novo"), ["+hosts:", "+  - a.loja"]);
+    assert_eq!(
+        of("velho"),
+        [" hosts:", "   - a.loja", "-  - b.loja", "+  - c.loja"]
+    );
+    assert!(of("json")
+        .iter()
+        .any(|l| l.starts_with('+') && l.ends_with("- d.loja")));
+}
+
+#[test]
+fn a_block_without_readable_fields_is_still_told() {
+    let sheet = changed("      ~ ambiente {\n          # At least one attribute in this block is (or was) sensitive,\n          # so its contents will not be displayed.\n        }\n      + rede { # forces replacement\n          + id = (known after apply)\n        }\n      - vazio {}");
+    let resource = &sheet.resources[0];
+    assert_eq!(field(resource, "ambiente").after, Some(Shown::Hidden));
+    assert!(field(resource, "rede").forces);
+    assert_eq!(resource.fields.len(), 3);
+}
+
+#[test]
+fn a_policy_known_later_is_not_told_as_gone() {
+    let sheet = changed("      ~ policy = jsonencode(\n            {\n              - Version = \"1\"\n            }\n        ) -> (known after apply)");
+    let policy = field(&sheet.resources[0], "policy");
+    assert!(!policy.diff.is_empty());
+    assert_eq!(policy.after, Some(Shown::Later));
+}
+
+#[test]
+fn every_way_to_say_replaced_is_read() {
+    let block = |name: &str| {
+        format!("-/+ resource \"aws_x\" \"{name}\" {{\n      ~ a = 1 -> 2 # forces replacement\n    }}\n\n")
+    };
+    let sheet = one(&format!("  # aws_x.a will be replaced due to changes in replace_triggered_by\n{}  # aws_x.b is tainted, so must be replaced\n{}  # aws_x.c must be replaced\n  # (imported from \"id\")\n  # Warning: this will destroy the imported resource\n{}Plan: 1 to import, 3 to add, 0 to change, 3 to destroy.", block("a"), block("b"), block("c")));
+    assert!(!sheet.told.odd);
+    let names: Vec<&str> = sheet.resources.iter().map(|r| r.address.as_str()).collect();
+    assert_eq!(names, ["aws_x.a", "aws_x.b", "aws_x.c"]);
+    assert!(sheet
+        .resources
+        .iter()
+        .all(|r| r.op == Act::Replace && r.fields.len() == 1));
+    let why = sheet.resources[2].why.as_deref().unwrap();
+    assert!(why.contains("imported from") && why.contains("will destroy"));
+}
+
+#[test]
+fn a_value_too_long_says_that_it_was_cut() {
+    let applied = format!("Ran Apply for project: `rede` dir: `rede` workspace: `default`\n```diff\nOutputs:\n\nlongo = \"{}\"\ncurto = \"a\"\n```", "a".repeat(MAX_VALUE_CHARS + 1));
+    let planned =
+        "Ran Plan for project: `rede` dir: `rede` workspace: `default`\n```\nNo changes.\n```";
+    let sheets = read_all(&[(planned, AT), (&applied, AT)]);
+    let outputs = &sheets.projects[0].applied.as_ref().unwrap().outputs;
+    assert_eq!(
+        outputs.iter().map(|o| o.cut).collect::<Vec<_>>(),
+        [true, false]
+    );
+}
+
+#[test]
+fn a_line_of_megabytes_is_read_in_no_time() {
+    // Read whole by the search for credentials, it takes hours.
+    let line = "_github_pat_".repeat(200_000);
+    let sheet = changed(&format!("      ~ a = \"{line}\" -> \"b\""));
+    assert_eq!(field(&sheet.resources[0], "a").after, text("\"b\""));
+}
