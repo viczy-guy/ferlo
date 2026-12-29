@@ -33,10 +33,14 @@ interface Look {
   standing: MergeStanding | null;
   /** What it was read for: another, and it is read again. */
   of: string;
+  /** The page's own reading it goes with: one more, and it is read again. */
+  whole: PullWhole | null;
+  /** The commit the page was read again for, as it showed another. */
+  other: string | null;
   reading: boolean;
   failed: string | null;
   way: MergeWay["method"] | null;
-  /** The commit the question is of; none, not asked. */
+  /** The commit and the branch the question is of; none, not asked. */
   asking: string | null;
   sending: boolean;
   unsent: string | null;
@@ -46,19 +50,20 @@ const looks = new Map<string, Look>();
 const KEPT = 5;
 
 function lookOf(key: string): Look {
-  const look = looks.get(key) ?? { standing: null, of: "", reading: false, failed: null, way: null, asking: null, sending: false, unsent: null };
+  const look = looks.get(key) ?? { standing: null, of: "", whole: null, other: null, reading: false, failed: null, way: null, asking: null, sending: false, unsent: null };
   looks.delete(key);
   looks.set(key, look);
   for (const old of [...looks.keys()].slice(0, -KEPT)) looks.delete(old);
   return look;
 }
 
-/** Read when it opens, and when something its rules look at moved. */
+/** Read when it opens, each time the page is, and when something its rules look at moved. */
 function read(look: Look, { login, id, pull, whole, redraw }: MergeView, anew = false): void {
   const { plan } = pull;
   const of = [whole.head, pull.updated_at, pull.checks, pull.review, plan?.at, plan?.stage, plan?.applied_ids.length, whole.checks.map(({ state }) => state.charAt(0)).join("")].join(" ");
-  if (look.reading || (look.of === of && !anew)) return;
+  if (look.reading || (look.of === of && look.whole === whole && !anew)) return;
   look.of = of;
+  look.whole = whole;
   look.reading = true;
   void api.githubStanding(login, pull.url, id).then(
     (standing) => {
@@ -117,6 +122,8 @@ function needRow(need: MergeNeed, into: string, view: MergeView, look: Look): HT
   return row;
 }
 
+const askedOf = ({ head, into }: MergeStanding): string => `${head} ${into}`;
+
 /** In the box of how it stands: what is missing, or the merge. Nothing once it is not open. */
 export function mergeBox(view: MergeView): HTMLElement[] {
   const { key, pull, whole, redraw } = view;
@@ -127,11 +134,23 @@ export function mergeBox(view: MergeView): HTMLElement[] {
   if (!standing) {
     if (look.failed === null || look.reading) return [el("p", "gh-dim gh-mergeline", t("mg.reading"))];
     const node = el("div", "gh-row");
-    node.append(el("span", "box-error gh-grow", t("mg.failed", fromRust(look.failed))), button("btn-neutral", `${t("merge.open")} ↗`, () => view.open(pull.url)));
+    node.append(el("span", "box-error gh-grow", t("mg.failed", fromRust(look.failed))), keepFocus(button("btn-neutral", t("ana.again"), () => {
+      read(look, view, true);
+      redraw();
+    }), "merge again"), button("btn-neutral", `${t("merge.open")} ↗`, () => view.open(pull.url)));
     return [node];
   }
-  // Something is missing since, or another commit came: the question asked goes.
-  if (look.asking !== null && !look.sending && (standing.needs.length > 0 || standing.head !== look.asking)) look.asking = null;
+  // Only the commit on the page is merged: another came, and the page is read again first.
+  if (standing.head !== whole.head && !look.sending) {
+    look.asking = null;
+    if (!look.reading && look.other !== standing.head) {
+      look.other = standing.head;
+      queueMicrotask(view.again);
+    }
+    return [el("p", "gh-dim gh-mergeline", t("mg.reading"))];
+  }
+  // Something is missing since, or it goes elsewhere: the question asked goes.
+  if (look.asking !== null && !look.sending && (standing.needs.length > 0 || askedOf(standing) !== look.asking)) look.asking = null;
   if (standing.needs.length > 0) {
     const node = el("div");
     const list = el("ul", "gh-needs");
@@ -144,7 +163,7 @@ export function mergeBox(view: MergeView): HTMLElement[] {
   if (view.asked) return [];
   const row = el("div", "gh-row");
   row.append(...stateSign("passing"), el("span", "gh-grow", t("mg.ready", standing.into)), keepFocus(button("btn-allow", t("mg.ask"), () => {
-    look.asking = standing.head;
+    look.asking = askedOf(standing);
     look.unsent = null;
     focusOnDraw("merge no");
     redraw();
@@ -186,7 +205,7 @@ function question(look: Look, standing: MergeStanding, view: MergeView): HTMLEle
     redraw();
   }), "merge no");
   const go = keepFocus(button("btn-allow", look.sending ? t("mg.sending") : t("mg.go"), () => {
-    if (way) void send(look, way.method, head, view);
+    if (way) void send(look, way.method, head, into, view);
   }), "merge go");
   no.disabled = go.disabled = look.sending;
   for (const node of [no, go]) node.setAttribute("aria-label", `${node.textContent ?? ""} · ${name}`);
@@ -196,13 +215,13 @@ function question(look: Look, standing: MergeStanding, view: MergeView): HTMLEle
   return panel;
 }
 
-async function send(look: Look, method: MergeWay["method"], head: string, view: MergeView): Promise<void> {
+async function send(look: Look, method: MergeWay["method"], head: string, into: string, view: MergeView): Promise<void> {
   if (look.sending) return;
   look.sending = true;
   look.unsent = null;
   view.redraw();
   try {
-    await api.githubMerge(view.login, view.pull.url, view.id, head, method);
+    await api.githubMerge(view.login, view.pull.url, view.id, head, into, method);
     look.asking = null;
     look.standing = null;
     look.sending = false;

@@ -305,6 +305,9 @@ pub struct Plan {
     /// What the island may ask Atlantis now, as `ask::comment` allows it (#163).
     pub can_plan: bool,
     pub can_apply: bool,
+    /// The projects that refusal is about: their plan stands, another's failed apply does not.
+    #[serde(skip)]
+    pub refused_ids: Vec<String>,
     /// Projects applied since their plan, by Atlantis's id for them.
     pub applied_ids: Vec<String>,
     /// What an apply of all of it has left to do, by the statuses.

@@ -77,8 +77,8 @@ export const api = {
   githubRerun: (login: string, repo: string, job: number) => invoke<void>("github_rerun", { login, repo, job }),
   /** What its merge waits for, by GitHub's rules and Atlantis. */
   githubStanding: (login: string, url: string, id: string) => invoke<MergeStanding>("github_standing", { login, url, id }),
-  /** Merges it at the commit `head`, as `login`: only on a click, once it was asked, and never past a rule (ADR 0007). */
-  githubMerge: (login: string, url: string, id: string, head: string, method: MergeWay["method"]) => invoke<void>("github_merge", { login, url, id, head, method }),
+  /** Merges it at the commit `head` into the branch `into`, as `login`: only on a click, once it was asked, and never past a rule (ADR 0007). */
+  githubMerge: (login: string, url: string, id: string, head: string, into: string, method: MergeWay["method"]) => invoke<void>("github_merge", { login, url, id, head, into, method }),
   /** `text` on its conversation, as `login`: only on a click (ADR 0007). */
   githubComment: (login: string, url: string, id: string, text: string) => invoke<void>("github_comment", { login, url, id, text }),
   /**

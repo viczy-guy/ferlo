@@ -60,8 +60,11 @@ pub(super) fn can_plan(plan: &Plan) -> bool {
 /// only a plan whose statuses Atlantis's own account wrote, every one, its
 /// numbers being the ones the island asks about.
 pub(super) fn can_apply(plan: &Plan) -> bool {
+    let kept = |s: &super::Stand| s.applied != Some(false) || plan.refused_ids.contains(&s.id);
     let stands = plan.stage == Stage::Planned
-        || (plan.stage == Stage::ApplyFailed && plan.refused.is_some());
+        || (plan.stage == Stage::ApplyFailed
+            && plan.refused.is_some()
+            && plan.stands.iter().all(kept));
     stands && named_for_atlantis(&plan.author) && !plan.foreign && !plan.apart
 }
 
@@ -79,12 +82,12 @@ pub(super) fn can_plan_one(plan: &Plan, id: &str) -> bool {
 /// Atlantis may apply that project alone, even when another failed: its own
 /// plan stands, Atlantis kept it, and the numbers shown (`n`) are the ones
 /// Atlantis's own status gives. One that failed is planned again first,
-/// unless Atlantis refused it.
+/// unless it is the one Atlantis refused.
 pub(super) fn can_apply_one(plan: &Plan, id: &str, unsaved: bool, n: Applied) -> bool {
     let stand = plan.stands.iter().find(|s| s.id == id);
     let stands = |applied: Option<bool>| match applied {
         None => true,
-        Some(done) => !done && plan.refused.is_some(),
+        Some(done) => !done && plan.refused_ids.iter().any(|r| r == id),
     };
     still(plan)
         && named_for_atlantis(&plan.author)

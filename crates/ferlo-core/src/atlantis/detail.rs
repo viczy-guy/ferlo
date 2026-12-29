@@ -20,6 +20,7 @@ pub fn with_detail(mut plan: Plan, detail: Option<&Detail>) -> Plan {
             .unwrap_or_default();
         if !failed.is_empty() && failed.iter().all(|p| p.refused) {
             plan.refused = Some(refusal(plan.error.as_deref().unwrap_or_default()));
+            plan.refused_ids = failed.iter().map(|p| p.id()).collect();
         }
     }
     if plan.stage == Stage::Applied {

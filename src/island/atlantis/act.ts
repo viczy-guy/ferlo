@@ -40,9 +40,13 @@ interface Asked {
 const asked = new Map<string, Asked>();
 /** Apply… open, by pull request: for all of it (`project` null) or one project (Atlantis's id), on that plan, as that account. */
 const confirming = new Map<string, { project: string | null; plannedAt: string; login: string }>();
-/** The project whose plan alone was asked last, by pull request: the others keep theirs while it runs. */
-const alone = new Map<string, string>();
-export const planningOnly = (url: string): string | null => alone.get(url) ?? null;
+/** The project whose plan alone was asked last, by pull request, and the plan it was asked on. */
+const alone = new Map<string, { project: string; on: string }>();
+/** While the run after the plan `on` goes, the only project it plans: the others keep theirs. */
+export const planningOnly = (url: string, on: string): string | null => {
+  const one = alone.get(url);
+  return one?.on === on ? one.project : null;
+};
 /** Atlantis says nothing this long after a comment: the box says so. */
 const SILENT_MS = 3 * 60_000;
 
@@ -214,7 +218,9 @@ function question(url: string, raw: Plan, name: string, actions: AtlantisActions
   numbers.append(el("span", undefined, `${t("line.add", n.add)} · ${t("line.change", n.change)} ·`), el("span", n.destroy > 0 ? "atl-line-hot" : undefined, t("line.destroy", n.destroy)));
   if (env) numbers.append(el("span", production ? "plan-env plan-env--prod" : "plan-env", env));
   panel.append(numbers);
-  if (n.destroy > 0) panel.append(el("p", "box-warn box-warn--hot", t("atl.ask.destroys", gone(raw, counted?.map((x) => x.label) ?? (some ? [] : null), n.destroy))));
+  // Two workspaces of a folder share a label: what goes of each cannot be told by it.
+  const twin = counted?.some((x) => raw.targets.some((y) => y.id !== x.id && y.label === x.label));
+  if (n.destroy > 0) panel.append(el("p", "box-warn box-warn--hot", t("atl.ask.destroys", gone(raw, some || twin ? [] : (counted?.map((x) => x.label) ?? null), n.destroy))));
   if (failed) panel.append(el("p", "box-error", t("review.failed", fromRust(failed))));
   const cancel = keyButton("btn-text", t("common.cancel"), `cancel ${url}`, `apply ${url}`, () => {
     confirming.delete(url);
@@ -280,7 +286,7 @@ async function send(url: string, plan: Plan, login: string, ask: "plan" | "apply
   if (ask === "plan") {
     confirming.delete(url);
     if (project === null) alone.delete(url);
-    else alone.set(url, project);
+    else alone.set(url, { project, on: plan.planned_at });
   }
   redraw();
   try {
@@ -291,11 +297,12 @@ async function send(url: string, plan: Plan, login: string, ask: "plan" | "apply
     setTimeout(redraw, SILENT_MS + 1_000);
   } catch (error) {
     Object.assign(step, { phase: "failed", error: String(error) });
+    if (ask === "plan") alone.delete(url);
   }
   redraw();
 }
 
-/** "✓ Ready to merge · Open on GitHub" (#163): the merge stays on GitHub. `name`: the pull request, for a screen reader. */
+/** "✓ Ready to merge · Open on GitHub" (#163), in the Atlantis section: the pull request's page has the merge itself. `name`: the pull request, for a screen reader. */
 export function mergeLine(name: string, go: () => void): HTMLElement {
   const line = el("p", "box-done", `${t("merge.ready")} · `);
   const open = button("btn-text box-inline", t("merge.open"), go);

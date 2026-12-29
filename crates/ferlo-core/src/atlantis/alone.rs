@@ -57,17 +57,17 @@ pub(super) fn whole(latest: &Section, earlier: &[Section], plan: &Plan) -> Secti
 }
 
 /// Whether an apply of all of it would do something else than its statuses
-/// tell: a plan with changes was thrown away, or was made before one of a
-/// single project and is out of sight.
+/// tell: a plan with changes was thrown away, or was made before one of only
+/// some projects and is out of sight.
 pub(super) fn apart(section: &Section, plan: &Plan) -> bool {
     let mut open = plan
         .stands
         .iter()
         .filter(|s| s.counts.is_some() && s.applied != Some(true));
-    let one_only = section.projects.len() == 1 && !section.cut;
+    let some_only = section.projects.len() < plan.stands.len() && !section.cut;
     open.any(|s| match section.projects.iter().find(|p| p.id() == s.id) {
         Some(project) => project.unsaved,
-        None => one_only,
+        None => some_only,
     })
 }
 
@@ -261,7 +261,12 @@ mod tests {
         // Its first plan out of sight: what all of it would do is not known.
         let only = read_comments(&said(&[(B_ALONE, AGAIN)]));
         let applied_none = statuses(("SUCCESS", AGAIN), B_PLANNED, &[]);
-        assert!(!with_detail(applied_none, Some(&only)).can_apply);
+        assert!(!with_detail(applied_none.clone(), Some(&only)).can_apply);
+        // Nor with two of the three in sight.
+        let two = B_ALONE.replace("Ran Plan for project: `b` dir: `live/staging/sa-east-1/b` workspace: `default`", "Ran Plan for 2 projects:\n\n### 1. project: `c` dir: `live/staging/sa-east-1/c` workspace: `default`\n```diff\nNo changes. Your infrastructure matches the configuration.\n```\n### 2. project: `b` dir: `live/staging/sa-east-1/b` workspace: `default`");
+        let two = read_comments(&said(&[(&two, AGAIN)]));
+        assert_eq!(two.plan.as_ref().map(|s| s.projects.len()), Some(2));
+        assert!(!with_detail(applied_none, Some(&two)).can_apply);
         // The last one applied, all of it is.
         let last = [
             status(
@@ -333,8 +338,14 @@ mod tests {
         let detail = read_comments(&comments);
         let mut plan = with_detail(plan, Some(&detail));
         assert_eq!(asks(&alone(&plan, &detail))[0], ("a", true, true, false));
+        // Another one refused says nothing of it, alone nor with the rest.
         plan.refused = Some(Refusal::Approval);
+        plan.refused_ids = vec!["b".into()];
+        assert_eq!(asks(&alone(&plan, &detail))[0], ("a", true, true, false));
+        assert!(!ask::can_apply(&plan));
+        plan.refused_ids = vec!["a".into()];
         assert_eq!(asks(&alone(&plan, &detail))[0], ("a", true, true, true));
+        assert!(ask::can_apply(&plan));
         // Something running, or a status someone else wrote: nothing is asked.
         let mut runs = plan.clone();
         runs.stage = Stage::Applying;

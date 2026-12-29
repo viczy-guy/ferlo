@@ -118,10 +118,17 @@ pub fn from_statuses(contexts: &Value) -> Option<Plan> {
         runs(stage, at, plan_at, &hooks, &planned, &applies, &link);
     let production = envs.iter().any(|e| e.production);
     let every = !foreign && !stands.is_empty() && stands.len() == planned.len();
+    // Its word on the whole says nothing of a project planned again since.
+    let all_done = |a: Entry| {
+        a.state == "SUCCESS"
+            && a.at >= plan_at
+            && !stands
+                .iter()
+                .any(|s| s.planned_at.as_str() > a.at && !s.settled())
+    };
     let settled = plan_run.state == "SUCCESS"
         && matches!(stage, Stage::Planned | Stage::Applied)
-        && (apply_run.is_some_and(|a| a.state == "SUCCESS" && a.at >= plan_at)
-            || (every && stands.iter().all(Stand::settled)));
+        && (apply_run.is_some_and(all_done) || (every && stands.iter().all(Stand::settled)));
     // Applied alone since its plan (`-p`): not to apply again.
     let done = |s: &&Stand| s.applied == Some(true);
     let applied_ids = stands.iter().filter(done).map(|s| s.id.clone()).collect();
@@ -156,6 +163,7 @@ pub fn from_statuses(contexts: &Value) -> Option<Plan> {
         applied: None,
         targets: Vec::new(),
         refused: None,
+        refused_ids: Vec::new(),
         can_plan: false,
         can_apply: false,
         applied_ids,

@@ -14,9 +14,10 @@ use crate::notices::is_repo_name;
 use crate::review::whole::oid;
 use crate::robots::one_line;
 
-/// How it stands, by GitHub's own id for it. Its last commits, as one Atlantis
-/// did not look at yet has none of the statuses the one before it had.
-pub const QUERY: &str = "query($id: ID!) { node(id: $id) { ... on PullRequest { state isDraft headRefOid headRefName baseRefName mergeable mergeStateStatus reviewDecision isMergeQueueEnabled squash: viewerMergeHeadlineText(mergeType: SQUASH) merge: viewerMergeHeadlineText(mergeType: MERGE) reviewThreads(first: 100) { nodes { isResolved } } latestOpinionatedReviews(first: 50, writersOnly: true) { nodes { state } } baseRef { refUpdateRule { requiredApprovingReviewCount requiredStatusCheckContexts requiresCodeOwnerReviews requiresConversationResolution requiresLinearHistory } } baseRepository { viewerPermission viewerDefaultMergeMethod mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed deleteBranchOnMerge } commits(last: 5) { nodes { commit { statusCheckRollup { contexts(first: 100) { nodes { __typename ... on CheckRun { name status conclusion isRequired(pullRequestId: $id) } ... on StatusContext { context state createdAt description creator { login } isRequired(pullRequestId: $id) } } } } } } } } } }";
+/// How it stands, by GitHub's own id for it. Atlantis's statuses come from the
+/// commit's own list, which GitHub gives whole, its checks' only by the
+/// hundred; and `before` tells of a commit it planned before the last one.
+pub const QUERY: &str = "query($id: ID!) { node(id: $id) { ... on PullRequest { state isDraft headRefOid headRefName baseRefName mergeable mergeStateStatus reviewDecision isMergeQueueEnabled squash: viewerMergeHeadlineText(mergeType: SQUASH) merge: viewerMergeHeadlineText(mergeType: MERGE) reviewThreads(first: 100) { nodes { isResolved } } latestOpinionatedReviews(first: 50, writersOnly: true) { nodes { state } } baseRef { refUpdateRule { requiredApprovingReviewCount requiredStatusCheckContexts requiresCodeOwnerReviews requiresConversationResolution requiresLinearHistory } } baseRepository { viewerPermission viewerDefaultMergeMethod mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed deleteBranchOnMerge } before: commits(last: 100) { nodes { commit { status { context(name: \"atlantis/plan\") { createdAt } } } } } commits(last: 1) { nodes { commit { status { contexts { context state createdAt description creator { login } } } statusCheckRollup { contexts(first: 100) { nodes { __typename ... on CheckRun { name status conclusion isRequired(pullRequestId: $id) } ... on StatusContext { context state isRequired(pullRequestId: $id) } } } } } } } } } }";
 
 /// The one write a merge is: to the pull request's own id, and only of the
 /// commit that was seen (`head`): one pushed meanwhile makes GitHub refuse.
@@ -229,9 +230,7 @@ pub fn read(answer: &str, rules: Rules) -> Option<Standing> {
     }
     let repo = &node["baseRepository"];
     let rules = rules.and(&node["baseRef"]["refUpdateRule"]);
-    let commits = node["commits"]["nodes"].as_array()?;
-    let ran_on = |c: &'_ Value| c["commit"]["statusCheckRollup"]["contexts"]["nodes"].clone();
-    let last = ran_on(commits.last()?);
+    let last = &node["commits"]["nodes"].as_array()?.last()?["commit"];
 
     let mut needs = Vec::new();
     if node["isDraft"] == true {
@@ -246,8 +245,8 @@ pub fn read(answer: &str, rules: Rules) -> Option<Standing> {
     if node["isMergeQueueEnabled"] == true || rules.queue {
         needs.push(Need::Queue);
     }
-    let applied = by_atlantis(&last, commits.split_last()?.1.iter().map(ran_on));
-    let checks: Vec<Ran> = last
+    let applied = by_atlantis(&last["status"]["contexts"], &node["before"]["nodes"]);
+    let checks: Vec<Ran> = last["statusCheckRollup"]["contexts"]["nodes"]
         .as_array()
         .into_iter()
         .flatten()
@@ -376,10 +375,11 @@ fn cut(mut names: Vec<String>) -> Option<(Vec<String>, usize)> {
 
 /// What Atlantis still has to do on the `last` commit; `None` when it did it
 /// all, or has nothing to do with the pull request.
-fn by_atlantis(last: &Value, mut before: impl Iterator<Item = Value>) -> Option<Need> {
+fn by_atlantis(last: &Value, before: &Value) -> Option<Need> {
     use atlantis::Stage;
     let Some(plan) = atlantis::from_statuses(last) else {
-        let planned = |c: Value| atlantis::from_statuses(&c).is_some();
+        let planned = |c: &Value| !c["commit"]["status"]["context"].is_null();
+        let mut before = before.as_array().into_iter().flatten();
         return before.any(planned).then_some(Need::AtlantisUnseen);
     };
     if matches!(plan.stage, Stage::Planning | Stage::Applying) {
@@ -429,6 +429,8 @@ fn ways(node: &Value, rules: &Rules) -> Vec<Way> {
 pub enum Refused {
     /// It got another commit than the one shown.
     Moved,
+    /// It goes into another branch than the one asked about.
+    Elsewhere,
     /// Something is missing, or it is not merged that way.
     Held,
 }
@@ -437,16 +439,21 @@ impl std::fmt::Display for Refused {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
             Self::Moved => "It got a new commit: see what changed first.",
+            Self::Elsewhere => "It goes into another branch now.",
             Self::Held => "Something is missing now before it can be merged.",
         })
     }
 }
 
 impl Standing {
-    /// Whether it may be merged now, at the commit shown and that way.
-    pub fn may(&self, head: &str, method: Method) -> Result<(), Refused> {
+    /// Whether it may be merged now, at the commit and into the branch shown,
+    /// and that way.
+    pub fn may(&self, head: &str, into: &str, method: Method) -> Result<(), Refused> {
         if self.head != head {
             return Err(Refused::Moved);
+        }
+        if self.into != into {
+            return Err(Refused::Elsewhere);
         }
         let known = self.ways.iter().any(|way| way.method == method);
         if self.needs.is_empty() && known {
@@ -488,17 +495,23 @@ mod tests {
 
     /// A pull request GitHub says is `state`, with the checks of its commits.
     fn pull(state: &str, commits: &[Vec<Value>]) -> Value {
-        let commits: Vec<Value> = commits
+        let planned = |c: &Vec<Value>| c.iter().find(|s| s["context"] == "atlantis/plan").cloned();
+        let before: Vec<Value> = commits
             .iter()
-            .map(|c| json!({"commit": {"statusCheckRollup": {"contexts": {"nodes": c}}}}))
+            .map(|c| json!({"commit": {"status": {"context": planned(c)}}}))
             .collect();
+        let last = commits.last().unwrap();
+        let statuses: Vec<&Value> = last.iter().filter(|c| !c["context"].is_null()).collect();
+        // GitHub gives the checks only by the hundred: the first ones here.
+        let checks: Vec<&Value> = last.iter().take(100).collect();
+        let last = json!({"commit": {"status": {"contexts": statuses}, "statusCheckRollup": {"contexts": {"nodes": checks}}}});
         json!({
             "state": "OPEN", "isDraft": false, "headRefOid": HEAD, "headRefName": "fila", "baseRefName": "main",
             "mergeable": "MERGEABLE", "mergeStateStatus": state, "reviewDecision": null, "isMergeQueueEnabled": false,
             "squash": "Fila de jobs (#412)", "merge": "Merge pull request #412 from acme/fila",
             "reviewThreads": {"nodes": []}, "latestOpinionatedReviews": {"nodes": []}, "baseRef": {"refUpdateRule": null},
             "baseRepository": {"viewerPermission": "WRITE", "viewerDefaultMergeMethod": "SQUASH", "mergeCommitAllowed": true, "squashMergeAllowed": true, "rebaseMergeAllowed": false, "deleteBranchOnMerge": true},
-            "commits": {"nodes": commits},
+            "before": {"nodes": before}, "commits": {"nodes": [last]},
         })
     }
 
@@ -536,10 +549,14 @@ mod tests {
                 )
             ]
         );
-        assert_eq!(clean.may(HEAD, Method::Squash), Ok(()));
-        assert_eq!(clean.may(HEAD, Method::Rebase), Err(Refused::Held));
+        assert_eq!(clean.may(HEAD, "main", Method::Squash), Ok(()));
         assert_eq!(
-            clean.may(&HEAD.replace('0', "f"), Method::Squash),
+            clean.may(HEAD, "develop", Method::Squash),
+            Err(Refused::Elsewhere)
+        );
+        assert_eq!(clean.may(HEAD, "main", Method::Rebase), Err(Refused::Held));
+        assert_eq!(
+            clean.may(&HEAD.replace('0', "f"), "main", Method::Squash),
             Err(Refused::Moved)
         );
         // A rule may take less than the repository.
@@ -620,7 +637,10 @@ mod tests {
                 Need::Reserved,
             ]
         );
-        assert_eq!(blocked.may(HEAD, Method::Squash), Err(Refused::Held));
+        assert_eq!(
+            blocked.may(HEAD, "main", Method::Squash),
+            Err(Refused::Held)
+        );
         // Blocked by what GitHub does not say: never read as ready.
         let odd = standing(
             &pull("BLOCKED", &[vec![]]),
@@ -727,6 +747,26 @@ mod tests {
         // A commit it did not look at, after one it did; or none at all.
         let green = vec![check("Testes", Some("SUCCESS"), true)];
         assert_eq!(needs(&[with(&[]), green.clone()]), [Need::AtlantisUnseen]);
+        // However many came at once since.
+        let mut many = vec![with(&[])];
+        many.extend(vec![green.clone(); 7]);
+        assert_eq!(needs(&many), [Need::AtlantisUnseen]);
+        // Nor is it lost behind a hundred checks of others.
+        let mut crowded = vec![green[0].clone(); 120];
+        crowded.extend(with(&[]));
+        assert_eq!(needs(&[crowded]), [Need::Atlantis { left: 2, total: 3 }]);
+        // One planned again since all was applied, before Atlantis says so of the whole.
+        let since = status(
+            "atlantis/plan: a",
+            "SUCCESS",
+            "Plan: 1 to add, 0 to change, 0 to destroy.",
+            "2026-12-28T10:20:00Z",
+        );
+        let whole = status("atlantis/apply", "SUCCESS", "", LATER);
+        assert_eq!(
+            needs(&[vec![plan("SUCCESS"), since, c.clone(), done("a"), whole]]),
+            [Need::Atlantis { left: 1, total: 2 }]
+        );
         assert_eq!(needs(&[green.clone(), green]), []);
         // Its own check, asked for by a rule, is said once.
         let mut held = with(&[status(

@@ -36,6 +36,8 @@ interface Look {
   sheets: PlanSheets | null;
   /** The ones before them: a project planned alone leaves the others there while it runs. */
   before: PlanSheets | null;
+  /** The plan those are of. */
+  beforeOf: string;
   /** The plan they are of (`planned_at`): never drawn for another. */
   of: string;
   /** What Atlantis said when it was last read: another, and it is read again. */
@@ -63,7 +65,7 @@ const KEPT = 3;
 let drawn: { key: string; node: HTMLElement } | null = null;
 
 function lookOf(key: string): Look {
-  const look = looks.get(key) ?? { sheets: null, before: null, of: "", version: "", seen: "", reading: false, failed: null, read: 0, only: null, raw: false, every: null, turned: new Map(), bare: new Set(), copied: null };
+  const look = looks.get(key) ?? { sheets: null, before: null, beforeOf: "", of: "", version: "", seen: "", reading: false, failed: null, read: 0, only: null, raw: false, every: null, turned: new Map(), bare: new Set(), copied: null };
   looks.delete(key);
   looks.set(key, look);
   for (const old of [...looks.keys()].slice(0, -KEPT)) looks.delete(old);
@@ -88,7 +90,10 @@ const whole = (sheets: PlanSheets | null, { stage }: Plan): boolean =>
 /** A plan of its own is only there once planned; what an apply hands out, once it ends. */
 function read(look: Look, { login, id, pull, plan, actions }: PlanView): void {
   if (look.of !== plan.planned_at) {
-    look.before = look.sheets ?? look.before;
+    if (look.sheets) {
+      look.before = look.sheets;
+      look.beforeOf = look.of;
+    }
     look.sheets = null;
   }
   const of = look.of = plan.planned_at;
@@ -132,10 +137,10 @@ interface Project {
 
 const broke = ({ run, sheet }: Project): boolean => run?.state === "failed" || (sheet !== undefined && (sheet.applied ?? sheet).failed);
 
-function projectsOf({ sheets, before }: Look, plan: Plan, url: string): Project[] {
+function projectsOf({ sheets, before, beforeOf }: Look, plan: Plan, url: string): Project[] {
   const runs = new Map(plan.runs.map((run) => [run.name, run]));
   // A plan going: the one before it is of another commit, but for the projects one planned alone left as they were.
-  const only = planningOnly(url);
+  const only = planningOnly(url, beforeOf);
   const kept = only === null ? [] : (before?.projects ?? []).filter(({ id }) => id !== only);
   const all = plan.stage === "planning" || !sheets ? kept : sheets.projects;
   // Two workspaces of a folder share its label: each by its id then.
@@ -285,7 +290,7 @@ function paned(look: Look, view: PlanView, projects: Project[]): HTMLElement {
       if (held.isConnected && document.activeElement === document.body) held.focus({ preventScroll: true });
     });
   }
-  const state = JSON.stringify([key, language(), look.read, look.only, look.raw, look.every, [...look.turned], [...look.bare], look.copied, plan, login, actions.writer(pull.url), askedNow(pull.url, plan), planningOnly(pull.url)]);
+  const state = JSON.stringify([key, language(), look.read, look.only, look.raw, look.every, [...look.turned], [...look.bare], look.copied, plan, login, actions.writer(pull.url), askedNow(pull.url, plan), planningOnly(pull.url, look.beforeOf)]);
   if (drawn?.key !== state) {
     const node = el("div", "gh-diffs");
     node.dataset.scroll = `gh plan ${key}`;

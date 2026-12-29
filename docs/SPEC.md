@@ -1871,7 +1871,8 @@ last commit. With nothing missing, **Merge…** asks: which pull request, into
 which branch, as whom, how (Merge commit, Squash or Rebase: only the ones the
 repository and its rules take, its own first), the title its commit gets, the
 checks that failed and no rule asks for, and whether GitHub deletes the branch
-after. A new commit, or anything missing since, closes the question. One that
+after. A new commit, another branch to go into, or anything missing since,
+closes the question; only the commit the page shows is merged. One that
 waits for your review has no merge until you gave it. Not here: the commit's own
 words, updating the branch, the merge queue and merging later by itself.
 

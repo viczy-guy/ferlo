@@ -78,7 +78,8 @@ writes come later (approving a pull request, #91; replying, #261; Atlantis,
    as that account, with no words of anyone's. A merge (#330) goes only to a
    pull request in that same sight, by GitHub's id for it
    (`mergePullRequest`, `ferlo_core::review::merge::MUTATION`), of the commit
-   the page showed, which GitHub checks too (`expectedHeadOid`), and one of the
+   the page showed, which GitHub checks too (`expectedHeadOid`), into the branch
+   it named, and one of the
    three ways the repository and its rules take; it carries no words, so its
    commit has GitHub's own.
 3. **Checked and capped in `cortex-core`.** The text: not empty, at most

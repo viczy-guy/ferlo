@@ -64,6 +64,7 @@ pub(crate) fn plan(stage: Stage, add: u32, destroy: u32) -> Plan {
         applied: None,
         targets: vec![],
         refused: None,
+        refused_ids: vec![],
         can_plan: false,
         can_apply: false,
         applied_ids: vec![],

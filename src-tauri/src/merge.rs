@@ -39,7 +39,8 @@ pub async fn github_standing(
     .map_err(|e| e.to_string())?
 }
 
-/// Merges it the way asked, as `login`, at the commit `head` the page showed.
+/// Merges it the way asked, as `login`, at the commit `head` and into the
+/// branch `into` the page showed.
 #[tauri::command]
 pub async fn github_merge(
     app: AppHandle,
@@ -47,6 +48,7 @@ pub async fn github_merge(
     url: String,
     id: String,
     head: String,
+    into: String,
     method: Method,
 ) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
@@ -55,7 +57,7 @@ pub async fn github_merge(
         let pull = now().ok_or(NOT_IN_SIGHT)?;
         let _writing = Writing::start()?;
         let gh = github::find_gh().ok_or("GitHub CLI not found")?;
-        merge(&gh, &login, &pull, &head, method, BETWEEN, now)?;
+        merge(&gh, &login, &pull, (&head, &into), method, BETWEEN, now)?;
         // Its row says so soon, not at the next turn.
         state.refresh();
         Ok(())
@@ -71,18 +73,20 @@ fn standing(
     between: Duration,
 ) -> Result<Standing, String> {
     let id = [format!("id={}", review::target(pull).ok_or(NOT_IN_SIGHT)?)];
-    let mut rules = None;
+    let mut rules: Option<(String, Rules)> = None;
     let mut tries = 0;
     loop {
         tries += 1;
         let answer = github::graphql_with(gh, token, merge::QUERY, &id).map_err(|GhError(e)| e)?;
         let path = merge::rules_path(&answer, pull).ok_or(ODD)?;
         // Not every account may read them: GitHub's own word on it stands all the same.
-        let rules = rules.get_or_insert_with(|| {
+        if rules.as_ref().is_none_or(|(of, _)| *of != path) {
             let args = ["api", "--hostname", "github.com", "--method", "GET", &path];
-            Rules::read(&github::run_gh(gh, &args, Some(token)).unwrap_or_default())
-        });
-        let read = merge::read(&answer, rules.clone()).ok_or(NOT_OPEN)?;
+            let read = Rules::read(&github::run_gh(gh, &args, Some(token)).unwrap_or_default());
+            rules = Some((path, read));
+        }
+        let of = rules.as_ref().map(|(_, r)| r.clone()).unwrap_or_default();
+        let read = merge::read(&answer, of).ok_or(NOT_OPEN)?;
         if !read.unsure() || tries == TRIES {
             return Ok(read);
         }
@@ -94,7 +98,7 @@ fn merge(
     gh: &Path,
     login: &str,
     pull: &PullRequest,
-    head: &str,
+    (head, into): (&str, &str),
     method: Method,
     between: Duration,
     now: impl Fn() -> Option<PullRequest>,
@@ -102,7 +106,9 @@ fn merge(
     let id = review::target(pull).ok_or(NOT_IN_SIGHT)?;
     let token = github::account_token(gh, login).map_err(|GhError(e)| e)?;
     let standing = standing(gh, &token, pull, between)?;
-    standing.may(head, method).map_err(|e| e.to_string())?;
+    standing
+        .may(head, into, method)
+        .map_err(|e| e.to_string())?;
     // Turned off, hidden, or another pull request at that address meanwhile.
     if now().is_none() {
         return Err(NOT_IN_SIGHT.into());
@@ -148,7 +154,7 @@ mod tests {
             gh,
             "voce",
             &asked(),
-            head,
+            (head, "main"),
             Method::Squash,
             Duration::ZERO,
             now,
