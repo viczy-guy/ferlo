@@ -20,7 +20,7 @@ const PEOPLE_PAGE: usize = 100;
 const MAX_FILES: usize = 50_000;
 
 /// What a repository is; its variables are [`super::pulls_fields`].
-pub const ABOUT: &str = "query($o: String!, $n: String!) { repository(owner: $o, name: $n) { description isPrivate hasIssuesEnabled hasProjectsEnabled hasWikiEnabled issues(states: OPEN) { totalCount } stargazerCount forkCount watchers { totalCount } licenseInfo { key name } repositoryTopics(first: 20) { nodes { topic { name } } } releases(first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { totalCount nodes { name tagName publishedAt } } latestRelease { name tagName publishedAt } languages(first: 8, orderBy: {field: SIZE, direction: DESC}) { totalCount totalSize edges { size node { name color } } } } }";
+pub const ABOUT: &str = "query($o: String!, $n: String!) { repository(owner: $o, name: $n) { description isPrivate hasIssuesEnabled hasProjectsEnabled hasWikiEnabled issues(states: OPEN) { totalCount } stargazerCount forkCount watchers { totalCount } licenseInfo { key name } repositoryTopics(first: 20) { nodes { topic { name } } } releases(first: 10, orderBy: {field: CREATED_AT, direction: DESC}) { totalCount nodes { name tagName publishedAt isDraft } } latestRelease { name tagName publishedAt } languages(first: 8, orderBy: {field: SIZE, direction: DESC}) { totalCount totalSize edges { size node { name color } } } } }";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct About {
@@ -100,6 +100,10 @@ pub fn read_about(json: &str) -> Option<About> {
         })
     };
     let (languages, others) = languages(&node["languages"]);
+    // Whoever writes to it gets the drafts too, which nobody published.
+    let (drafts, out): (Vec<&Value>, Vec<&Value>) = list(&node["releases"]["nodes"])
+        .iter()
+        .partition(|r| r["isDraft"] == true);
     Some(About {
         about: said(&node["description"]),
         // Unknown is said as private: never the other way round.
@@ -117,9 +121,9 @@ pub fn read_about(json: &str) -> Option<About> {
         issues: (node["hasIssuesEnabled"] != false).then(|| count(&node["issues"])),
         projects: node["hasProjectsEnabled"] != false,
         wiki: node["hasWikiEnabled"] != false,
-        releases: count(&node["releases"]),
+        releases: count(&node["releases"]).saturating_sub(drafts.len() as u64),
         // None is the latest while each one is a first try of another.
-        latest: release(&node["latestRelease"]).or_else(|| release(&node["releases"]["nodes"][0])),
+        latest: release(&node["latestRelease"]).or_else(|| release(out.first()?)),
         languages,
         others,
         people: None,
@@ -286,6 +290,17 @@ mod tests {
         // Only first tries so far: the last of them, by its tag.
         let latest = read.latest.unwrap();
         assert_eq!((latest.name.as_str(), latest.at), ("v2-rc", None));
+        let draft = json!({ "name": "v3", "tagName": "v3", "publishedAt": null, "isDraft": true });
+        let rc = json!({ "name": "", "tagName": "v2-rc", "publishedAt": "2026-12-02T10:00:00Z", "isDraft": false });
+        let with = |nodes: Value| {
+            let count = nodes.as_array().unwrap().len();
+            let read = about(
+                json!({ "latestRelease": null, "releases": { "totalCount": count, "nodes": nodes } }),
+            );
+            (read.latest.map(|r| r.name), read.releases)
+        };
+        assert_eq!(with(json!([draft, rc])), (Some("v2-rc".into()), 1));
+        assert_eq!(with(json!([draft])), (None, 0));
         assert_eq!(read_about(r#"{"data":{"repository":null}}"#), None);
         assert_eq!(read_about("{}"), None);
     }

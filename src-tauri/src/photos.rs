@@ -131,9 +131,13 @@ pub fn fetch_page(app: &AppHandle, faces: Vec<Face>) {
     });
 }
 
+/// One at a time, the checks' and the pages': nobody is downloaded twice.
+static GOING: Mutex<()> = Mutex::new(());
+
 /// Downloads the photos among `faces` that are due, a few at a time; every
 /// photo when one arrived, for the island.
 fn fetch(faces: &[Face], now_ms: u64) -> Option<BTreeMap<String, String>> {
+    let _one = GOING.lock().unwrap_or_else(|e| e.into_inner());
     let due = photos().as_ref()?.due(faces, now_ms, MAX_PHOTO_FETCH);
     if due.is_empty() {
         return None;

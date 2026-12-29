@@ -6,7 +6,7 @@
 .gh .box-face.gh-owner { flex: none; width: 26px; height: 26px; border-radius: 6px; }
 .gh .btn.gh-pinned { color: var(--gh-amber); }
 .gh-nav .gh-icon { color: var(--gh-muted); }
-.gh .btn.gh-tab--there { color: var(--gh-muted); font-weight: 400; }
+.gh .btn.gh-tab--there { padding: 8px; color: var(--gh-muted); font-weight: 400; }
 .gh-nav > .gh-sep { width: 1px; height: 18px; margin: 0 4px; background: var(--gh-line); }
 .gh .btn.gh-many { display: inline-flex; align-items: center; gap: 5px; color: var(--gh-muted); font-weight: 400; }
 .gh .btn.gh-many > b { color: var(--text); font-weight: 600; }
@@ -41,7 +41,10 @@
 .gh-langs i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--gh-muted); }
 .gh-langs b { color: var(--text); font-weight: 600; }
 
-/* A smaller island: the pages that open on GitHub are left to "Open on GitHub". */
-@container (max-width: 1000px) {
+/* A smaller island: the pages that open on GitHub lose their signs, then are left to "Open on GitHub". */
+@container (max-width: 960px) {
+  .gh-tab--there > .gh-icon { display: none; }
+}
+@container (max-width: 880px) {
   .gh .btn.gh-tab--there, .gh-nav > .gh-sep { display: none; }
 }

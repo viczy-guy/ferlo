@@ -123,7 +123,9 @@ function picker(on: string, redraw: () => void): HTMLElement[] {
 function found(login: string, read: Read<RepoList>, { repos, total }: RepoList, redraw: () => void): HTMLElement[] {
   const words = fieldText(FIELD).trim();
   const asked = fold(words).split(/\s+/);
-  const all = repos.filter(({ name, about }) => asked.every((word) => fold(`${name} ${about ?? ""}`).includes(word)));
+  // Pinned from its own page: one GitHub does not list as yours is there too, by its name.
+  const apart = pins.filter((pin) => pin.login === login && !repos.some(({ name }) => name === pin.repo)).map(({ repo }): RepoListed => ({ name: repo, private: false }));
+  const all = [...repos, ...apart].filter(({ name, about }) => asked.every((word) => fold(`${name} ${about ?? ""}`).includes(word)));
   const pinned = all.filter(({ name }) => isPinned(login, name));
   const recent = all.filter(({ name }) => !isPinned(login, name));
   const rows = recent.slice(0, shown);

@@ -1655,13 +1655,13 @@ review's ticket; 16 pt before "approved by" and at the end of a merge's
 top line. The island's page takes no image from the web (its CSP allows
 only its own and `data:`): beside the checks, never holding one up, the
 app downloads up to 3 of the photos it lacks at a time, from
-`https://avatars.githubusercontent.com/<login>?s=40` (which, unlike
+`https://avatars.githubusercontent.com/<login>?s=60` (which, unlike
 `github.com/<login>.png`, also has the photos of the accounts an enterprise
 manages; a robot's image comes from the address GitHub gives for its app, on
 that same host, #308), with the system's `curl`, the user's own curl settings left out
 (HTTPS only, at most 3 redirects, 10 s; no token; a file over 16 KiB is
 refused). It keeps them in `github-photos.json` in its data folder (the
-first 100 people in sight at most, the least recently tried leaving first)
+first 300 people in sight at most, the least recently tried leaving first)
 and hands them to the island as `data:` URLs, each a PNG, JPEG or GIF by
 its first bytes, all of them again whenever one arrives. A failed
 download is tried again after half an hour, a photo again after a week, the
@@ -1732,7 +1732,8 @@ island. It opens on **Repositories**, and stays where you left it; beside it,
 **Repositories** (29/12, #333) are the ones an account sees, its organizations'
 too: with more than one account, **Account** picks whose, and the last one
 picked is there the next time. The ones you pinned (☆, 30 at most, kept in the
-preferences) come first, then the others, the last changed on top. A line says
+preferences) come first, one that is not in the account's list by its name alone, then the
+others, the last changed on top. A line says
 its name, whether it is private or archived, how many of its pull requests ask
 for your review, what it is, its language, how many pull requests are open, how
 its Actions stand on its own branch's last commit, and when it was last pushed
@@ -1878,7 +1879,7 @@ files, 50,000 at most, are asked for at the first letter and kept only while in
 memory); and the green **Code ▾**, with the address for HTTPS, SSH or GitHub CLI
 to copy: Ferlo clones nothing. Beside the folders: **About** (what it is, its
 topics, license, stars, who watches it, forks), its last release, who has the
-most commits (14 images; past 100 people, "100+"), and its languages (8, and what
+most commits (14 images; from 100 people on, "100+"), and its languages (8, and what
 the others take). It is read again every 10 minutes while in sight; a part GitHub
 does not give is left out. Settings, watching, starring, forking and adding a file
 are on GitHub, for they write to it; so are packages, which take one more

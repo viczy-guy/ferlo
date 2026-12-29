@@ -14,8 +14,9 @@ pub const PHOTO_PX: u32 = 60;
 pub const MAX_PHOTO_BYTES: usize = 16 * 1024;
 /// Downloads a check.
 pub const MAX_PHOTO_FETCH: usize = 3;
-/// The people whose photos are kept; the least recently tried go first.
-pub const MAX_PHOTOS: usize = 100;
+/// The people whose photos are kept; the least recently tried go first. With
+/// room for a few repositories' pages besides the ones the notices name.
+pub const MAX_PHOTOS: usize = 300;
 /// A failed download is tried again after half an hour.
 const RETRY_MS: u64 = 30 * 60 * 1000;
 /// A photo is downloaded again after a week: people change theirs.
