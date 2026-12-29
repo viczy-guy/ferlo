@@ -33,6 +33,7 @@ mod reply;
 mod requests;
 mod review;
 mod rules;
+mod runs;
 mod server;
 mod state;
 mod suggestion;
@@ -371,6 +372,11 @@ pub fn run() {
             suggestion::suggestion_open,
             review::github_pull,
             review::github_comment,
+            runs::github_live,
+            runs::github_runs,
+            runs::github_run,
+            runs::github_job,
+            runs::github_rerun,
             review::github_review,
             review::github_reviewers,
             review::github_ask_review,

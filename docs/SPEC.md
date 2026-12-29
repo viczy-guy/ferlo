@@ -1726,7 +1726,9 @@ rest are told as "more", and count only where none of the 20 is quiet.
 
 It looks as GitHub does, in GitHub's own dark colors, and gives itself the room
 it needs (1240 × 724, or what the screen has), whatever size you left the
-island. Three filters: **All**, **Asking for your review** and **Yours**. A box
+island. On top, **Pull
+requests** and **Actions** (below). Three filters: **All**, **Asking for your
+review** and **Yours**. A box
 for each group: what asks for your review, yours, the ones that merged today,
 the ones before ("Ended before · 8 show ▾"), whoever only stands in the list,
 and the hidden ones; and, under **All**, what was said to you on any other pull
@@ -1735,7 +1737,8 @@ request.
 A row is one line: GitHub's sign (green open, gray a draft, purple merged), the
 title and the risk Claude saw, "#274 · repository · who · when" under it, the
 images of its robots, and its state in its own color: checks failed (red),
-changes asked (amber), ready to merge (green), merged (purple, with the hour).
+changes asked (amber), ready to merge (green), merged (purple, with the hour),
+or what runs on it now, by name ("3 running: Atlantis, Tests and Lint").
 **×** marks what waits for you of it as done. A click anywhere on it opens its
 page.
 
@@ -1748,16 +1751,18 @@ leaves it waiting. Its head says its title and number, open, draft, merged or
 closed, what you said of it, and "ana wants to merge 3 commits into `main` from
 `cupom`". Four tabs, each with how many it has:
 
-- **Conversation:** what its author wrote; how it stands (its checks and size,
-  the belt of its robots, what it waits for and its buttons); what was said to
+- **Conversation:** what its author wrote; the box of what runs (below); how it
+  stands (its size, the belt of the robots that wrote on it, what it waits for
+  and its buttons); what was said to
   you on it; its last 50 comments, 30 reviews and 30 conversations on the code,
   as plain text, the oldest first; and a field to comment on it as the account
   it is read as (2,000 characters). At the right, its reviewers with what each
   said (a team only as "a team": naming it takes a permission Ferlo does not
   ask for), and the analysis.
 - **Commits:** the last 50, the latest first, each with its checks.
-- **Actions:** the checks of its last commit, the failing first, how long each
-  took, and **See the run ↗** for one of its repository's Actions.
+- **Actions:** the jobs of GitHub's Actions on its last commit, by run, and,
+  once merged, the ones its merge started where it went; at the right, the one
+  picked (below). A run that came while the page was open says **new**.
 - **Files changed:** all of them, one under the other as on GitHub, in one
   column or **Side by side**; at the left, the files by folder, each ✓ once
   seen, ○, or ● when a new commit changed it since. **Seen** on a file marks it
@@ -1770,6 +1775,31 @@ one came, and all is read once more. Up to 300 files; a change past 60,000
 characters or 3,000 lines, and what is not text, does not show here. The page
 stays while Ferlo reads that account, after the pull request left the lists too
 (you approved it, say); one merged lately opens the same way.
+
+**What runs on it** is one box in its conversation, under its description: a
+line with how many run, or how many failed, or that all passed, which opens by
+itself while something runs or failed, and on your click. In it, Atlantis's card
+(the one of its section, with **Run plan** and **Apply…**), then every other
+check, another app's too: its sign, what it says, how long, and **See** (the
+job, in Actions; an app's own page stays on GitHub). On top of **Commits** and
+**Files changed**, a strip says the same in chips, each a click away, and "All
+done" once it ended while you looked. While the page is in sight and something
+runs, or it merged in the last 10 minutes, GitHub is asked every 5 seconds (30
+after it did not answer) for its checks alone; another commit reads all again.
+
+**A job** shows its steps, each with its time, and what each wrote, on a click;
+the one that failed opens by itself at its error. GitHub gives a job's words
+only once it ended: until then its steps are read again every 5 seconds, and
+**Watch live on GitHub ↗** goes there. The last 600 lines of a step are kept,
+of 500 characters each, as plain text without the terminal's colors; none of
+it is kept on disk. **Run again**, on a failed one, asks first and says as whom.
+
+**The Actions of a repository:** its workflows at the left, its last 40 runs
+(what started it, by whom, its branch, when and how long), read again every 15
+seconds while in sight; a click opens a run with its jobs, as above. The
+repositories are the ones of your pull requests and notices: **Switch
+repository ▾**. The notice of a failed action opens its run here, and the run
+says "I told you"; Esc goes back to the list, then to the pull requests.
 
 **Nothing is approved unseen.** "3 of 4 files seen", and in **Review ▾**
 **Approve** stays off until all are. Only your click on **Seen** marks a file,
@@ -1793,12 +1823,13 @@ its last commit, or that wrote on it), with the app's own image in a ring of
 its state: running (turning), failed (red), a comment on the code still open
 (amber), done (green); in that order. GitHub Actions and the plain statuses
 are one stop, **Checks**; a robot with no image shows its initial. On a
-row only the images, each a click from its stop; in the open one's conversation, also
-the name and two or three words ("build failed", "1 open comment", "12 of
-12", "running · 1:24").
+row only the images, each a click from its stop. In the open one's conversation
+only the robots that wrote on it, with the name and two or three words ("build
+failed", "1 open comment", "running · 1:24"): Atlantis and the checks are in
+the box of what runs.
 
 A click on a stop opens what it left, and another closes it; a stop that
-failed opens by itself until you pick. The checks by name; and a robot's
+failed opens by itself until you pick. Its checks by name; and its
 comments, read on that click, among the last 30 conversations on the code
 and the last 30 comments on the pull request: its title and how severe when
 it says so in the way Cursor does, its words as plain text (no images, links
@@ -1913,13 +1944,11 @@ while the field has it, from your click (ADR 0006).
 A pull request with Atlantis has it as a stop of its belt (#163, #308): how
 its latest plan stands ("+8 ~4", what goes in red; "planning…" and
 "applying…" with their time; "the plan failed", "locked by #331",
-"applied"), with the account's tag when it is production. The stop opens
-what the plan does, a line for each action ("+8 · 2 SQS queues · 2
-alarms"; a long plan's partial list counts only resources), what deserves
-care in production, **Explain** (#162), **Full plan** (the changes by
-project and by action), **GitHub ↗** (Atlantis's comment), **Run plan** and
-**Apply…**; a failure shows the error. On one of yours **Apply…** is also
-among the row's own buttons, and opens the stop on its question.
+"applied"). The page of the pull request has its card, in the box of what
+runs: what the plan does, by project and by action, what deserves
+care in production, **Explain** (#162), Atlantis's comment on GitHub, **Run
+plan** and **Apply…**; a failure shows the error. On one of yours **Apply…** is
+also beside how it stands, and opens the card on its question.
 An Atlantis notice leads to its pull request's card (#173, #305). One of your pull requests approved, with
 its checks green (or none) and its plan applied (or no Atlantis; a plan of
 zeros still waits for its apply: an import or a forget shows as zeros),
@@ -1928,7 +1957,7 @@ opens on the pull request.
 
 **Run plan** and **Apply…** ask Atlantis by a comment on the pull request,
 as the account shown whose pull request it is (its own first, else the one
-asked to review it), in its stop and on its card (ADR 0007). Run plan (Run plan again after a failure) comments
+asked to review it), on its card (ADR 0007). Run plan (Run plan again after a failure) comments
 `atlantis plan` at once: the plan changes nothing. Apply… shows only on a
 plan whose statuses Atlantis's own account wrote, every one (named for
 Atlantis), and
@@ -1943,7 +1972,7 @@ projects changing, Full plan has "apply only this one" by each
 (`atlantis apply -p name`), and "✓ applied" once it was; only when the
 plan's comment was read whole and each project's numbers in it are its own
 status's, and every project can be named alone. Once sent, the
-stop says "applying…" and in it "Applying… · commented `atlantis apply`
+stop says "applying…" and on the card "Applying… · commented `atlantis apply`
 on the PR as @you", until Atlantis's run moves; after three minutes
 without it, "Atlantis has not answered", with the pull request a click
 away. Atlantis's rules still stand: when it refuses an apply (approval,

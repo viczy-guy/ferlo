@@ -23,7 +23,7 @@ import type { SummarizedAccount } from "./github";
 import { ghIcon } from "./page";
 import { whoMenu } from "./people";
 import { type Parts, pullGone, pullPage } from "./pull";
-import { type ReviewRow, waited } from "./reviews";
+import { type ReviewRow, waited, words } from "./reviews";
 
 export interface PullActions extends BoxActions, BeltActions {
   /** The account a review request asks, to approve as (#91); none, no buttons. */
@@ -79,12 +79,12 @@ export function openedPage(actions: PullActions): HTMLElement | null {
     return null;
   }
   const { row, login } = last;
-  return pullPage(row.pull, parts(now ? row : { pull: row.pull, tone: "gray", say: "", who: row.who }, login, actions));
+  return pullPage(row.pull, parts(now ? row : { pull: row.pull, tone: "gray", say: "", who: row.who }, login, now === null, actions));
 }
 
 const SIGNS: Record<Row["tone"], Parts["say"]["sign"]> = { green: "passing", red: "failing", amber: "pending", merged: "merged", gray: "none", blue: "passing", atlantis: "none" };
 
-function parts(row: Row, login: string, actions: PullActions): Parts {
+function parts(row: Row, login: string, gone: boolean, actions: PullActions): Parts {
   const { pull, mine, reviewer } = row;
   const { url } = pull;
   const name = `${pull.repo}#${pull.number}`;
@@ -95,11 +95,14 @@ function parts(row: Row, login: string, actions: PullActions): Parts {
   return {
     login: login || null,
     reviewer,
+    gone,
+    running: actions,
     say: reviewer
       ? { sign: "pending", text: t("gh.waits"), small: [pull.requested_by && t("gh.askedBy", pull.requested_by), waited(pull.requested_at)].filter(Boolean).join(" · ") }
       : { sign: SIGNS[row.tone], text: row.say.replace(/^✓ /, ""), small: "" },
     over: [...facts(pull), ...belt(pull, name, actions), ...(mine ? askedLine(pull) : [])],
-    buttons: mine ? [...finish, ...askButton(pull, mine), ...ownMain(pull, actions)] : row.others ? [] : finish,
+    buttons: mine ? [...finish, ...askButton(pull, mine)] : row.others ? [] : finish,
+    main: (card, show) => (mine ? ownMain(pull, actions, card, show) : []),
     panel: mine ? askPanel(pull) : null,
     notices: said.map((n) => noticeBox(n, actions, actions.lit(n.key))),
     aside: analysis,
@@ -179,11 +182,12 @@ function ownMenu(pull: PullRequest, name: string, redraw: () => void): { button:
   return { button: dots, panel };
 }
 
-/** Yours, its main button, in green: the error, the merge (on GitHub: Ferlo never merges), or Apply…. */
-function ownMain(pull: PullRequest, actions: PullActions): HTMLElement[] {
-  if (pull.checks === "failing") return [button("btn-allow", `${t("box.seeError")} ↗`, () => actions.open(pull.url))];
+/** Yours, its main button, in green: the merge (on GitHub: Ferlo never merges), or Apply…, which Atlantis's `card` has once open. */
+function ownMain(pull: PullRequest, actions: PullActions, card: boolean, show: () => void): HTMLElement[] {
+  // What failed is in the box above it.
+  if (pull.checks === "failing") return [];
   if (readyToMerge(pull)) return [button("btn-allow", `${t("prs.merge")} ↗`, () => actions.open(pull.url))];
-  return applyInFoot(pull, actions);
+  return card ? [] : applyInFoot(pull, actions, show);
 }
 
 /** The reviews asked of you, the new ones first (#179). */
@@ -191,13 +195,19 @@ export function reviewRows(rows: ReviewRow[], more: number, actions: PullActions
   if (rows.length === 0) return [el("p", "gh-none", t("reviews.empty"))];
   return [...rows.map(({ pull, fresh }) => {
     const who = pull.requested_by ?? pull.author;
-    return pullRow({ pull, fresh, tone: "gray", say: "", who: who ? t("box.review", who) : "", when: waited(pull.requested_at), reviewer: actions.reviewer(pull.url), others: true }, actions);
+    return pullRow({ pull, fresh, tone: "gray", say: going(pull), who: who ? t("box.review", who) : "", when: waited(pull.requested_at), reviewer: actions.reviewer(pull.url), others: true }, actions);
   }), ...moreRow(more)];
 }
 
 /** Of whoever only stands in the list, or is hidden (#308): the same row, and the same review while it can go. */
 export const quietRows = (pulls: PullRequest[], actions: PullActions): HTMLElement[] =>
-  pulls.map((pull) => pullRow({ pull, tone: "gray", say: "", who: pull.author_name ?? pull.author ?? "", when: waited(pull.requested_at), reviewer: actions.reviewer(pull.url), others: true }, actions));
+  pulls.map((pull) => pullRow({ pull, tone: "gray", say: going(pull), who: pull.author_name ?? pull.author ?? "", when: waited(pull.requested_at), reviewer: actions.reviewer(pull.url), others: true }, actions));
+
+/** "3 running: Atlantis, Tests and Lint"; nothing while nothing runs. */
+function going(pull: PullRequest): string {
+  const names = goingNow(pull);
+  return names.length > 0 ? `${t("prs.going", names.length)}: ${words(names)}` : "";
+}
 
 /** A pull request of yours in its state's words and color: what asks the most first. */
 function ownState(pr: PullRequest): { tone: Tone; say: string } {
@@ -205,8 +215,8 @@ function ownState(pr: PullRequest): { tone: Tone; say: string } {
   if (pr.review === "changes_requested") return { tone: "amber", say: t("github.changes") };
   if (readyToMerge(pr)) return { tone: "green", say: t("prs.ready") };
   if (pr.review === "approved") return { tone: "blue", say: t("github.approved") };
+  if (pr.checks === "pending" || goingNow(pr).length > 0) return { tone: "gray", say: going(pr) || t("prs.pending") };
   if (pr.draft) return { tone: "gray", say: t("github.draft") };
-  if (pr.checks === "pending" || goingNow(pr) > 0) return { tone: "gray", say: goingNow(pr) > 0 ? t("prs.going", goingNow(pr)) : t("prs.pending") };
   return { tone: "gray", say: pr.checks === "passing" ? t("prs.passing") : "" };
 }
 

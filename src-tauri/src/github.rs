@@ -266,6 +266,14 @@ impl GithubState {
         self.read_now(login, |_| Some(())).is_some()
     }
 
+    /// Whether `login`'s lists tell of `repo`: the only ones whose Actions it reads.
+    pub fn has_repo(&self, login: &str, repo: &str) -> bool {
+        self.read_now(login, |summary| {
+            ferlo_core::runs::has_repo(summary, repo).then_some(())
+        })
+        .is_some()
+    }
+
     /// The pull request at `url` of `login`'s own, open, as last read, still
     /// the one the box showed (`id`): the only one it asks reviews on.
     pub fn yours(

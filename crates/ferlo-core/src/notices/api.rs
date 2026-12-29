@@ -283,14 +283,15 @@ pub fn parse_runs_now(json: &str, runs: &[FailedRun]) -> Option<Vec<RunNow>> {
     )
 }
 
-/// The page of one run of `repo`, and of no other.
+/// The page of one run of `repo`, or of one of its jobs, and of no other.
 pub(crate) fn is_run_page(url: &str, repo: &str) -> bool {
     url.strip_prefix("https://github.com/")
         .and_then(|rest| rest.split_once("/actions/runs/"))
-        .is_some_and(|(of, id)| {
-            of.eq_ignore_ascii_case(repo)
-                && (1..=20).contains(&id.len())
-                && id.bytes().all(|b| b.is_ascii_digit())
+        .is_some_and(|(of, ids)| {
+            let number =
+                |id: &str| (1..=20).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_digit());
+            let (run, job) = ids.split_once("/job/").unwrap_or((ids, "0"));
+            of.eq_ignore_ascii_case(repo) && number(run) && number(job)
         })
 }
 

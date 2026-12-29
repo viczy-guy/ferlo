@@ -2,8 +2,9 @@
 
 **Status:** accepted · 2026-12-05 (the maintainer decided the suggestions on
 2026-12-02, #250; reviews, replies and Atlantis from the island, #91, #261
-and #163, on 2026-12-04; no approval without seeing the changes, and a
-comment on a pull request open in the island, on 2026-12-28)
+and #163, on 2026-12-04; no approval without seeing the changes, a
+comment on a pull request open in the island, and a failed job run again, on
+2026-12-28)
 
 ## Context
 
@@ -65,7 +66,11 @@ writes come later (approving a pull request, #91; replying, #261; Atlantis,
    that account, as its own or asking its review, with the plan the island
    showed: the page's address and that plan's time only pick it (another
    plan since is refused); it goes to GitHub's id for it, from that read
-   (`addComment`).
+   (`addComment`). A failed job of GitHub's Actions is run again (#324) only
+   when Ferlo itself showed it failed, to that account, in a repository its
+   lists or an open page tell of (Rust keeps the last 50; the page's number
+   only picks one), after the page asked; the job, and what waits for it, run
+   as that account, with no words of anyone's.
 3. **Checked and capped in `cortex-core`.** The text: not empty, at most
    2,000 characters, line ends made `\n`, no other control character (nor
    the ones that turn text around, which could disguise a title). The title

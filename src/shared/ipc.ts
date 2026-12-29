@@ -18,7 +18,7 @@ import type { Cleaned, CleanupFolders, CleanupList, CleanupView, CleanupWarning 
 import type { Protection, SecBlocked } from "./ipc/protection";
 import type { MusicAsk, MusicChoice, MusicSite, MusicView } from "./ipc/music";
 import type { Attached, TalkChat, TalkIntent, TalkListed, TalkSaid, TalkTold, TalkTurn } from "./ipc/talk";
-import type { Explanation, FolderLook, FolderSaved, FolderShown, GithubStatus, Person, PullDraft, PullOrder, PullPeople, PullView, PullWhole, PullWords, RobotComment, Tell, TerminalOutput, TerminalResume } from "./ipc/github";
+import type { Explanation, FolderLook, FolderSaved, FolderShown, GithubStatus, Person, PullDraft, PullOrder, PullPeople, PullView, PullWhole, PullLive, ActionRun, PullCheck, JobWhole, PullWords, RobotComment, Tell, TerminalOutput, TerminalResume } from "./ipc/github";
 
 export * from "./ipc/sessions";
 export * from "./ipc/island";
@@ -62,6 +62,14 @@ export const api = {
   githubRobotComments: (login: string, url: string, robot: string) => invoke<RobotComment[]>("github_robot_comments", { login, url, robot }),
   /** A pull request `login` sees, whole: its description, changes, checks and conversation. */
   githubPull: (login: string, url: string, id: string) => invoke<PullWhole>("github_pull", { login, url, id }),
+  /** What runs on it now. */
+  githubLive: (login: string, url: string, id: string) => invoke<PullLive>("github_live", { login, url, id }),
+  /** The Actions of a repository `login`'s lists tell of: its latest runs, one with its jobs, a job with its steps and what it wrote. */
+  githubRuns: (login: string, repo: string) => invoke<ActionRun[]>("github_runs", { login, repo }),
+  githubRun: (login: string, repo: string, run: number) => invoke<{ run: ActionRun; jobs: PullCheck[] }>("github_run", { login, repo, run }),
+  githubJob: (login: string, repo: string, job: number) => invoke<JobWhole>("github_job", { login, repo, job }),
+  /** Runs a failed job shown here again, as `login`: only on a click, once it was asked (ADR 0007). */
+  githubRerun: (login: string, repo: string, job: number) => invoke<void>("github_rerun", { login, repo, job }),
   /** `text` on its conversation, as `login`: only on a click (ADR 0007). */
   githubComment: (login: string, url: string, id: string, text: string) => invoke<void>("github_comment", { login, url, id, text }),
   /**
