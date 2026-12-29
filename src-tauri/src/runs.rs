@@ -18,10 +18,10 @@ use crate::github::{self, GhError, GithubState};
 use crate::repos::listed;
 use crate::review::{read_repo, readable, Writing, NOT_IN_SIGHT, ODD};
 
-/// The most of a job's log, or of a plan's comments, that is read; one
-/// longer is seen on GitHub.
-const MAX_LOG: u64 = 24 * 1024 * 1024;
-const LOG_TIMEOUT: Duration = Duration::from_secs(60);
+/// The most of a job's log, of a plan's comments or of a branch's files that
+/// is read; one longer is seen on GitHub.
+pub(crate) const MAX_LOG: u64 = 24 * 1024 * 1024;
+pub(crate) const LOG_TIMEOUT: Duration = Duration::from_secs(60);
 pub(crate) const NO_REPO: &str = "Ferlo does not read that repository.";
 const NOT_SHOWN: &str = "That job is no longer the one shown.";
 const NO_LOG: &str = "GitHub did not give this job's log.";
@@ -38,7 +38,12 @@ pub(crate) async fn aside<T: Send + 'static>(
 }
 
 /// One read of GitHub's REST API as `login`.
-fn get(gh: &Path, login: &str, path: Option<String>, jq: Option<&str>) -> Result<String, String> {
+pub(crate) fn get(
+    gh: &Path,
+    login: &str,
+    path: Option<String>,
+    jq: Option<&str>,
+) -> Result<String, String> {
     let path = path.ok_or(NO_REPO)?;
     let token = github::check_token(gh, login).map_err(|GhError(e)| e)?;
     let mut args = vec!["api", "--hostname", "github.com", "--method", "GET", &path];
@@ -82,7 +87,11 @@ pub(crate) fn may_read(
 }
 
 /// Its code: only of one its lists tell of now, or that it listed.
-fn may_read_code(app: &AppHandle, login: &str, repo: &str) -> Result<std::path::PathBuf, String> {
+pub(crate) fn may_read_code(
+    app: &AppHandle,
+    login: &str,
+    repo: &str,
+) -> Result<std::path::PathBuf, String> {
     if !shows(&app.state::<GithubState>(), login, repo) {
         return Err(NO_REPO.into());
     }

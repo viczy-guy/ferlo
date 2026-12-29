@@ -118,6 +118,8 @@ const COMMANDS: &[&str] = &[
     "github_repos",
     "github_repo_nows",
     "github_repo_pulls",
+    "github_about",
+    "github_files",
     "github_pin",
     "github_review",
     "github_reviewers",

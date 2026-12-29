@@ -25,7 +25,7 @@ pub const MAX_LASTS: usize = 60;
 const MAX_LASTS_TEXT: usize = 20_000;
 
 /// A branch, and what is at a path in it.
-pub const QUERY: &str = "query($o: String!, $n: String!, $c: String!, $e: String!, $r: String!, $s: String!) { repository(owner: $o, name: $n) { defaultBranchRef { name } heads: refs(refPrefix: \"refs/heads/\", first: 50, orderBy: {field: TAG_COMMIT_DATE, direction: DESC}) { totalCount nodes { name } } tags: refs(refPrefix: \"refs/tags/\", first: 1) { totalCount } commit: object(expression: $c) { ... on Commit { oid messageHeadline committedDate author { name user { login } } statusCheckRollup { state } } } at: object(expression: $e) { __typename ... on Tree { entries { name type } } ... on Blob { text byteSize isBinary isTruncated } } readme: object(expression: $r) { ... on Blob { text } } small: object(expression: $s) { ... on Blob { text } } } }";
+pub const QUERY: &str = "query($o: String!, $n: String!, $c: String!, $e: String!, $r: String!, $s: String!) { repository(owner: $o, name: $n) { defaultBranchRef { name } heads: refs(refPrefix: \"refs/heads/\", first: 50, orderBy: {field: TAG_COMMIT_DATE, direction: DESC}) { totalCount nodes { name } } tags: refs(refPrefix: \"refs/tags/\", first: 1) { totalCount } commit: object(expression: $c) { ... on Commit { oid history { totalCount } messageHeadline committedDate author { name user { login } } statusCheckRollup { state } } } at: object(expression: $e) { __typename ... on Tree { entries { name type } } ... on Blob { text byteSize isBinary isTruncated } } readme: object(expression: $r) { ... on Blob { text } } small: object(expression: $s) { ... on Blob { text } } } }";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Code {
@@ -38,6 +38,8 @@ pub struct Code {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub commit: Option<Commit>,
     pub oid: String,
+    /// How many the branch has.
+    pub commits: u64,
     pub at: At,
     /// Its page on GitHub.
     pub url: String,
@@ -113,7 +115,7 @@ pub(crate) fn label(text: &str) -> String {
 }
 
 /// "" is the repository's root.
-fn is_path(path: &str) -> bool {
+pub(crate) fn is_path(path: &str) -> bool {
     path.is_empty() || (path.len() <= MAX_PATH && path.split('/').all(is_name))
 }
 
@@ -180,6 +182,9 @@ pub fn read(json: &str, repo: &str, branch: Option<&str>, path: &str) -> Option<
         branch_count: heads["totalCount"].as_u64().unwrap_or(0),
         tags: node["tags"]["totalCount"].as_u64().unwrap_or(0),
         oid: oid(&node["commit"]["oid"]).unwrap_or_default().to_owned(),
+        commits: node["commit"]["history"]["totalCount"]
+            .as_u64()
+            .unwrap_or(0),
         commit: commit(&node["commit"]).map(|c| Commit {
             title: label(&c.title),
             by: label(&c.by),
@@ -277,6 +282,11 @@ pub fn repo_of(url: &str) -> Option<&str> {
         .chain(rest.find("/blob/"))
         .min()?;
     let (repo, path) = (&rest[..end], &rest[end + 6..]);
+    (is_repo_name(repo) && is_address(path)).then_some(repo)
+}
+
+/// A path as [`encoded`] writes it, which stays where it is.
+pub(crate) fn is_address(path: &str) -> bool {
     let plain = |b: u8| b.is_ascii_alphanumeric() || b"-._~/%".contains(&b);
     // A browser reads "%2e%2e" as "..".
     let up = path.split('/').any(|part| {
@@ -285,7 +295,7 @@ pub fn repo_of(url: &str) -> Option<&str> {
             "" | "." | ".."
         )
     });
-    (is_repo_name(repo) && !up && path.bytes().all(plain)).then_some(repo)
+    !up && path.bytes().all(plain)
 }
 
 /// The last commit of each of `names`, in the folder `path` at `commit`: the
@@ -350,7 +360,7 @@ mod tests {
             "defaultBranchRef": {"name": "main"},
             "heads": {"totalCount": 61, "nodes": [{"name": "cupom"}, {"name": "main"}, {"name": "a..b"}]},
             "tags": {"totalCount": 3},
-            "commit": {"oid": "a".repeat(40), "messageHeadline": "Troca o banner", "committedDate": "2026-12-28T10:00:00Z", "author": {"name": "Bruno", "user": {"login": "bruno"}}, "statusCheckRollup": {"state": "SUCCESS"}},
+            "commit": {"oid": "a".repeat(40), "history": {"totalCount": 3811}, "messageHeadline": "Troca o banner", "committedDate": "2026-12-28T10:00:00Z", "author": {"name": "Bruno", "user": {"login": "bruno"}}, "statusCheckRollup": {"state": "SUCCESS"}},
             "at": at,
             "readme": null,
             "small": {"text": "<p align=\"center\"><img src=\"x\"></p>\n# Loja\n\n<details>O **site**</details>\npassword: hunter2hunter2"},
@@ -366,8 +376,13 @@ mod tests {
         ]});
         let code = read(&answer(at), "loja/site", None, "").unwrap();
         assert_eq!(
-            (code.branch.as_str(), code.branch_count, code.tags),
-            ("main", 61, 3)
+            (
+                code.branch.as_str(),
+                code.branch_count,
+                code.tags,
+                code.commits
+            ),
+            ("main", 61, 3, 3811)
         );
         assert_eq!(code.branches, ["main", "cupom"]);
         assert_eq!(code.commit.unwrap().by, "bruno");

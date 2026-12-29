@@ -18,7 +18,7 @@ import type { Cleaned, CleanupFolders, CleanupList, CleanupView, CleanupWarning 
 import type { Protection, SecBlocked } from "./ipc/protection";
 import type { MusicAsk, MusicChoice, MusicSite, MusicView } from "./ipc/music";
 import type { Attached, TalkChat, TalkIntent, TalkListed, TalkSaid, TalkTold, TalkTurn } from "./ipc/talk";
-import type { Explanation, FolderLook, FolderSaved, FolderShown, GithubStatus, Person, PullDraft, PullOrder, PullPeople, PullView, PullWhole, PullLive, PlanSheets, ActionRun, PullCheck, JobWhole, PullWords, MergeStanding, MergeWay, ReviewNote, ReviewVerdict, RepoCode, RepoList, RepoNow, RepoPulls, CodeLast, RobotComment, Tell, TerminalOutput, TerminalResume } from "./ipc/github";
+import type { Explanation, FolderLook, FolderSaved, FolderShown, GithubStatus, Person, PullDraft, PullOrder, PullPeople, PullView, PullWhole, PullLive, PlanSheets, ActionRun, PullCheck, JobWhole, PullWords, MergeStanding, MergeWay, ReviewNote, ReviewVerdict, RepoAbout, RepoCode, RepoFiles, RepoList, RepoNow, RepoPulls, CodeLast, RobotComment, Tell, TerminalOutput, TerminalResume } from "./ipc/github";
 
 export * from "./ipc/sessions";
 export * from "./ipc/island";
@@ -76,6 +76,9 @@ export const api = {
   githubPin: (login: string, repo: string, on: boolean) => invoke<void>("github_pin", { login, repo, on }),
   /** What a repository's branch has at `path` ("" is its root); without a branch, its own. */
   githubCode: (login: string, repo: string, branch: string | null, path: string) => invoke<RepoCode>("github_code", { login, repo, branch, path }),
+  /** What a repository is, and every file it has as of a commit. */
+  githubAbout: (login: string, repo: string) => invoke<RepoAbout>("github_about", { login, repo }),
+  githubFiles: (login: string, repo: string, commit: string) => invoke<RepoFiles>("github_files", { login, repo, commit }),
   githubCodeLasts: (login: string, repo: string, commit: string, path: string, names: string[]) => invoke<CodeLast[]>("github_code_lasts", { login, repo, commit, path, names }),
   /** The Actions of a repository `login`'s lists tell of, or that it listed: its latest runs, one with its jobs, a job with its steps and what it wrote. */
   githubRuns: (login: string, repo: string) => invoke<ActionRun[]>("github_runs", { login, repo }),

@@ -1,5 +1,6 @@
 //! The repositories of each GitHub account, on the island (#333): the list,
-//! how the ones in sight stand, the open pull requests of one, and the pins.
+//! how the ones in sight stand, the first page of one (#335), its open pull
+//! requests, and the pins.
 //! Only read (ADR 0007): what an account listed here opens its code, its
 //! Actions and its pull requests to be read, never to be written to.
 
@@ -7,13 +8,15 @@ use std::sync::{Mutex, MutexGuard};
 use std::thread;
 
 use ferlo_core::github::PullRequest;
+use ferlo_core::photos::person_face;
+use ferlo_core::repos::front::{self, About, Files};
 use ferlo_core::repos::{self, Now, Pin, Repo, RepoPulls};
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
 use crate::github::{self, GhError, GithubState};
 use crate::review::ODD;
-use crate::runs::{aside, may_read, NO_REPO};
+use crate::runs::{aside, get, may_read, may_read_code, shows, LOG_TIMEOUT, MAX_LOG, NO_REPO};
 
 const NO_ACCOUNT: &str = "Ferlo does not read that account.";
 const NO_ROOM: &str = "No room for one more pinned: take one off first.";
@@ -166,6 +169,54 @@ pub async fn github_repo_nows(
     .await
 }
 
+/// What a repository is, beside its folders.
+#[tauri::command]
+pub async fn github_about(app: AppHandle, login: String, repo: String) -> Result<About, String> {
+    aside(move || {
+        let gh = may_read_code(&app, &login, &repo)?;
+        let fields = repos::pulls_fields(&repo).ok_or(NO_REPO)?;
+        let (about, people) = thread::scope(|scope| {
+            let people = scope.spawn(|| {
+                let path = front::people_path(&repo);
+                front::read_people(&get(&gh, &login, path, Some(front::PEOPLE_JQ)).ok()?)
+            });
+            let about = github::graphql(&gh, &login, front::ABOUT, &fields);
+            (about, people.join().ok().flatten())
+        });
+        let mut read = front::read_about(&about.map_err(|GhError(e)| e)?).ok_or(ODD)?;
+        let owner = repo.split('/').next().and_then(person_face);
+        let faces = people.iter().flat_map(|p| p.faces.clone());
+        crate::photos::fetch_page(&app, owner.into_iter().chain(faces).collect());
+        read.people = people;
+        Ok(read)
+    })
+    .await
+}
+
+/// Every file of a repository as of `commit`, to find one by its name.
+#[tauri::command]
+pub async fn github_files(
+    app: AppHandle,
+    login: String,
+    repo: String,
+    commit: String,
+) -> Result<Files, String> {
+    aside(move || {
+        let gh = may_read_code(&app, &login, &repo)?;
+        let path = front::files_path(&repo, &commit).ok_or(NO_REPO)?;
+        let token = github::check_token(&gh, &login).map_err(|GhError(e)| e)?;
+        let mut args = vec!["api", "--hostname", "github.com", "--method", "GET", &path];
+        args.extend(["--jq", front::FILES_JQ]);
+        let (ok, text, _) = github::gh_output_most(&gh, &args, &token, LOG_TIMEOUT, MAX_LOG)
+            .map_err(|GhError(e)| e)?;
+        if !ok {
+            return Err("GitHub request failed".into());
+        }
+        front::read_files(&String::from_utf8_lossy(&text)).ok_or_else(|| ODD.into())
+    })
+    .await
+}
+
 /// The open pull requests of a repository `login` reads.
 #[tauri::command]
 pub async fn github_repo_pulls(
@@ -197,7 +248,7 @@ pub(crate) fn keep_pulls<'a>(login: &str, pulls: impl Iterator<Item = &'a PullRe
 /// A repository pinned on top of its account's list, or not.
 #[tauri::command]
 pub fn github_pin(app: AppHandle, login: String, repo: String, on: bool) -> Result<(), String> {
-    if on && !listed(&login, &repo) {
+    if on && !shows(&app.state::<GithubState>(), &login, &repo) {
         return Err(NO_REPO.into());
     }
     let pin = Pin { login, repo };

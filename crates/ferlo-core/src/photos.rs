@@ -8,8 +8,8 @@ use serde_json::{Map, Value};
 
 use crate::github::{is_valid_login, GithubSummary};
 
-/// A photo's side in pixels: 20 pt at most on a 2x screen.
-pub const PHOTO_PX: u32 = 40;
+/// A photo's side in pixels: 30 pt at most on a 2x screen.
+pub const PHOTO_PX: u32 = 60;
 /// A bigger file is no small photo.
 pub const MAX_PHOTO_BYTES: usize = 16 * 1024;
 /// Downloads a check.
@@ -344,7 +344,7 @@ mod tests {
         assert!(!is_photo("https://avatars.githubusercontent.com/u/1"));
         assert_eq!(
             photo_url("Ana-b").as_deref(),
-            Some("https://avatars.githubusercontent.com/Ana-b?s=40")
+            Some("https://avatars.githubusercontent.com/Ana-b?s=60")
         );
         assert_eq!(photo_url("dependabot[bot]"), None);
         assert_eq!(photo_url("../x"), None);
@@ -445,7 +445,7 @@ mod tests {
             face("https://avatars.githubusercontent.com/in/12?u=ab&v=4"),
             Some((
                 "cursor[bot]".into(),
-                "https://avatars.githubusercontent.com/in/12?s=40".into()
+                "https://avatars.githubusercontent.com/in/12?s=60".into()
             ))
         );
         for bad in [

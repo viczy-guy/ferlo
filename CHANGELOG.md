@@ -13,6 +13,11 @@ follows [Semantic Versioning](https://semver.org).
   requests are open, and whether the Actions passed. Inside one, its code, its
   open pull requests (the last 50) and its Actions. A pull request that is not yours and
   does not ask for your review opens only to be read.
+- **A repository's page, as on GitHub:** its branches, tags and commits, **Go to
+  file** to find any file by a piece of its path, the green **Code** button with the
+  address to copy, and beside the folders what it is, its last release, who
+  contributes and its languages. Issues, Projects, Wiki, Security and Insights open
+  on GitHub.
 
 ## [0.14.0] - 2026-12-29
 

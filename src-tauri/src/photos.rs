@@ -118,6 +118,19 @@ pub fn fetch_soon(app: &AppHandle, faces: Vec<Face>) {
     });
 }
 
+/// The faces of a page just opened, the first ones first: each few are shown
+/// as they come.
+pub fn fetch_page(app: &AppHandle, faces: Vec<Face>) {
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        for _ in 0..faces.len().div_ceil(MAX_PHOTO_FETCH) {
+            if let Some(photos) = fetch(&faces, crate::state::now_ms()) {
+                let _ = app.emit(PHOTOS_EVENT, photos);
+            }
+        }
+    });
+}
+
 /// Downloads the photos among `faces` that are due, a few at a time; every
 /// photo when one arrived, for the island.
 fn fetch(faces: &[Face], now_ms: u64) -> Option<BTreeMap<String, String>> {

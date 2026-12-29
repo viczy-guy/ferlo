@@ -38,7 +38,7 @@ export function setPins(prefs: IslandPrefs): boolean {
   pins = prefs.github_pins;
   return changed;
 }
-const isPinned = (login: string, repo: string): boolean => pins.some((pin) => pin.login === login && pin.repo === repo);
+export const isPinned = (login: string, repo: string): boolean => pins.some((pin) => pin.login === login && pin.repo === repo);
 
 /** The one picked, while it is there; else the one `gh` uses. */
 function accountNow(): string | null {
@@ -150,7 +150,7 @@ function found(login: string, read: Read<RepoList>, { repos, total }: RepoList, 
 }
 
 /** "há 3 dias"; past a month, the one it was in: "set. de 2025". */
-function whenOf(iso: string | undefined): string {
+export function whenOf(iso: string | undefined): string {
   // One that is no date is said as none.
   if (!iso || !(Date.now() - Date.parse(iso) >= 30 * 86_400_000)) return waited(iso);
   return new Intl.DateTimeFormat(language() === "pt" ? "pt-BR" : "en-GB", { month: "short", year: "numeric" }).format(Date.parse(iso));
