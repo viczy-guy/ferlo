@@ -539,6 +539,8 @@ export const github = {
   "belt.severity.medium": "Medium",
   "belt.severity.low": "Low",
   "belt.openComment": "Open the comment on GitHub",
+  "belt.nothing": "It finished with nothing to point out.",
+  "belt.openPlan": "see the plan on GitHub",
   // Who notifies you (#308).
   "who.title": "Who notifies you",
   "who.notify": "Notify",

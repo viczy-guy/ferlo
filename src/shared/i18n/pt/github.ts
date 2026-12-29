@@ -536,6 +536,8 @@ export const github: typeof import("../en/github").github = {
   "belt.severity.medium": "Média",
   "belt.severity.low": "Baixa",
   "belt.openComment": "Abrir o comentário no GitHub",
+  "belt.nothing": "Terminou sem apontar nada.",
+  "belt.openPlan": "ver o plan no GitHub",
   // De quem avisar (#308).
   "who.title": "De quem avisar",
   "who.notify": "Avisar",
