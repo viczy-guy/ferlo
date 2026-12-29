@@ -73,7 +73,8 @@ pub struct Repos {
 #[tauri::command]
 pub async fn github_repos(app: AppHandle, login: String, all: bool) -> Result<Repos, String> {
     aside(move || {
-        if !app.state::<GithubState>().reads(&login) {
+        let reads = || app.state::<GithubState>().reads(&login);
+        if !reads() {
             return Err(NO_ACCOUNT.into());
         }
         let gh = github::find_gh().ok_or(NO_GH)?;
@@ -84,6 +85,10 @@ pub async fn github_repos(app: AppHandle, login: String, all: bool) -> Result<Re
         };
         let mut fields = Vec::new();
         for _ in 0..if all { repos::MAX_PAGES } else { 1 } {
+            // Hidden or turned off meanwhile: no more of it is read.
+            if !reads() {
+                return Err(NO_ACCOUNT.into());
+            }
             // An organization that asks for its own sign-in refuses its part only.
             let answer = github::graphql_partly(&gh, &token, repos::LIST, &fields)
                 .map_err(|GhError(e)| e)?;
@@ -107,7 +112,7 @@ pub async fn github_repos(app: AppHandle, login: String, all: bool) -> Result<Re
 }
 
 /// The whole list is all there is; its beginning alone only adds to it.
-fn keep(login: &str, repos: &[Repo], all: bool) {
+pub(crate) fn keep(login: &str, repos: &[Repo], all: bool) {
     let mut listed = hold(&LISTED);
     let mut kept = match listed.iter().position(|of| of.login == login) {
         Some(at) => listed.remove(at).repos,
@@ -173,16 +178,20 @@ pub async fn github_repo_pulls(
         let fields = repos::pulls_fields(&repo).ok_or(NO_REPO)?;
         let answer = github::graphql(&gh, &login, repos::PULLS, &fields).map_err(|GhError(e)| e)?;
         let read = repos::read_pulls(&answer).ok_or(ODD)?;
-        let mut kept = hold(&PULLS);
-        kept.retain(|(of, pull)| {
-            *of != login || !read.pulls.iter().any(|r| r.pull.node_id == pull.node_id)
-        });
-        kept.extend(read.pulls.iter().map(|r| (login.clone(), r.pull.clone())));
-        let over = kept.len().saturating_sub(KEPT_PULLS);
-        kept.drain(..over);
+        keep_pulls(&login, read.pulls.iter().map(|r| &r.pull));
         Ok(read)
     })
     .await
+}
+
+pub(crate) fn keep_pulls<'a>(login: &str, pulls: impl Iterator<Item = &'a PullRequest>) {
+    let mut kept = hold(&PULLS);
+    for pull in pulls {
+        kept.retain(|(of, old)| of != login || old.node_id != pull.node_id);
+        kept.push((login.into(), pull.clone()));
+    }
+    let over = kept.len().saturating_sub(KEPT_PULLS);
+    kept.drain(..over);
 }
 
 /// A repository pinned on top of its account's list, or not.

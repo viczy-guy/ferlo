@@ -19,6 +19,8 @@ let home: Home = "repos";
 export type Area = "code" | "pulls" | "actions";
 let inside: { name: string; login: string } | null = null;
 let area: Area = "code";
+/** Goes up at each entry into one: a folder or a run open in it is of that visit. */
+let visit = 0;
 
 export interface Read<T> {
   data: T | null;
@@ -36,6 +38,7 @@ export function repoNow(): { name: string; login: string } | null {
   if (inside && !accounts().some(({ login }) => login === inside?.login)) inside = null;
   return inside;
 }
+export const visitNow = (): number => visit;
 export const areaNow = (): Area | null => (repoNow() ? area : null);
 
 export function toHome(to: Home): void {
@@ -45,6 +48,7 @@ export function toHome(to: Home): void {
 export function toRepo(name: string, login: string, to: Area): void {
   inside = { name, login };
   area = to;
+  visit++;
 }
 
 /** Esc: out of the repository; `false`, you are in none. */

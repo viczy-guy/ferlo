@@ -101,6 +101,50 @@ fn a_review_goes_only_as_an_account_read_now_that_it_asks() {
 }
 
 #[test]
+fn what_a_repositorys_list_alone_showed_is_read_and_nothing_writes_to_it() {
+    let login = "so-lista";
+    let pull = ferlo_core::github::PullRequest {
+        repo: "loja/site".into(),
+        ..crate::review::asked()
+    };
+    let s = GithubState::new(Prefs::default(), People::default());
+    s.lock().status.enabled = true;
+    s.lock().status.accounts = vec![AccountStatus {
+        login: login.into(),
+        active: true,
+        shown: true,
+        state: "ok",
+        message: None,
+        summary: Some(GithubSummary::default()),
+        new_since_last_run: vec![],
+    }];
+    let id = pull.node_id.as_str();
+    assert!(crate::review::readable(&s, login, &pull.url, id).is_none());
+    let repo = ferlo_core::repos::Repo {
+        name: pull.repo.clone(),
+        id: "R_1".into(),
+        about: None,
+        private: true,
+        archived: false,
+        language: None,
+        pushed_at: None,
+    };
+    crate::repos::keep(login, &[repo], true);
+    crate::repos::keep_pulls(login, [&pull].into_iter());
+    assert!(crate::review::readable(&s, login, &pull.url, id).is_some());
+    assert!(crate::runs::shows(&s, login, &pull.repo));
+    // The gates of a comment, a merge, a review and a job run again.
+    assert!(crate::review::in_sight(&s, login, &pull.url, id).is_none());
+    assert!(s.asking(login, &pull.url, id).is_none() && s.yours(login, &pull.url, id).is_none());
+    assert!(!crate::runs::told(&s, login, &pull.repo));
+    // Another account, or this one no longer read: nothing.
+    assert!(crate::review::readable(&s, "voce", &pull.url, id).is_none());
+    s.lock().status.accounts[0].state = "hidden";
+    assert!(crate::review::readable(&s, login, &pull.url, id).is_none());
+    assert!(!crate::runs::shows(&s, login, &pull.repo));
+}
+
+#[test]
 fn a_reply_goes_only_beside_a_comment_an_account_read_now_showed() {
     use ferlo_core::notices::{notices, parse_marks, parse_quote};
     use ferlo_core::reply::Place;

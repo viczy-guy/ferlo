@@ -10,8 +10,8 @@ follows [Semantic Versioning](https://semver.org).
 
 - **Your repositories, in the GitHub tab:** it now opens on the repositories of
   the account you pick, with a search, the ones you pinned on top, how many pull
-  requests are open, and whether the Actions passed. Inside one, its code, all
-  its open pull requests and its Actions. A pull request that is not yours and
+  requests are open, and whether the Actions passed. Inside one, its code, its
+  open pull requests (the last 50) and its Actions. A pull request that is not yours and
   does not ask for your review opens only to be read.
 
 ## [0.14.0] - 2026-12-29

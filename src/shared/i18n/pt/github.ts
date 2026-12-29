@@ -217,7 +217,7 @@ export const github: typeof import("../en/github").github = {
   "gr.opened": (when) => `aberto ${when}`,
   "gr.asks": "pede a sua revisão",
   "gr.comments": (n) => many(n, "comentário", "comentários"),
-  "gr.look": "Este PR não é seu nem pede a sua revisão: aqui ele é só para ler.",
+  "gr.look": "Este PR está fora das suas listas: aqui ele é só para ler.",
   "reply.reply": "Responder…",
   "reply.onLine": (line: number) => `Responder na conversa da linha ${line}`,
   "reply.onFile": "Responder na conversa do arquivo",

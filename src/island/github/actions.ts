@@ -10,7 +10,7 @@ import { api, type ActionRun, type PullCheck } from "../../shared/ipc";
 import { keepFocus } from "../history/history";
 import { jobsView } from "./jobs";
 import { ghBox, standClock, standSign, standWords } from "./page";
-import { accounts, areaNow, follow, load, placeOf, type Read, readOf, repoPage, toldBy, toRepo, waiting } from "./repos";
+import { accounts, areaNow, follow, load, placeOf, type Read, readOf, repoPage, toldBy, toRepo, visitNow, waiting } from "./repos";
 import { waited } from "./reviews";
 import { LATER, SOON } from "./watch";
 
@@ -25,14 +25,17 @@ const runs = new Map<string, Read<WholeRun>>();
 const LIST_MS = 15_000;
 
 function change(name: string): void {
-  if (of !== name) workflow = run = null;
-  of = name;
+  const now = `${visitNow()} ${name}`;
+  if (of !== now) workflow = run = null;
+  of = now;
 }
 
 /** Opens the run a notice tells of; `false` for a page that is no run of a repository in sight. */
 export function openRun(url: string): boolean {
   const place = placeOf(url);
-  const login = place && toldBy(place.repo);
+  // As the account it was told to, when two see that repository.
+  const told = accounts().find(({ state, summary }) => state === "ok" && summary.notices.some((n) => n.url === url));
+  const login = place && (told?.login ?? toldBy(place.repo));
   if (!place || !login) return false;
   toRepo(place.repo, login, "actions");
   change(place.repo);

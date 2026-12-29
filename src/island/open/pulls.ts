@@ -87,6 +87,8 @@ export function pullItems(accounts: ReturnType<typeof shownAccounts>, reviews: R
     inside?.follow(page);
     return [page];
   }
+  // Told of by a notice, and in no list: nothing of it is open.
+  isle.prOpen = null;
   if (inside) return [inside.page()];
   if (area === "actions") return [actionsPage(boxActions.open, render)];
   if (area === "code") return [codePage(boxActions.open, render)];

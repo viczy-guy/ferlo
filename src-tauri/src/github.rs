@@ -266,7 +266,7 @@ impl GithubState {
         self.read_now(login, |_| Some(())).is_some()
     }
 
-    /// Whether `login`'s lists tell of `repo`: the only ones whose Actions it reads.
+    /// Whether `login`'s lists tell of `repo`: the only ones whose jobs it runs again (`crate::runs`).
     pub fn has_repo(&self, login: &str, repo: &str) -> bool {
         self.read_now(login, |summary| {
             ferlo_core::runs::has_repo(summary, repo).then_some(())

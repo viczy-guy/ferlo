@@ -58,7 +58,8 @@ export function pullsInside({ name, login }: { name: string; login: string }, ac
           chip.setAttribute("aria-pressed", String(filter === one));
           chips.append(chip);
         }
-        const more = filter === "all" ? data.open - data.pulls.length : 0;
+        // Under a filter too: one of those may be among them.
+        const more = data.open - data.pulls.length;
         const list = ghBox([el("b", undefined, t("gr.open", data.open)), el("span", "gh-dim", t("gr.closed", data.closed))], ...(rows.length > 0 ? rows : [el("p", "gh-none", t("github.nothing"))]), ...(more > 0 ? [el("p", "gh-none", t("gh.more", more))] : []));
         return { key: filter, body: [chips, ...(read.failed ? [el("p", "box-error", t("gh.failed", fromRust(read.failed)))] : []), list] };
       }, actions.open, actions.redraw);

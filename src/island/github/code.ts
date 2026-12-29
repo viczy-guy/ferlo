@@ -11,7 +11,7 @@ import { focusOnDraw, keepFocus } from "../history/history";
 import { drawDoc } from "../notes/markdown";
 import { face } from "./faces";
 import { ghBox, ghIcon, stateSign } from "./page";
-import { areaNow, chipsOf, follow, load, type Read, readOf, repoPage, waiting } from "./repos";
+import { areaNow, chipsOf, follow, load, type Read, readOf, repoPage, visitNow, waiting } from "./repos";
 import { waited } from "./reviews";
 
 type Part = Pick<CodeEntry, "name" | "shown">;
@@ -42,13 +42,14 @@ export function codeBack(): boolean {
 
 export function codePage(open: (url: string) => void, redraw: () => void): HTMLElement {
   return repoPage((name, login) => {
-    if (of !== name) {
+    const now = `${visitNow()} ${name}`;
+    if (of !== now) {
       branch = null;
       parts = [];
       copied = "";
       choosing = false;
     }
-    of = name;
+    of = now;
     return { key: `${branch ?? ""}:${pathNow()}`, body: body(name, login, open, redraw) };
   }, open, redraw);
 }

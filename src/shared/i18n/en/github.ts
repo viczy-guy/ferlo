@@ -218,7 +218,7 @@ export const github = {
   "gr.opened": (when: string) => `opened ${when}`,
   "gr.asks": "asks for your review",
   "gr.comments": (n: number) => `${n} ${plural(n, "comment")}`,
-  "gr.look": "Not yours, and it does not ask for your review: here it is only to be read.",
+  "gr.look": "Outside your lists: here it is only to be read.",
   "reply.reply": "Reply…",
   "reply.onLine": (line: number) => `Reply in the conversation on line ${line}`,
   "reply.onFile": "Reply in the conversation on the file",

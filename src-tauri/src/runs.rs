@@ -55,19 +55,19 @@ pub(crate) fn repo_page(app: &AppHandle, url: &str) -> bool {
 }
 
 /// One its lists tell of, or among its repositories as last listed (#333).
-fn shows(state: &GithubState, login: &str, repo: &str) -> bool {
+pub(crate) fn shows(state: &GithubState, login: &str, repo: &str) -> bool {
     state.has_repo(login, repo) || (state.reads(login) && listed(login, repo))
 }
 
 /// One its lists tell of, or of a pull request open here that left them: the
 /// only ones whose jobs are run again.
-fn told(app: &AppHandle, login: &str, repo: &str) -> bool {
-    let state = app.state::<GithubState>();
+pub(crate) fn told(state: &GithubState, login: &str, repo: &str) -> bool {
     state.has_repo(login, repo) || (state.reads(login) && read_repo(login, repo))
 }
 
 fn sees(app: &AppHandle, login: &str, repo: &str) -> bool {
-    told(app, login, repo) || shows(&app.state::<GithubState>(), login, repo)
+    let state = app.state::<GithubState>();
+    told(&state, login, repo) || shows(&state, login, repo)
 }
 
 pub(crate) fn may_read(
@@ -285,7 +285,7 @@ pub async fn github_rerun(
     job: u64,
 ) -> Result<(), String> {
     aside(move || {
-        if !told(&app, &login, &repo) {
+        if !told(&app.state::<GithubState>(), &login, &repo) {
             return Err(NO_REPO.into());
         }
         let gh = may_read(&app, &login, &repo)?;
@@ -304,7 +304,7 @@ pub async fn github_rerun(
         let path = format!("{}/rerun", runs::job_path(repo, *job).ok_or(NO_REPO)?);
         let token = github::account_token(&gh, login).map_err(|GhError(e)| e)?;
         // Turned off or hidden while its token was read: nothing goes.
-        if !told(&app, login, repo) {
+        if !told(&app.state::<GithubState>(), login, repo) {
             return Err(NO_REPO.into());
         }
         let args = ["api", "--hostname", "github.com", "--method", "POST", &path];

@@ -22,6 +22,8 @@ const FIELD = "gh find repository";
 const PICKED = "ferlo.github.account";
 /** Rows shown at first, and more at each click: how each one stands is asked for it. */
 const STEP = 30;
+/** What comes before the rest (`github_repos`). */
+const FIRST = 100;
 const LIST_MS = 2 * 60_000;
 const STANDS_MS = 60_000;
 
@@ -138,7 +140,7 @@ function found(login: string, read: Read<RepoList>, { repos, total }: RepoList, 
     redraw();
   }), "gh repos more"));
   // Some are still to come, or only on GitHub: what is not found may be there.
-  else if (total > repos.length) node.append(el("p", "gh-none", read.reading ? t("gr.rest") : t("gh.more", total - repos.length)));
+  else if (total > repos.length) node.append(el("p", "gh-none", read.reading && repos.length <= FIRST ? t("gr.rest") : t("gh.more", total - repos.length)));
   askStands(login, names, redraw);
   watch(`stands ${login}`, node, () => {
     askStands(login, names, redraw);
@@ -149,7 +151,8 @@ function found(login: string, read: Read<RepoList>, { repos, total }: RepoList, 
 
 /** "há 3 dias"; past a month, the one it was in: "set. de 2025". */
 function whenOf(iso: string | undefined): string {
-  if (!iso || Date.now() - Date.parse(iso) < 30 * 86_400_000) return waited(iso);
+  // One that is no date is said as none.
+  if (!iso || !(Date.now() - Date.parse(iso) >= 30 * 86_400_000)) return waited(iso);
   return new Intl.DateTimeFormat(language() === "pt" ? "pt-BR" : "en-GB", { month: "short", year: "numeric" }).format(Date.parse(iso));
 }
 
