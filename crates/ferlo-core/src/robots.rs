@@ -623,7 +623,7 @@ fn code_len(text: &str) -> usize {
 
 /// Without its comments, its folded details (buttons and prompts for
 /// machines) and its tags; code stays as written: `Vec<String>`.
-fn without_html(body: &str) -> String {
+pub(crate) fn without_html(body: &str) -> String {
     let mut out = String::with_capacity(body.len());
     let mut rest = body;
     while let Some(at) = rest.find(['<', '`']) {

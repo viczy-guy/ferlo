@@ -23,6 +23,8 @@ follows [Semantic Versioning](https://semver.org).
 - **Comment on a line:** in a pull request's changed files, the + on a line says
   something there. The comments wait and go together with your review, which can
   now be only a comment, too.
+- **Code, in the GitHub tab:** the folders, files and README of the repositories
+  of your pull requests, on their latest branches, without leaving Ferlo. Only to be read.
 - An approval can carry a note of yours.
 
 ### Changed

@@ -56,6 +56,8 @@
     "allow-github-comment",
     "allow-github-live",
     "allow-github-plan",
+    "allow-github-code",
+    "allow-github-code-lasts",
     "allow-github-runs",
     "allow-github-run",
     "allow-github-job",

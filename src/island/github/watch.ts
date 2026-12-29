@@ -15,6 +15,9 @@ export const SOON = 5_000;
 /** After GitHub did not answer. */
 export const LATER = 30_000;
 
+/** Whether it waits for its next turn. */
+export const watched = (key: string): boolean => going.has(key);
+
 /** `ask` runs in `first` ms, then again after as many as it says; `null`, no more. Drawn again, the same one goes on. */
 export function watch(key: string, node: HTMLElement, ask: () => Promise<number | null>, first = SOON): void {
   const known = going.get(key);

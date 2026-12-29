@@ -1,5 +1,5 @@
 //! GitHub's Actions on the island (#324): what runs on the pull request
-//! open, a repository's runs, a job's steps and what it wrote. All of it is
+//! open, a repository's runs, a job's steps and what it wrote; and its code. All of it is
 //! only read, but "Run again": one failed job Ferlo showed, on the user's
 //! confirmed click (ADR 0007).
 
@@ -8,6 +8,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use ferlo_core::atlantis::{read_sheets, Sheets, SHEETS_QUERY};
+use ferlo_core::code::{self, Code, Last};
 use ferlo_core::github::Checks;
 use ferlo_core::runs::{self, Check, Job, Live, Run};
 use serde::Serialize;
@@ -44,6 +45,13 @@ fn get(gh: &Path, login: &str, path: Option<String>, jq: Option<&str>) -> Result
     github::run_gh(gh, &args, Some(&token)).map_err(|GhError(e)| e)
 }
 
+/// A folder's or a file's page, of a repository Ferlo reads.
+pub(crate) fn code_page(app: &AppHandle, url: &str) -> bool {
+    let state = app.state::<GithubState>();
+    let logins = state.logins();
+    code::repo_of(url).is_some_and(|repo| logins.iter().any(|login| state.has_repo(login, repo)))
+}
+
 /// One its lists tell of, or of a pull request open here that left them.
 fn sees(app: &AppHandle, login: &str, repo: &str) -> bool {
     let state = app.state::<GithubState>();
@@ -55,6 +63,14 @@ fn may_read(app: &AppHandle, login: &str, repo: &str) -> Result<std::path::PathB
         return Err(NO_REPO.into());
     }
     github::find_gh().ok_or_else(|| "GitHub CLI not found".into())
+}
+
+/// Its code: only of one its lists tell of now.
+fn may_read_code(app: &AppHandle, login: &str, repo: &str) -> Result<std::path::PathBuf, String> {
+    if !app.state::<GithubState>().has_repo(login, repo) {
+        return Err(NO_REPO.into());
+    }
+    may_read(app, login, repo)
 }
 
 /// What runs now on the pull request at `url`, as `login` sees it.
@@ -96,6 +112,46 @@ pub async fn github_plan(
             github::graphql_most(&gh, &login, SHEETS_QUERY, &[format!("id={id}")], MAX_LOG)
                 .map_err(|GhError(e)| e)?;
         read_sheets(&answer, plan).ok_or_else(|| ODD.into())
+    })
+    .await
+}
+
+/// What a branch of a repository has at `path`; without one, its own branch.
+#[tauri::command]
+pub async fn github_code(
+    app: AppHandle,
+    login: String,
+    repo: String,
+    branch: Option<String>,
+    path: String,
+) -> Result<Code, String> {
+    aside(move || {
+        let gh = may_read_code(&app, &login, &repo)?;
+        let branch = branch.as_deref();
+        let fields = code::fields(&repo, branch, &path).ok_or(NO_REPO)?;
+        let answer = github::graphql_most(&gh, &login, code::QUERY, &fields, MAX_LOG)
+            .map_err(|GhError(e)| e)?;
+        code::read(&answer, &repo, branch, &path).ok_or_else(|| ODD.into())
+    })
+    .await
+}
+
+/// The last commit of each of `names`, in that folder.
+#[tauri::command]
+pub async fn github_code_lasts(
+    app: AppHandle,
+    login: String,
+    repo: String,
+    commit: String,
+    path: String,
+    names: Vec<String>,
+) -> Result<Vec<Last>, String> {
+    aside(move || {
+        let gh = may_read_code(&app, &login, &repo)?;
+        let (query, fields) = code::lasts(&repo, &commit, &path, &names).ok_or(NO_REPO)?;
+        let answer =
+            github::graphql_most(&gh, &login, &query, &fields, MAX_LOG).map_err(|GhError(e)| e)?;
+        code::read_lasts(&answer, &names).ok_or_else(|| ODD.into())
     })
     .await
 }

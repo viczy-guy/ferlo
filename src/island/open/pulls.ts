@@ -2,7 +2,9 @@ import { button, el } from "../../shared/dom";
 import { t } from "../../shared/i18n";
 import { analysisOffer } from "../github/analysis";
 import { shownAccounts } from "../github/github";
-import { actionsPage, areaNow, areaTabs } from "../github/actions";
+import { actionsPage } from "../github/actions";
+import { codePage } from "../github/code";
+import { areaNow, areaTabs } from "../github/repos";
 import { ghBox, ghPage } from "../github/page";
 import { whoButton, whoPanel } from "../github/people";
 import { endedByDay } from "../github/ended";
@@ -77,6 +79,7 @@ export function pullItems(accounts: ReturnType<typeof shownAccounts>, reviews: R
   const page = openedPage(actions);
   if (page) return [page];
   if (areaNow() === "actions") return [actionsPage(boxActions.open, render)];
+  if (areaNow() === "code") return [codePage(boxActions.open, render)];
   const others = waiting.needs.flatMap((need) => need.notices).filter((n) => n.github && !isAtlantis(n) && !inPulls(n.github.url));
   const ignore = (notices: ViewNotice[]): void => {
     const [lead] = notices;

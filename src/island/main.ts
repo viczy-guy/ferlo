@@ -19,6 +19,7 @@ import "./box/typed";
 import { openPage, readGuides, setAgentsPrefs } from "./agents/agents";
 import { armCard, cardKey } from "./cards/cards";
 import { actionsBack } from "./github/actions";
+import { codeBack } from "./github/code";
 import { closeReview, keepReviews, setReviewHooks } from "./github/approve";
 import { setReviewAskHooks } from "./github/ask";
 import { keepReplies, replyTurn, setReplyHooks } from "./github/reply";
@@ -517,7 +518,7 @@ async function start(): Promise<void> {
       render();
       return;
     }
-    if (isle.view === "prs" && isle.prOpen === null && actionsBack()) {
+    if (isle.view === "prs" && isle.prOpen === null && (codeBack() || actionsBack())) {
       render();
       return;
     }

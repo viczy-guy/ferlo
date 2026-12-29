@@ -28,6 +28,7 @@
 @import "./github/page.css";
 @import "./github/pull.css";
 @import "./github/runs.css";
+@import "./github/code.css";
 @import "./github/plan.css";
 @import "./box/box.css";
 @import "./conversations/conversations.css";

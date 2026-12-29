@@ -216,7 +216,7 @@ fn file(f: &Value) -> Option<File> {
 }
 
 /// A character nobody sees is drawn as one, never obeyed.
-fn straight(text: &str) -> String {
+pub(crate) fn straight(text: &str) -> String {
     let seen = |c| if is_unseen(c) { '\u{FFFD}' } else { c };
     text.chars().map(seen).collect()
 }
@@ -341,7 +341,7 @@ pub fn read(json: &str, mut files: Vec<File>, pull: &PullRequest) -> Option<Whol
     })
 }
 
-fn commit(c: &Value) -> Option<Commit> {
+pub(crate) fn commit(c: &Value) -> Option<Commit> {
     let author = &c["author"];
     let login = author["user"]["login"]
         .as_str()
