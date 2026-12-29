@@ -372,6 +372,25 @@ pub(crate) fn graphql_with(
     run_gh(gh, &graphql_args(&query, fields), Some(token))
 }
 
+/// As [`graphql`], for an answer of up to `most` bytes.
+pub(crate) fn graphql_most(
+    gh: &Path,
+    login: &str,
+    query: &str,
+    fields: &[String],
+    most: u64,
+) -> Result<String, GhError> {
+    let token = check_token(gh, login)?;
+    let query = format!("query={query}");
+    let args = graphql_args(&query, fields);
+    let (ok, output, _) = gh_output_most(gh, &args, &token, 3 * GH_TIMEOUT, most)?;
+    // As `run_gh`: what `gh` says of a failure is never surfaced.
+    if !ok {
+        return Err(GhError("GitHub request failed".into()));
+    }
+    String::from_utf8(output).map_err(|_| GhError("unexpected response from gh".into()))
+}
+
 /// As [`graphql_with`], with what GitHub did answer when it refuses a part:
 /// `gh` fails then too. Its diagnostics are never surfaced either.
 pub(super) fn graphql_partly(

@@ -1,0 +1,50 @@
+/* ---- Atlantis's plan whole, in a pull request's page (#324) -------------- */
+
+.gh-op--add { color: var(--gh-green); }
+.gh-op--change { color: var(--gh-amber); }
+.gh-op--replace { color: var(--gh-orange); }
+.gh-op--destroy { color: var(--gh-red); }
+.gh-amber { color: var(--gh-amber); }
+.gh-op { flex: none; min-width: 66px; padding: 0 7px; border: 1px solid currentcolor; border-radius: var(--radius-full); font-size: 11.5px; text-align: center; }
+.gh-signs { display: flex; flex: none; gap: 6px; font: var(--text-sm) var(--font-mono); }
+.gh-signs > i { font-style: normal; }
+
+.gh-planhead, .gh-planbar { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 8px; }
+.gh-planhead > svg { flex: none; width: 18px; height: 18px; color: var(--tone-atlantis); }
+.gh-planhead > .atl-now { margin: 0; }
+.gh-planbar i { font: var(--text-sm) var(--font-mono); }
+.gh-note--box { border: 1px solid var(--gh-line); border-radius: 6px; }
+.gh-note.gh-note--bad { background: color-mix(in srgb, var(--gh-red) 13%, transparent); }
+.gh .gh-projs { flex-basis: 236px; }
+.gh .gh-projs small { flex: none; }
+
+.gh-projhead { padding-left: 12px; }
+.gh-projhead > .atl-link { flex: none; }
+.gh-file > .gh-step { border-top: 1px solid var(--gh-line); }
+.gh-filehead + .gh-step { border-top: 0; }
+.gh .gh-file > .btn.gh-step code { overflow-wrap: anywhere; }
+.gh-cutoff { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gh-hint--flat { padding: 10px 14px; }
+
+/* A resource's fields, and the outputs. */
+.gh-fields { display: flex; flex-direction: column; gap: 6px; padding: 4px 14px 12px 34px; font-size: 12.5px; }
+.gh-outs { padding-top: 10px; border-top: 1px solid var(--gh-line); background: var(--gh-deep); }
+.gh-outs > p { margin-left: -20px; }
+.gh-field { display: flex; align-items: baseline; gap: 12px; }
+.gh-field > code { flex: 0 0 210px; overflow-wrap: anywhere; }
+.gh-field > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.gh-field > div > code { white-space: pre-wrap; -webkit-user-select: text; user-select: text; }
+.gh-field > .btn { flex: none; }
+.gh-field--all { flex-direction: column; align-items: stretch; gap: 4px; }
+.gh-field--all > code { flex-basis: auto; }
+.gh-was { color: var(--gh-red); text-decoration: line-through; }
+.gh-is { color: var(--gh-green); }
+.gh-tag--forces { margin-left: 8px; border-color: var(--gh-orange); color: var(--gh-orange); font-style: normal; }
+.gh-fielddiff { border: 1px solid var(--gh-line); border-radius: 6px; background: var(--gh-deep); }
+
+.gh-raw { padding: 9px 14px; border-top: 1px solid var(--gh-line); font: var(--text-sm) / 19px var(--font-mono); overflow-wrap: anywhere; white-space: pre-wrap; -webkit-user-select: text; user-select: text; }
+
+@container (max-width: 760px) {
+  .gh-field { flex-direction: column; gap: 2px; }
+  .gh-field > code { flex-basis: auto; }
+}

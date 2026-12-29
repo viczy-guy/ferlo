@@ -55,6 +55,7 @@
     "allow-github-pull",
     "allow-github-comment",
     "allow-github-live",
+    "allow-github-plan",
     "allow-github-runs",
     "allow-github-run",
     "allow-github-job",

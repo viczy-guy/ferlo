@@ -437,7 +437,7 @@ pub(super) fn locked_by(line: &str) -> Option<u64> {
     digits.parse().ok().filter(|n| *n > 0)
 }
 
-fn clip(text: &str) -> String {
+pub(super) fn clip(text: &str) -> String {
     let clean: String = text
         .trim()
         .chars()

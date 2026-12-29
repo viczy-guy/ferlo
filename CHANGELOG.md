@@ -16,6 +16,10 @@ follows [Semantic Versioning](https://semver.org).
   it, Atlantis too, and its Actions tab has each job's steps and log, opened at
   the error. **Actions**, beside Pull requests, has a repository's runs; the
   notice of a failed one opens there, and **Run again** runs it once you confirm.
+- **Atlantis's plan, readable:** the Atlantis tab of a pull request has the whole
+  plan by project: each resource field by field, why it is replaced, the
+  warnings, and the outputs, with their values once applied. The text Atlantis
+  wrote is a click away.
 - An approval can carry a note of yours.
 
 ### Changed

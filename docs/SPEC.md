@@ -1749,7 +1749,8 @@ Review ›") opens it at its files; any other, at its conversation. **‹ Pull
 requests** or Esc goes back to the list, where it was; **Open on GitHub ↗**
 leaves it waiting. Its head says its title and number, open, draft, merged or
 closed, what you said of it, and "ana wants to merge 3 commits into `main` from
-`cupom`". Four tabs, each with how many it has:
+`cupom`". Four tabs, each with how many it has, and Atlantis's when it plans
+there:
 
 - **Conversation:** what its author wrote; the box of what runs (below); how it
   stands (its size, the belt of the robots that wrote on it, what it waits for
@@ -1763,6 +1764,7 @@ closed, what you said of it, and "ana wants to merge 3 commits into `main` from
 - **Actions:** the jobs of GitHub's Actions on its last commit, by run, and,
   once merged, the ones its merge started where it went; at the right, the one
   picked (below). A run that came while the page was open says **new**.
+- **Atlantis:** its plan, whole (below).
 - **Files changed:** all of them, one under the other as on GitHub, in one
   column or **Side by side**; at the left, the files by folder, each ✓ once
   seen, ○, or ● when a new commit changed it since. **Seen** on a file marks it
@@ -1793,6 +1795,32 @@ only once it ended: until then its steps are read again every 5 seconds, and
 **Watch live on GitHub ↗** goes there. The last 600 lines of a step are kept,
 of 500 characters each, as plain text without the terminal's colors; none of
 it is kept on disk. **Run again**, on a failed one, asks first and says as whom.
+
+**Atlantis's plan, whole** (`ferlo_core::atlantis::Sheet`): its state, **Run
+plan** and **Apply…** on top, as in its card; then a box per project, listed at
+the left with what each changes. In a box, each resource with what happens to
+it (Create, Change, Replace, Destroy; also read, moved, let go, imported, or
+changed outside of Terraform): what changes, is replaced or is destroyed comes
+open, what is created comes shut. Open, it tells each field before → after, a
+value of many lines (a policy) as lines in and out, **why it is replaced** by
+the field that forces it, and, in a line each, what is known only once applied
+and how many stay the same. Then its **Outputs**: what changes in them, or,
+once applied, their values with **Copy**; and Terraform's warnings, shut. An
+error, or Atlantis's own refusal, comes first and open. Chips show only what is
+created, changed, replaced, destroyed, or the outputs; a project without
+changes is one line. While it plans, each project says running or in the queue.
+
+It is read from the last 60 comments of the account that wrote the plan's
+status, when the tab opens and each time Atlantis moves; one split in several
+comments is joined where it was cut. **Original text** has what Atlantis wrote,
+its preparation (download, start, check) folded apart. What Ferlo does not
+understand (a resource without an end, or fewer than Terraform's own "Plan:"
+counts) is said on the project and stays in that text; so is an older plan, and
+one that begins before the comments read. A value that looks like a credential
+is covered until your click; inside a policy and in the original text it stays
+covered, and is seen on GitHub. What Terraform hides stays hidden. Nothing of a
+plan is kept on disk nor logged. Up to 6,000 lines a project, 1,000 of
+preparation apart; the rest is counted, on GitHub.
 
 **The Actions of a repository:** its workflows at the left, its last 40 runs
 (what started it, by whom, its branch, when and how long), read again every 15

@@ -12,12 +12,17 @@ pub mod ask;
 
 mod comments;
 mod detail;
+mod fields;
+mod sheet;
+#[cfg(test)]
+mod sheet_tests;
 mod statuses;
 #[cfg(test)]
 mod tests;
 
 pub use comments::*;
 pub use detail::*;
+pub use sheet::*;
 pub use statuses::*;
 
 /// Folders whose name makes an environment production, as the maintainer

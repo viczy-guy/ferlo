@@ -368,6 +368,65 @@ export interface PullLive {
   after: PullCheck[];
   after_more: number;
 }
+export type PlanAct = "add" | "change" | "replace" | "destroy" | "read" | "move" | "forget" | "import" | "drift";
+/** A value of a plan: `covered`, one that looks like a credential; `later`, known once applied; `hidden`, by Terraform. */
+export type PlanShown = "later" | "hidden" | { text: string } | { covered: string };
+export interface PlanField {
+  name: string;
+  before?: PlanShown;
+  after?: PlanShown;
+  /** It is why the resource is replaced. */
+  forces?: boolean;
+  /** Instead of the two: lines in and out, "+", "-" or " " first. */
+  diff?: string[];
+}
+export interface PlanResource {
+  op: PlanAct;
+  address: string;
+  kind: string;
+  why: string | null;
+  fields: PlanField[];
+  later: string[];
+  /** Fields that stay as they are. */
+  same: number;
+  /** More of it in the text only. */
+  cut: boolean;
+}
+/** What a plan or an apply says beside its changes. */
+export interface PlanTold {
+  failed: boolean;
+  /** Atlantis's own words for not running it. */
+  refused: string | null;
+  notices: { error: boolean; title: string; text: string }[];
+  /** Something of it was not understood: it is in `text`. */
+  odd: boolean;
+  text: string;
+  /** Its preparation, apart. */
+  noise: string;
+  /** Lines left out of both. */
+  more: number;
+}
+/** One project of a plan, whole (`ferlo_core::atlantis::Sheet`). */
+export interface PlanSheet extends PlanTold {
+  id: string;
+  label: string;
+  env: string | null;
+  production: boolean;
+  resources: PlanResource[];
+  outputs: PlanField[];
+  no_changes: boolean;
+  applied: (PlanTold & { at: string; outputs: PlanField[] }) | null;
+}
+export interface PlanSheets {
+  /** The plan's comment on GitHub. */
+  url: string;
+  at: string;
+  /** Its beginning was out of the comments read. */
+  cut: boolean;
+  /** It is the plan its statuses tell of; else an older one's. */
+  current: boolean;
+  projects: PlanSheet[];
+}
 /** A run of a repository's Actions. */
 export interface ActionRun extends Omit<PullCheck, "name" | "said" | "job" | "run"> {
   id: number;
