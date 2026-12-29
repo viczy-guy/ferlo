@@ -64,6 +64,8 @@ const FROM_RUST: Record<string, string> = {
   "A suggestion is already being sent.": "Uma sugestão já está sendo enviada.",
   "Unknown suggestion.": "Sugestão desconhecida.",
   "Ferlo does not read that repository.": "O Ferlo não lê esse repositório.",
+  "Ferlo does not read that account.": "O Ferlo não lê essa conta.",
+  "No room for one more pinned: take one off first.": "Não cabe mais um fixado: tire um antes.",
   "That job is no longer the one shown.": "Esse job não é mais o que está na tela.",
   "GitHub did not give this job's log.": "O GitHub não entregou o log deste job.",
   "Something else is being sent to GitHub.": "Outra coisa está sendo enviada ao GitHub.",

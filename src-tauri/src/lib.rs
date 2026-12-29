@@ -31,6 +31,7 @@ mod protection;
 mod pull;
 mod question;
 mod reply;
+mod repos;
 mod requests;
 mod review;
 mod rules;
@@ -383,6 +384,10 @@ pub fn run() {
             runs::github_run,
             runs::github_job,
             runs::github_rerun,
+            repos::github_repos,
+            repos::github_repo_nows,
+            repos::github_repo_pulls,
+            repos::github_pin,
             review::github_review,
             review::github_reviewers,
             review::github_ask_review,

@@ -48,7 +48,9 @@ writes come later (approving a pull request, #91; replying, #261; Atlantis,
    is open goes the same way (`addComment`), to one that account has
    as its own, was asked to review or merged lately; one Ferlo read whole and
    that left those lists since (you approved it) is still read and commented on
-   while that account is read (#324), never reviewed. An approval goes only once
+   while that account is read (#324), never reviewed. One that only a
+   repository's own list showed (#333) is read, and no write takes it: no
+   comment, review or merge. An approval goes only once
    every file was seen (28/12): Rust keeps, of the last 20 pull requests it
    read whole for the page, the commit and a mark per file (its path,
    GitHub's id for what it says and a hash of what changes in it), and the page sends back the commit and the
@@ -73,7 +75,7 @@ writes come later (approving a pull request, #91; replying, #261; Atlantis,
    plan since is refused); it goes to GitHub's id for it, from that read
    (`addComment`). A failed job of GitHub's Actions is run again (#324) only
    when Ferlo itself showed it failed, to that account, in a repository its
-   lists tell of, or of one of the last 20 pull requests opened here (Rust keeps the last 50; the page's number
+   pull requests and notices tell of (one it only listed, #333, is not enough), or of one of the last 20 pull requests opened here (Rust keeps the last 50; the page's number
    only picks one), after the page asked; the job, and what waits for it, run
    as that account, with no words of anyone's. A merge (#330) goes only to a
    pull request in that same sight, by GitHub's id for it

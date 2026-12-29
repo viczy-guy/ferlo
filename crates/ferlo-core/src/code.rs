@@ -108,7 +108,7 @@ fn is_branch(name: &str) -> bool {
 }
 
 /// A name or a title as it may be shown.
-fn label(text: &str) -> String {
+pub(crate) fn label(text: &str) -> String {
     one_line(&mask(&straight(text)), MAX_NAME_CHARS)
 }
 

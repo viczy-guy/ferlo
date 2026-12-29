@@ -12,7 +12,7 @@ import type { TalkActions } from "./talk/talk";
 import { type NoteActions, openBotChat, openNote } from "./notes/notes";
 import { isle, floatsNow, onTest } from "./state";
 import { render } from "./draw";
-import { pick, goToJira, followLink, foldNow, openOn, goToCleanup, openPull, openFerlo, actOn, openLink } from "./go";
+import { pick, goToJira, followLink, foldNow, openOn, goToCleanup, openPull, openPulls, openFerlo, actOn, openLink } from "./go";
 import { toast, light, isLit, nextLine } from "./toast";
 import { pullByUrl, ownPull, replierOf } from "./github/now";
 import { linksNow } from "./tasks/strip";
@@ -86,7 +86,7 @@ export const talkActions: TalkActions = {
   pr: (number, approve) => {
     const pull = number === null ? undefined : (isle.github?.enabled ? shownAccounts(isle.github.accounts) : []).flatMap(({ summary }) => [...summary.review_requests, ...summary.mine]).find((p) => p.number === number);
     if (pull) openPull(pull.url);
-    else openOn("prs");
+    else openPulls();
     if (approve) toast(t(pull ? "talk.approvePr" : "talk.approvePrs"));
   },
   open: (page) => (page === "ferlo" ? openFerlo() : openOn(page)),

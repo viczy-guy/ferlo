@@ -511,6 +511,45 @@ export interface PlanSheets {
   /** The ones a comment can name, of a plan of several. */
   alone: PlanAlone[];
 }
+/** A repository an account sees (#333). */
+export interface RepoListed {
+  /** "loja/site". */
+  name: string;
+  about?: string;
+  private: boolean;
+  archived?: boolean;
+  /** `color`: as GitHub paints it, "#3178c6". */
+  language?: { name: string; color?: string };
+  /** When it was last pushed to (ISO 8601); none in an empty one. */
+  pushed_at?: string;
+}
+export interface RepoList {
+  repos: RepoListed[];
+  /** How many GitHub says there are. */
+  total: number;
+}
+/** How one stands: its open pull requests, and its Actions on its own branch's last commit. */
+export interface RepoNow {
+  name: string;
+  pulls: number;
+  actions: Checks;
+}
+export interface RepoPull {
+  pull: PullRequest;
+  opened_at?: string;
+  comments: number;
+}
+/** The last ones opened, of `open`. */
+export interface RepoPulls {
+  pulls: RepoPull[];
+  open: number;
+  closed: number;
+}
+/** One you pinned, on the account you pinned it in. */
+export interface RepoPin {
+  login: string;
+  repo: string;
+}
 /** A run of a repository's Actions. */
 export interface ActionRun extends Omit<PullCheck, "name" | "said" | "job" | "run"> {
   id: number;

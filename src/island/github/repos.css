@@ -1,0 +1,39 @@
+/* ---- The repositories of an account (#333) ------------------------------- */
+
+.gh-find > .box-field--line { flex: 0 1 340px; min-width: 160px; padding: 6px 11px; }
+.gh-whose > .gh-chip { display: flex; align-items: center; gap: 7px; }
+.gh-whose .box-face { width: 18px; height: 18px; }
+.gh-lists { display: flex; flex-direction: column; gap: 12px; }
+.gh-more { align-self: center; }
+.gh .gh-repo { position: relative; display: grid; grid-template-columns: 22px minmax(0, 1fr) 112px 58px 124px 78px; align-items: center; gap: 0 12px; min-height: 48px; padding: 7px 14px; }
+.gh-repo:hover { background: var(--gh-raised); }
+.gh-pin { position: relative; z-index: 1; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--gh-muted); font: var(--text-lg) / 1 var(--font); cursor: pointer; }
+.gh-pin:hover { background: var(--fill-hover); color: var(--text); }
+.gh-pin.on { color: var(--gh-amber); }
+.gh-reponame { overflow: hidden; min-width: 0; padding: 0; border: 0; background: none; color: var(--gh-link); font: 14.5px / 1.45 var(--font); text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.gh-reponame > b { font-weight: 600; }
+/* The whole line goes into it; its star, its pull requests and its Actions stand above, with a click of their own. */
+.gh-reponame::after { content: ""; position: absolute; inset: 0; }
+.gh-reponame:focus-visible { outline: none; }
+.gh-reponame:focus-visible::after { outline: 2px solid var(--gh-link); outline-offset: -2px; }
+.gh-repo .gh-grow > .gh-row { flex-wrap: nowrap; }
+.gh-repo .gh-grow > small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gh-repo .gh-tag { flex: none; color: var(--gh-muted); font-style: normal; }
+.gh-repo .gh-tag--you { border-color: color-mix(in srgb, var(--gh-amber) 55%, transparent); color: var(--gh-amber); font-weight: 600; }
+.gh-lang { display: flex; align-items: center; gap: 6px; overflow: hidden; color: var(--gh-muted); font-size: var(--text-sm); white-space: nowrap; }
+.gh-lang > i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--gh-muted); }
+.gh-repo-pulls, .gh-repo-runs { font-size: var(--text-sm); white-space: nowrap; }
+.gh-repo-link { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 5px; padding: 3px 0; border: 0; background: none; color: var(--gh-link); font: var(--text-sm) var(--font); cursor: pointer; }
+.gh-repo-link:hover { text-decoration: underline; }
+.gh-repo-link .gh-icon { width: 14px; height: 14px; }
+:is(.gh-pin, .gh-repo-link):focus-visible { outline: 2px solid var(--gh-link); outline-offset: 1px; }
+.gh-repo-when { text-align: right; white-space: nowrap; }
+/* A small island: what is said of it gives way to its name. */
+@container (max-width: 760px) {
+  .gh .gh-repo { grid-template-columns: 22px minmax(0, 1fr) 58px 124px 78px; }
+  .gh-lang { display: none; }
+}
+@container (max-width: 560px) {
+  .gh .gh-repo { grid-template-columns: 22px minmax(0, 1fr) 58px 78px; }
+  .gh-repo-runs { display: none; }
+}

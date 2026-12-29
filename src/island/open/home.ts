@@ -16,6 +16,7 @@ import { render, atlantisNow } from "../draw";
 import { goToEntry, placeOf, pick, goToTask, acknowledgeSession, openConversation, goToCards, openAtlantis } from "../go";
 import type { Waiting } from "../notices/stand";
 import { reviewsNow, runsForYou } from "../github/now";
+import { toHome } from "../github/repos";
 import { chatNumber } from "../closed/floats";
 import { sessionCritter } from "./agents";
 import { updateQuestionBox, updatePills } from "../updates/ask";
@@ -88,7 +89,11 @@ export function homeItems(accounts: ReturnType<typeof shownAccounts>, reviews: R
       isle.cameFrom = "notices";
       openAtlantis(w.pull.url);
     }));
-    cards.push(pullsCard([...waiting.lines.filter((line) => pulls.includes(line.key)), ...plans], reviews.count + own, () => pick("prs")));
+    cards.push(pullsCard([...waiting.lines.filter((line) => pulls.includes(line.key)), ...plans], reviews.count + own, () => {
+      isle.prOpen = null;
+      toHome("mine");
+      pick("prs");
+    }));
   }
   return [
     homeHead(waiting.lines.length, now),

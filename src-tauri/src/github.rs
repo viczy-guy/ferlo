@@ -565,7 +565,8 @@ pub fn open_url(url: String, app: AppHandle, state: State<'_, GithubState>) -> R
         // A reply's box, kept once GitHub's answer moved its notice on (#261).
         && !crate::reply::replied_to(&url)
         && !crate::review::read_here(&url)
-        && !crate::runs::code_page(&app, &url)
+        && !crate::runs::repo_page(&app, &url)
+        && !crate::repos::has_page(&state, &url)
     {
         return Err("URL is not in the current GitHub summary".into());
     }

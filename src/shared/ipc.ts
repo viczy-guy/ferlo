@@ -18,7 +18,7 @@ import type { Cleaned, CleanupFolders, CleanupList, CleanupView, CleanupWarning 
 import type { Protection, SecBlocked } from "./ipc/protection";
 import type { MusicAsk, MusicChoice, MusicSite, MusicView } from "./ipc/music";
 import type { Attached, TalkChat, TalkIntent, TalkListed, TalkSaid, TalkTold, TalkTurn } from "./ipc/talk";
-import type { Explanation, FolderLook, FolderSaved, FolderShown, GithubStatus, Person, PullDraft, PullOrder, PullPeople, PullView, PullWhole, PullLive, PlanSheets, ActionRun, PullCheck, JobWhole, PullWords, MergeStanding, MergeWay, ReviewNote, ReviewVerdict, RepoCode, CodeLast, RobotComment, Tell, TerminalOutput, TerminalResume } from "./ipc/github";
+import type { Explanation, FolderLook, FolderSaved, FolderShown, GithubStatus, Person, PullDraft, PullOrder, PullPeople, PullView, PullWhole, PullLive, PlanSheets, ActionRun, PullCheck, JobWhole, PullWords, MergeStanding, MergeWay, ReviewNote, ReviewVerdict, RepoCode, RepoList, RepoNow, RepoPulls, CodeLast, RobotComment, Tell, TerminalOutput, TerminalResume } from "./ipc/github";
 
 export * from "./ipc/sessions";
 export * from "./ipc/island";
@@ -66,10 +66,18 @@ export const api = {
   githubLive: (login: string, url: string, id: string) => invoke<PullLive>("github_live", { login, url, id }),
   /** Its Atlantis plan, whole; `null`, none in its comments. */
   githubPlan: (login: string, url: string, id: string) => invoke<PlanSheets | null>("github_plan", { login, url, id }),
+  /** The repositories `login` sees, the ones pushed to last first (#333); not `all`, the first 100 alone, sooner. */
+  githubRepos: (login: string, all: boolean) => invoke<RepoList>("github_repos", { login, all }),
+  /** How some of those stand now, at most 30; one GitHub did not answer for is left out. */
+  githubRepoNows: (login: string, names: string[]) => invoke<RepoNow[]>("github_repo_nows", { login, names }),
+  /** The open pull requests of one of them. */
+  githubRepoPulls: (login: string, repo: string) => invoke<RepoPulls>("github_repo_pulls", { login, repo }),
+  /** Pins one on top of `login`'s list, or takes it off; the preferences come back with it. */
+  githubPin: (login: string, repo: string, on: boolean) => invoke<void>("github_pin", { login, repo, on }),
   /** What a repository's branch has at `path` ("" is its root); without a branch, its own. */
   githubCode: (login: string, repo: string, branch: string | null, path: string) => invoke<RepoCode>("github_code", { login, repo, branch, path }),
   githubCodeLasts: (login: string, repo: string, commit: string, path: string, names: string[]) => invoke<CodeLast[]>("github_code_lasts", { login, repo, commit, path, names }),
-  /** The Actions of a repository `login`'s lists tell of: its latest runs, one with its jobs, a job with its steps and what it wrote. */
+  /** The Actions of a repository `login`'s lists tell of, or that it listed: its latest runs, one with its jobs, a job with its steps and what it wrote. */
   githubRuns: (login: string, repo: string) => invoke<ActionRun[]>("github_runs", { login, repo }),
   githubRun: (login: string, repo: string, run: number) => invoke<{ run: ActionRun; jobs: PullCheck[] }>("github_run", { login, repo, run }),
   githubJob: (login: string, repo: string, job: number) => invoke<JobWhole>("github_job", { login, repo, job }),

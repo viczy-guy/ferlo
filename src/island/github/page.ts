@@ -96,17 +96,21 @@ export interface GhPage {
   key: string;
   /** "loja/site"; without one, every repository. */
   repo?: string;
+  /** The way out of it, before its name. */
+  back?: HTMLElement;
   /** At the end of the bar. */
   buttons: HTMLElement[];
   body: Node[];
   /** Its parts scroll, each on its own. */
   still?: boolean;
+  /** Back to it, it is where it was left. */
+  stays?: boolean;
 }
 
-/** Where the list was left: back from a pull request, it is there again. */
-let listAt = 0;
+/** Where each list was left: back from a pull request, say, it is there again. */
+const left = new Map<string, number>();
 
-export function ghPage({ key, repo, buttons, body, still }: GhPage): HTMLElement {
+export function ghPage({ key, repo, back, buttons, body, still, stays }: GhPage): HTMLElement {
   const page = el("div", "gh");
   const top = el("header", "gh-top");
   const where = el("h2", "gh-where");
@@ -114,18 +118,18 @@ export function ghPage({ key, repo, buttons, body, still }: GhPage): HTMLElement
     const [owner = "", name = ""] = repo.split("/");
     where.append(`${owner} `, el("i", "gh-dim", "/"), " ", el("b", undefined, name));
   } else where.append(el("b", undefined, "GitHub"));
-  top.append(ghIcon("mark"), where, el("span", "gh-grow"), ...buttons);
+  top.append(ghIcon("mark"), ...(back ? [back] : []), where, el("span", "gh-grow"), ...buttons);
   const inside = el("div", `gh-body${still ? " gh-body--still" : ""}`);
   inside.dataset.scroll = key;
   inside.append(...body);
-  if (!repo) {
-    const at = listAt;
+  if (stays) {
+    const at = left.get(key) ?? 0;
     // A redraw of its own puts it back itself.
     queueMicrotask(() => {
       if (inside.scrollTop === 0) inside.scrollTop = at;
     });
     inside.addEventListener("scroll", () => {
-      if (inside.isConnected) listAt = inside.scrollTop;
+      if (inside.isConnected) left.set(key, inside.scrollTop);
     });
   }
   page.append(top, inside);

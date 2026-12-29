@@ -15,13 +15,14 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
 use crate::github::{self, GhError, GithubState};
-use crate::review::{in_sight, read_repo, Writing, NOT_IN_SIGHT, ODD};
+use crate::repos::listed;
+use crate::review::{read_repo, readable, Writing, NOT_IN_SIGHT, ODD};
 
 /// The most of a job's log, or of a plan's comments, that is read; one
 /// longer is seen on GitHub.
 const MAX_LOG: u64 = 24 * 1024 * 1024;
 const LOG_TIMEOUT: Duration = Duration::from_secs(60);
-const NO_REPO: &str = "Ferlo does not read that repository.";
+pub(crate) const NO_REPO: &str = "Ferlo does not read that repository.";
 const NOT_SHOWN: &str = "That job is no longer the one shown.";
 const NO_LOG: &str = "GitHub did not give this job's log.";
 
@@ -29,7 +30,7 @@ const NO_LOG: &str = "GitHub did not give this job's log.";
 static FAILED: Mutex<Vec<(String, String, u64)>> = Mutex::new(Vec::new());
 const KEPT_FAILED: usize = 50;
 
-async fn aside<T: Send + 'static>(
+pub(crate) async fn aside<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
     let done = tauri::async_runtime::spawn_blocking(work).await;
@@ -45,29 +46,44 @@ fn get(gh: &Path, login: &str, path: Option<String>, jq: Option<&str>) -> Result
     github::run_gh(gh, &args, Some(&token)).map_err(|GhError(e)| e)
 }
 
-/// A folder's or a file's page, of a repository Ferlo reads.
-pub(crate) fn code_page(app: &AppHandle, url: &str) -> bool {
+/// The page of a repository Ferlo reads, or of a folder, a file or a run in it.
+pub(crate) fn repo_page(app: &AppHandle, url: &str) -> bool {
     let state = app.state::<GithubState>();
     let logins = state.logins();
-    code::repo_of(url).is_some_and(|repo| logins.iter().any(|login| state.has_repo(login, repo)))
+    ferlo_core::repos::repo_of(url)
+        .is_some_and(|repo| logins.iter().any(|login| shows(&state, login, repo)))
 }
 
-/// One its lists tell of, or of a pull request open here that left them.
-fn sees(app: &AppHandle, login: &str, repo: &str) -> bool {
+/// One its lists tell of, or among its repositories as last listed (#333).
+fn shows(state: &GithubState, login: &str, repo: &str) -> bool {
+    state.has_repo(login, repo) || (state.reads(login) && listed(login, repo))
+}
+
+/// One its lists tell of, or of a pull request open here that left them: the
+/// only ones whose jobs are run again.
+fn told(app: &AppHandle, login: &str, repo: &str) -> bool {
     let state = app.state::<GithubState>();
     state.has_repo(login, repo) || (state.reads(login) && read_repo(login, repo))
 }
 
-fn may_read(app: &AppHandle, login: &str, repo: &str) -> Result<std::path::PathBuf, String> {
+fn sees(app: &AppHandle, login: &str, repo: &str) -> bool {
+    told(app, login, repo) || shows(&app.state::<GithubState>(), login, repo)
+}
+
+pub(crate) fn may_read(
+    app: &AppHandle,
+    login: &str,
+    repo: &str,
+) -> Result<std::path::PathBuf, String> {
     if !sees(app, login, repo) {
         return Err(NO_REPO.into());
     }
     github::find_gh().ok_or_else(|| "GitHub CLI not found".into())
 }
 
-/// Its code: only of one its lists tell of now.
+/// Its code: only of one its lists tell of now, or that it listed.
 fn may_read_code(app: &AppHandle, login: &str, repo: &str) -> Result<std::path::PathBuf, String> {
-    if !app.state::<GithubState>().has_repo(login, repo) {
+    if !shows(&app.state::<GithubState>(), login, repo) {
         return Err(NO_REPO.into());
     }
     may_read(app, login, repo)
@@ -81,7 +97,7 @@ pub async fn github_live(
     url: String,
     id: String,
 ) -> Result<Live, String> {
-    let pull = in_sight(&app.state::<GithubState>(), &login, &url, &id).ok_or(NOT_IN_SIGHT)?;
+    let pull = readable(&app.state::<GithubState>(), &login, &url, &id).ok_or(NOT_IN_SIGHT)?;
     aside(move || {
         let gh = github::find_gh().ok_or("GitHub CLI not found")?;
         let id = [format!(
@@ -103,7 +119,7 @@ pub async fn github_plan(
     url: String,
     id: String,
 ) -> Result<Option<Sheets>, String> {
-    let pull = in_sight(&app.state::<GithubState>(), &login, &url, &id).ok_or(NOT_IN_SIGHT)?;
+    let pull = readable(&app.state::<GithubState>(), &login, &url, &id).ok_or(NOT_IN_SIGHT)?;
     aside(move || {
         let plan = pull.plan.as_ref().ok_or(NOT_IN_SIGHT)?;
         let gh = github::find_gh().ok_or("GitHub CLI not found")?;
@@ -269,6 +285,9 @@ pub async fn github_rerun(
     job: u64,
 ) -> Result<(), String> {
     aside(move || {
+        if !told(&app, &login, &repo) {
+            return Err(NO_REPO.into());
+        }
         let gh = may_read(&app, &login, &repo)?;
         let one = (login, repo, job);
         let shown = || {
@@ -285,7 +304,7 @@ pub async fn github_rerun(
         let path = format!("{}/rerun", runs::job_path(repo, *job).ok_or(NO_REPO)?);
         let token = github::account_token(&gh, login).map_err(|GhError(e)| e)?;
         // Turned off or hidden while its token was read: nothing goes.
-        if !sees(&app, login, repo) {
+        if !told(&app, login, repo) {
             return Err(NO_REPO.into());
         }
         let args = ["api", "--hostname", "github.com", "--method", "POST", &path];

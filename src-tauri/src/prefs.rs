@@ -111,6 +111,8 @@ pub struct IslandPrefs {
     pub notes_changed: Vec<ferlo_core::notes::health::Changed>,
     /// The cards and pages starred in the JiraBot (21/12), in your order.
     pub jira_favs: Vec<ferlo_core::jira::favs::Fav>,
+    /// The repositories pinned in GitHub (29/12).
+    pub github_pins: Vec<ferlo_core::repos::Pin>,
     /// The news walked through on the island (22/12); `None`, never.
     pub news_seen: Option<String>,
 }
@@ -206,6 +208,7 @@ impl From<&Prefs> for IslandPrefs {
             note_favs: prefs.note_favs.clone().unwrap_or_default(),
             notes_changed: prefs.notes_changed.clone().unwrap_or_default(),
             jira_favs: prefs.jira_favs.clone(),
+            github_pins: prefs.github_pins.clone(),
             news_seen: prefs.news_seen.clone(),
         }
     }

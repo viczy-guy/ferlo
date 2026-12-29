@@ -20,6 +20,8 @@ import { openPage, readGuides, setAgentsPrefs } from "./agents/agents";
 import { armCard, cardKey } from "./cards/cards";
 import { actionsBack } from "./github/actions";
 import { codeBack } from "./github/code";
+import { setPins } from "./github/home";
+import { leaveRepo } from "./github/repos";
 import { closeReview, keepReviews, setReviewHooks } from "./github/approve";
 import { setReviewAskHooks } from "./github/ask";
 import { keepReplies, replyTurn, setReplyHooks } from "./github/reply";
@@ -414,6 +416,7 @@ async function start(): Promise<void> {
     if (setMusicPrefs(payload)) render();
     if (setAgentsPrefs(payload)) render();
     if (setJiraFavs(payload)) render();
+    if (setPins(payload)) render();
     if (setJiraModel(payload) && isle.view === "jira") render();
     if (payload.small !== isle.smallIsland) {
       isle.smallIsland = payload.small;
@@ -518,7 +521,7 @@ async function start(): Promise<void> {
       render();
       return;
     }
-    if (isle.view === "prs" && isle.prOpen === null && (codeBack() || actionsBack())) {
+    if (isle.view === "prs" && isle.prOpen === null && (codeBack() || actionsBack() || leaveRepo())) {
       render();
       return;
     }
@@ -709,7 +712,7 @@ async function start(): Promise<void> {
     }
     render();
   });
-  const [initialSnapshot] = await Promise.all([api.snapshot(), refreshHooksStatus(), api.githubStatus().then((value) => { if (!githubChanged) isle.github = value; }).catch(() => { /* GitHub is optional. */ }), api.githubPhotos().then((urls) => { if (!photosChanged) setPhotos(urls); }).catch(() => { /* Initials meanwhile. */ }), api.updatesStatus().then((value) => { if (!updatesChanged) isle.updates = value; }).catch(() => { /* Without a status the first steps leave updates out until the next event. */ }), api.islandPrefs().then((value) => { if (!islandChanged) { applyLook(value); isle.openSize = value.size ?? OPEN_SIZE; applySize(); setMascotSize(value.mascot_size); isle.sideNow = value.side; ({ mascot: isle.mascot, position: isle.position, drags: isle.draggable, join_notices: isle.joinNotices } = value); setSoundPrefs(value); setTaskPrefs(value); setNotesPrefs(value); setAgentsPrefs(value); setJiraFavs(value); setJiraModel(value); setCleanupPrefs(value); setMusicPrefs(value); isle.smallIsland = value.small; setLively(value.lively); isle.talksOn = value.talks; isle.newsSeen = value.news_seen; isle.youMet = value.you_met; isle.talkModel = value.talk_model; setLanguage(value.language); } }).catch(() => { /* Keep the island defaults. */ }), api.islandCutout().then((value) => { if (!cutoutChanged) setCutout(value); }).catch(() => { /* Keep the regular layout. */ })]);
+  const [initialSnapshot] = await Promise.all([api.snapshot(), refreshHooksStatus(), api.githubStatus().then((value) => { if (!githubChanged) isle.github = value; }).catch(() => { /* GitHub is optional. */ }), api.githubPhotos().then((urls) => { if (!photosChanged) setPhotos(urls); }).catch(() => { /* Initials meanwhile. */ }), api.updatesStatus().then((value) => { if (!updatesChanged) isle.updates = value; }).catch(() => { /* Without a status the first steps leave updates out until the next event. */ }), api.islandPrefs().then((value) => { if (!islandChanged) { applyLook(value); isle.openSize = value.size ?? OPEN_SIZE; applySize(); setMascotSize(value.mascot_size); isle.sideNow = value.side; ({ mascot: isle.mascot, position: isle.position, drags: isle.draggable, join_notices: isle.joinNotices } = value); setSoundPrefs(value); setTaskPrefs(value); setNotesPrefs(value); setAgentsPrefs(value); setJiraFavs(value); setPins(value); setJiraModel(value); setCleanupPrefs(value); setMusicPrefs(value); isle.smallIsland = value.small; setLively(value.lively); isle.talksOn = value.talks; isle.newsSeen = value.news_seen; isle.youMet = value.you_met; isle.talkModel = value.talk_model; setLanguage(value.language); } }).catch(() => { /* Keep the island defaults. */ }), api.islandCutout().then((value) => { if (!cutoutChanged) setCutout(value); }).catch(() => { /* Keep the regular layout. */ })]);
   if (!snapshotChanged) isle.snapshot = initialSnapshot;
   render();
   // In the language just read.

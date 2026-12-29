@@ -7,7 +7,7 @@ import { openPage } from "./agents/agents";
 import { armCard } from "./cards/cards";
 import { shownAccounts } from "./github/github";
 import { openRun } from "./github/actions";
-import { toArea } from "./github/repos";
+import { toHome } from "./github/repos";
 import { openAt, type PullTab } from "./github/pull";
 import { sessionKey } from "./notch";
 import { homeClosed, showFeed } from "./home/home";
@@ -286,11 +286,18 @@ function openAction(notice: ViewNotice): boolean {
 /** The page of that pull request, at `tab`; `key`, the notice that has a box of its own there, lit. */
 export function openPull(url: string, key = "", tab: PullTab = "talk"): void {
   isle.prOpen = pullOf(url) ?? url;
-  toArea("pulls");
+  toHome("mine");
   // No page of its own here: its notice is in the whole list.
   if (!inPulls(url)) isle.prFilter = "all";
   openAt(tab);
   light(isle.prOpen, key);
+  openOn("prs");
+}
+
+/** The list of yours and what asks for you. */
+export function openPulls(): void {
+  isle.prOpen = null;
+  toHome("mine");
   openOn("prs");
 }
 
