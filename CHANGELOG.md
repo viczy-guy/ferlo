@@ -6,6 +6,8 @@ follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-29
+
 ### Added
 
 - **Your repositories, in the GitHub tab:** it now opens on the repositories of
