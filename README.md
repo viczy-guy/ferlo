@@ -37,6 +37,7 @@ without leaving what you are doing.
   seconds; a pull request's page with its files, what runs on it and its logs;
   approve, reply or merge as your account, through `gh`, by the repository's
   rules; Atlantis's plan by project, applied after reading the exact comment.
+  The repositories of each account, with their code, as on GitHub.
 - **Your security notes.** What Claude Code never reads, never runs, or has to
   ask first. They hold in its own hook, even with Ferlo closed.
 - **Yours.** Mascots that follow the mouse and react to a click, sounds you

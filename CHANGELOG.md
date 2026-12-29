@@ -6,15 +6,17 @@ follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-29
+
 ### Added
 
 - **Your repositories, in the GitHub tab:** it now opens on the repositories of
   the account you pick, with a search, the ones you pinned on top, how many pull
-  requests are open, and whether the Actions passed. Inside one, its code, its
+  requests are open, and how the Actions went on its main branch. Inside one, its code, its
   open pull requests (the last 50) and its Actions. A pull request that is not yours and
   does not ask for your review opens only to be read.
 - **A repository's page, as on GitHub:** its branches, tags and commits, **Go to
-  file** to find any file by a piece of its path, the green **Code** button with the
+  file** to find a file by a piece of its path, the green **Code** button with the
   address to copy, and beside the folders what it is, its last release, who
   contributes and its languages. Issues, Projects, Wiki, Security and Insights open
   on GitHub.

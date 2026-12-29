@@ -85,6 +85,9 @@ picture, with drawings, is in [docs/visao](visao/README.md) (in Portuguese).
       with the logs; Atlantis's plan by project, planned and applied one at a
       time; a repository's Actions and code; and the merge, by GitHub's rules
       (#322, #324, #330).
+- [x] **A6c · v0.15.0 — Your repositories.** The GitHub tab opens on the
+      repositories of the account you pick, and each one has its page: branches,
+      tags, commits, a search for files, and what it is (#333, #335).
 - [ ] **A7 — Your agents,** after it. A recipe per agent: model, folder,
       instructions, tools and knowledge sources.
 - [ ] **A8 · v1.0 — Connected app.** An optional account; notices and approvals
