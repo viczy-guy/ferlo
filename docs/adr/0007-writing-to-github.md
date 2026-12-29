@@ -4,7 +4,8 @@
 2026-12-02, #250; reviews, replies and Atlantis from the island, #91, #261
 and #163, on 2026-12-04; no approval without seeing the changes, a
 comment on a pull request open in the island, a failed job run again, and
-comments on lines within a review, on 2026-12-28)
+comments on lines within a review, on 2026-12-28; the merge, and one Atlantis
+project planned alone, #330, on 2026-12-29)
 
 ## Context
 
@@ -32,6 +33,8 @@ writes come later (approving a pull request, #91; replying, #261; Atlantis,
    it, while held. An apply asks first, in the box: the comment, the pull
    request, the account, where, the numbers and what is destroyed, by name;
    its button says the weight. A plan, which changes nothing, does not ask.
+   A merge asks first too: the pull request, the branch, the account, how, and
+   its commit's title.
 2. **The place is fixed in Rust.** A suggestion goes only to
    `viczy-guy/ferlo` (`cortex_core::suggestion::REPO`). The page sends what
    it is (one of three kinds), the text and the account; never a repository
@@ -72,7 +75,12 @@ writes come later (approving a pull request, #91; replying, #261; Atlantis,
    when Ferlo itself showed it failed, to that account, in a repository its
    lists tell of, or of one of the last 20 pull requests opened here (Rust keeps the last 50; the page's number
    only picks one), after the page asked; the job, and what waits for it, run
-   as that account, with no words of anyone's.
+   as that account, with no words of anyone's. A merge (#330) goes only to a
+   pull request in that same sight, by GitHub's id for it
+   (`mergePullRequest`, `ferlo_core::review::merge::MUTATION`), of the commit
+   the page showed, which GitHub checks too (`expectedHeadOid`), and one of the
+   three ways the repository and its rules take; it carries no words, so its
+   commit has GitHub's own.
 3. **Checked and capped in `cortex-core`.** The text: not empty, at most
    2,000 characters, line ends made `\n`, no other control character (nor
    the ones that turn text around, which could disguise a title). The title
@@ -85,7 +93,7 @@ writes come later (approving a pull request, #91; replying, #261; Atlantis,
    approval without words goes with none, as does a comment that has some on
    lines. Those get the same check, 20 at most and about 20,000 characters in all. A comment to Atlantis
    carries no words of the page's: Rust writes `atlantis plan`, `atlantis
-   apply`, or one project's `atlantis apply -p name` (`-d folder`, and
+   apply`, or one project's `atlantis plan -p name` or `atlantis apply -p name` (`-d folder`, and
    `-w workspace` unless the default one, for a project without a name),
    each name one word of letters, digits and `._/-`, never a flag nor `..`
    (`cortex_core::atlantis::ask`); and only while that plan can take it: an
@@ -95,8 +103,11 @@ writes come later (approving a pull request, #91; replying, #261; Atlantis,
    wrote (named for Atlantis, as for the live log): anyone who may push can
    write a status whose numbers lie, so a project's status from another
    account is not read, and its plan is then not applied from the island;
-   one project is applied alone only when the plan's
-   comment, read whole, gives each project its own status's numbers. It
+   one project is applied alone, whatever the others did (#330), only when its
+   own plan in the comments gives its own status's numbers, was made since its
+   last apply, and Atlantis kept it (it says "This plan was not saved" when it
+   did not); the ones known only by the pull request's Atlantis tab are the ones Rust
+   itself read there, of that same plan. It
    counts once GitHub says the comment
    is made on that pull request; Atlantis decides the rest, by its own
    rules.
@@ -132,9 +143,19 @@ writes come later (approving a pull request, #91; replying, #261; Atlantis,
    seconds side by side, 16 at most until written; then they write one at a
    time, and wait for a review's write rather than fail, as they were told
    sent).
-6. **Without an account,** the browser opens GitHub's own form, filled in,
+6. **No rule is passed over (#330).** GitHub's API merges past a rule for who
+   may bypass it, an admin say, without a word. So Rust reads how the pull
+   request stands just before (`mergeStateStatus`, its branch's rules and the
+   checks of its last commit) and sends the merge only when GitHub itself says
+   nothing holds it: blocked, behind, in conflict, a draft, a merge queue, not
+   worked out yet or a word Ferlo does not know, and nothing goes. A rule that
+   appears in the second between that read and the write is GitHub's to hold.
+   One more is Ferlo's own: what Atlantis planned on the last commit is
+   applied, all of it, by its statuses; a commit it did not plan after one it did waits too.
+   This keeps an honest order, it is no guard against who may write a status.
+7. **Without an account,** the browser opens GitHub's own form, filled in,
    and the user sends it there; or the text is copied, to send another way.
-7. **What Ferlo cannot set, a workflow sets.** People outside the project
+8. **What Ferlo cannot set, a workflow sets.** People outside the project
    cannot label an issue through the API. A workflow labels the issues that
    carry Ferlo's marker (an HTML comment in the body) or the form's label,
    and puts them on the board once the maintainer saves a token for it. In a
@@ -156,6 +177,8 @@ writes come later (approving a pull request, #91; replying, #261; Atlantis,
 - A review approves the commit that was seen, named in it, and no other. It
   goes as the first shown account the request asks; another
   account asked reviews on GitHub.
+- An admin who means to pass over a rule does it on GitHub; Ferlo never offers it.
+- A merge is not undone from Ferlo: GitHub's page has Revert.
 - A reply goes 5 seconds after its click unless undone, even if the island
   folded meanwhile or a newer comment came: where was fixed at the click. A
   newer comment while it is still being written takes the field and its

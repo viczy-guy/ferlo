@@ -182,11 +182,10 @@ function ownMenu(pull: PullRequest, name: string, redraw: () => void): { button:
   return { button: dots, panel };
 }
 
-/** Yours, its main button, in green: the merge (on GitHub: Ferlo never merges), or Apply…, which Atlantis's `card` has once open. */
+/** Yours, its main button, in green: Apply…, which Atlantis's `card` has once open. */
 function ownMain(pull: PullRequest, actions: PullActions, card: boolean, show: () => void): HTMLElement[] {
-  // What failed is in the box above it.
-  if (pull.checks === "failing") return [];
-  if (readyToMerge(pull)) return [button("btn-allow", `${t("prs.merge")} ↗`, () => actions.open(pull.url))];
+  // What failed is in the box above it; the merge, in the one under it (`merge.ts`).
+  if (pull.checks === "failing" || readyToMerge(pull)) return [];
   return card ? [] : applyInFoot(pull, actions, show);
 }
 

@@ -8,7 +8,7 @@
 import { button, copy, el } from "../../shared/dom";
 import { fromRust, language, t } from "../../shared/i18n";
 import { api, type AtlantisRun, type Plan, type PlanAct, type PlanField, type PlanResource, type PlanSheet, type PlanSheets, type PlanShown, type PlanTold, type PullRequest } from "../../shared/ipc";
-import { askedNow, asking, asPlanned, atlantisAsks, atlantisOnly } from "../atlantis/act";
+import { aloneAsks, askedNow, asking, asPlanned, atlantisAsks, planningOnly } from "../atlantis/act";
 import { logLink, nowLine, running, timer } from "../atlantis/atlantis";
 import { envTags, kindName } from "../atlantis/plans";
 import { keepFocus } from "../history/history";
@@ -34,6 +34,8 @@ type Only = (typeof COUNTED)[number] | "outputs";
 /** One plan as read, and where you are in it. */
 interface Look {
   sheets: PlanSheets | null;
+  /** The ones before them: a project planned alone leaves the others there while it runs. */
+  before: PlanSheets | null;
   /** The plan they are of (`planned_at`): never drawn for another. */
   of: string;
   /** What Atlantis said when it was last read: another, and it is read again. */
@@ -61,7 +63,7 @@ const KEPT = 3;
 let drawn: { key: string; node: HTMLElement } | null = null;
 
 function lookOf(key: string): Look {
-  const look = looks.get(key) ?? { sheets: null, of: "", version: "", seen: "", reading: false, failed: null, read: 0, only: null, raw: false, every: null, turned: new Map(), bare: new Set(), copied: null };
+  const look = looks.get(key) ?? { sheets: null, before: null, of: "", version: "", seen: "", reading: false, failed: null, read: 0, only: null, raw: false, every: null, turned: new Map(), bare: new Set(), copied: null };
   looks.delete(key);
   looks.set(key, look);
   for (const old of [...looks.keys()].slice(0, -KEPT)) looks.delete(old);
@@ -85,7 +87,10 @@ const whole = (sheets: PlanSheets | null, { stage }: Plan): boolean =>
 
 /** A plan of its own is only there once planned; what an apply hands out, once it ends. */
 function read(look: Look, { login, id, pull, plan, actions }: PlanView): void {
-  if (look.of !== plan.planned_at) look.sheets = null;
+  if (look.of !== plan.planned_at) {
+    look.before = look.sheets ?? look.before;
+    look.sheets = null;
+  }
   const of = look.of = plan.planned_at;
   const version = `${plan.stage} ${plan.at} ${of} ${plan.runs_done}`;
   if (plan.stage === "planning" || look.reading) return;
@@ -125,15 +130,21 @@ interface Project {
   sheet: PlanSheet | undefined;
 }
 
-function projectsOf({ sheets }: Look, plan: Plan): Project[] {
+const broke = ({ run, sheet }: Project): boolean => run?.state === "failed" || (sheet !== undefined && (sheet.applied ?? sheet).failed);
+
+function projectsOf({ sheets, before }: Look, plan: Plan, url: string): Project[] {
   const runs = new Map(plan.runs.map((run) => [run.name, run]));
-  // A plan going: the one before it is of another commit.
-  const all = plan.stage === "planning" ? [] : (sheets?.projects ?? []);
+  // A plan going: the one before it is of another commit, but for the projects one planned alone left as they were.
+  const only = planningOnly(url);
+  const kept = only === null ? [] : (before?.projects ?? []).filter(({ id }) => id !== only);
+  const all = plan.stage === "planning" || !sheets ? kept : sheets.projects;
   // Two workspaces of a folder share its label: each by its id then.
   const twice = (label: string): boolean => all.filter((one) => one.label === label).length > 1;
   const known: Project[] = all.map((sheet) => ({ id: sheet.id, label: twice(sheet.label) ? sheet.id : sheet.label, run: runs.get(sheet.id), sheet }));
   const seen = new Set(known.map(({ id }) => id));
-  return [...known, ...plan.runs.filter(({ name }) => !seen.has(name)).map((run) => ({ id: run.name, label: run.env ? `${run.env} · ${run.label}` : run.label, run, sheet: undefined }))];
+  const every = [...known, ...plan.runs.filter(({ name }) => !seen.has(name)).map((run) => ({ id: run.name, label: run.env ? `${run.env} · ${run.label}` : run.label, run, sheet: undefined }))];
+  // What failed asks first.
+  return [...every.filter(broke), ...every.filter((one) => !broke(one))];
 }
 
 export function planView(view: PlanView): HTMLElement[] {
@@ -142,10 +153,11 @@ export function planView(view: PlanView): HTMLElement[] {
   read(look, view);
   const plan = asPlanned(raw);
   const { redraw } = actions;
-  const projects = projectsOf(look, raw);
+  const projects = projectsOf(look, raw, pull.url);
   const sheets = projects.flatMap(({ sheet }) => sheet ?? []);
   const name = `${pull.repo}#${pull.number}`;
-  const { top, question } = asking(pull.url, raw, name, actions);
+  const alone = look.sheets?.alone ?? [];
+  const { top, question } = asking(pull.url, alone.length > 0 ? { ...raw, targets: alone } : raw, name, actions);
 
   const head = el("div", "gh-planhead");
   const icon = atlantisIcon();
@@ -167,11 +179,20 @@ export function planView(view: PlanView): HTMLElement[] {
   if (sheets.length === 0 && raw.stage !== "planning") return [...over, el("p", "gh-none", t(look.reading ? "gh.reading" : "gp.none"))];
 
   const some = tools(look, sheets, redraw);
-  const stale = look.sheets && raw.stage !== "planning" ? [...(look.sheets.current ? [] : [t("gp.older")]), ...(look.sheets.cut ? [t("gp.cut")] : []), ...(look.sheets.missing > 0 ? [t("gp.missing", look.sheets.missing)] : [])] : [];
+  const stale = look.sheets && raw.stage !== "planning" ? [...apart(projects, look.sheets, raw), ...(look.sheets.current ? [] : [t("gp.older")]), ...(look.sheets.cut ? [t("gp.cut")] : []), ...(look.sheets.missing > 0 ? [t("gp.missing", look.sheets.missing)] : [])] : [];
   const both = el("div", "gh-files");
   const panes = paned(look, view, projects);
   both.append(list(look, projects, panes), panes);
   return [...over, ...some, ...stale.map((why) => el("p", "gh-note gh-note--box", why)), both];
+}
+
+/** Some failed, or were thrown away with them: what to do about it. */
+function apart(projects: Project[], { alone }: PlanSheets, plan: Plan): string[] {
+  if (alone.length === 0 || running(plan)) return [];
+  const failed = projects.filter(broke).length;
+  const gone = alone.filter(({ unsaved, applied, add, change, destroy }) => unsaved && !applied && add + change + destroy > 0).length;
+  if (gone > 0) return [t("gp.unsaved", gone)];
+  return failed > 0 ? [t("gp.someFailed", failed, projects.length)] : [];
 }
 
 /** What to see: all, only what is created, changed…; tidy, or as Atlantis wrote it. */
@@ -229,10 +250,10 @@ function signs(sheet: PlanSheet): HTMLElement {
   return node;
 }
 
-function stands({ run, sheet }: Project): Element {
-  const failed = run?.state === "failed" || (sheet && (sheet.applied ?? sheet).failed);
+function stands(project: Project): Element {
+  const { run, sheet } = project;
   if (run?.state === "running" || run?.state === "queued" && !sheet) return standSign({ state: "pending", waiting: run.state === "queued" });
-  return standSign({ state: failed ? "failing" : "passing" });
+  return standSign({ state: broke(project) ? "failing" : "passing" });
 }
 
 function list(look: Look, projects: Project[], panes: HTMLElement): HTMLElement {
@@ -264,7 +285,7 @@ function paned(look: Look, view: PlanView, projects: Project[]): HTMLElement {
       if (held.isConnected && document.activeElement === document.body) held.focus({ preventScroll: true });
     });
   }
-  const state = JSON.stringify([key, language(), look.read, look.only, look.raw, look.every, [...look.turned], [...look.bare], look.copied, plan, login, actions.writer(pull.url), askedNow(pull.url, plan)]);
+  const state = JSON.stringify([key, language(), look.read, look.only, look.raw, look.every, [...look.turned], [...look.bare], look.copied, plan, login, actions.writer(pull.url), askedNow(pull.url, plan), planningOnly(pull.url)]);
   if (drawn?.key !== state) {
     const node = el("div", "gh-diffs");
     node.dataset.scroll = `gh plan ${key}`;
@@ -294,8 +315,13 @@ function box(look: Look, { pull, plan, actions }: PlanView, project: Project): H
   else if (run?.state === "queued" && running(plan)) said.append(t("gh.queued"));
   else if (sheet?.applied) said.append(t(sheet.applied.failed ? "gp.notApplied" : "gp.applied", waited(sheet.applied.at)));
   head.append(said, ...(sheet ? [signs(sheet)] : []));
-  const only = sheet && !running(plan) ? atlantisOnly(pull.url, plan, `${pull.repo}#${pull.number}`, actions)(label) : null;
-  if (only) head.append(only);
+  const alone = running(plan) ? undefined : look.sheets?.alone.find((one) => one.id === id);
+  if (alone?.unsaved && !alone.applied && alone.add + alone.change + alone.destroy > 0) {
+    const tag = el("span", "gh-tag gh-tag--forces", t("gp.notKept"));
+    tag.title = t("gp.notKeptWhy");
+    head.append(tag);
+  }
+  if (alone) head.append(...aloneAsks(pull.url, plan, { ...alone, label }, `${pull.repo}#${pull.number}`, actions));
   if (run?.url) head.append(logLink(run.url, run.state === "running", actions.open));
   node.append(head);
   if (!sheet) node.append(el("p", "gh-hint gh-hint--flat", t(!running(plan) ? "gp.elsewhere" : run?.state === "queued" ? "gp.waits" : "gp.comes")));

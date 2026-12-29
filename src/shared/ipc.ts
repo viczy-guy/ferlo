@@ -18,7 +18,7 @@ import type { Cleaned, CleanupFolders, CleanupList, CleanupView, CleanupWarning 
 import type { Protection, SecBlocked } from "./ipc/protection";
 import type { MusicAsk, MusicChoice, MusicSite, MusicView } from "./ipc/music";
 import type { Attached, TalkChat, TalkIntent, TalkListed, TalkSaid, TalkTold, TalkTurn } from "./ipc/talk";
-import type { Explanation, FolderLook, FolderSaved, FolderShown, GithubStatus, Person, PullDraft, PullOrder, PullPeople, PullView, PullWhole, PullLive, PlanSheets, ActionRun, PullCheck, JobWhole, PullWords, ReviewNote, ReviewVerdict, RepoCode, CodeLast, RobotComment, Tell, TerminalOutput, TerminalResume } from "./ipc/github";
+import type { Explanation, FolderLook, FolderSaved, FolderShown, GithubStatus, Person, PullDraft, PullOrder, PullPeople, PullView, PullWhole, PullLive, PlanSheets, ActionRun, PullCheck, JobWhole, PullWords, MergeStanding, MergeWay, ReviewNote, ReviewVerdict, RepoCode, CodeLast, RobotComment, Tell, TerminalOutput, TerminalResume } from "./ipc/github";
 
 export * from "./ipc/sessions";
 export * from "./ipc/island";
@@ -75,6 +75,10 @@ export const api = {
   githubJob: (login: string, repo: string, job: number) => invoke<JobWhole>("github_job", { login, repo, job }),
   /** Runs a failed job shown here again, as `login`: only on a click, once it was asked (ADR 0007). */
   githubRerun: (login: string, repo: string, job: number) => invoke<void>("github_rerun", { login, repo, job }),
+  /** What its merge waits for, by GitHub's rules and Atlantis. */
+  githubStanding: (login: string, url: string, id: string) => invoke<MergeStanding>("github_standing", { login, url, id }),
+  /** Merges it at the commit `head`, as `login`: only on a click, once it was asked, and never past a rule (ADR 0007). */
+  githubMerge: (login: string, url: string, id: string, head: string, method: MergeWay["method"]) => invoke<void>("github_merge", { login, url, id, head, method }),
   /** `text` on its conversation, as `login`: only on a click (ADR 0007). */
   githubComment: (login: string, url: string, id: string, text: string) => invoke<void>("github_comment", { login, url, id, text }),
   /**

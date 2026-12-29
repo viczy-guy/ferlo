@@ -29,7 +29,9 @@ pub fn with_detail(mut plan: Plan, detail: Option<&Detail>) -> Plan {
         .and_then(|d| d.plan.as_ref())
         .filter(|s| same_run(&s.created_at, &plan.planned_at));
     if let Some(section) = section {
-        merge(&mut plan, section);
+        let earlier = detail.map_or(&[][..], |d| &d.earlier);
+        let whole = alone::whole(section, earlier, &plan);
+        merge(&mut plan, &whole);
     }
     plan.alerts = alerts(&plan);
     plan.can_plan = ask::can_plan(&plan);
@@ -39,6 +41,7 @@ pub fn with_detail(mut plan: Plan, detail: Option<&Detail>) -> Plan {
 
 fn merge(plan: &mut Plan, section: &Section) {
     plan.comment_url = Some(section.url.clone());
+    plan.apart = alone::apart(section, plan);
     let mut ops = [0u64; 4];
     for project in &section.projects {
         for (sum, n) in ops.iter_mut().zip(project.ops) {
@@ -105,7 +108,9 @@ fn merge(plan: &mut Plan, section: &Section) {
         };
         key(a).cmp(&key(b))
     });
-    plan.data = section.data.iter().cloned().collect();
+    let data: std::collections::BTreeSet<&String> =
+        section.projects.iter().flat_map(|p| &p.data).collect();
+    plan.data = data.into_iter().cloned().collect();
     if groups.len() > SHOWN_GROUPS {
         groups.truncate(SHOWN_GROUPS);
         plan.partial = true;
@@ -128,10 +133,18 @@ fn merge(plan: &mut Plan, section: &Section) {
         plan.targets = targets(&changed, &plan.applied_ids);
     }
     plan.drift = section.projects.iter().any(|p| p.drift);
+    // A project out of sight keeps its account: by its status's name.
+    let hidden: Vec<String> = plan
+        .stands
+        .iter()
+        .filter(|s| section.projects.iter().all(|p| p.id() != s.id))
+        .filter_map(|s| environment(&s.id).map(str::to_owned))
+        .collect();
     let envs: Vec<&str> = section
         .projects
         .iter()
         .filter_map(|p| environment(&p.dir))
+        .chain(hidden.iter().map(String::as_str))
         .collect();
     if let Some(env) = envs.iter().find(|e| is_production(e)).or(envs.first()) {
         plan.env = Some((*env).to_owned());
@@ -198,7 +211,7 @@ fn targets(changed: &[&Project], applied: &[String]) -> Vec<Target> {
             if labels.iter().filter(|l| *l == label).count() > 1 {
                 return None;
             }
-            let command = ask::apply_one(project)?;
+            let command = ask::one("apply", project)?;
             let [destroy, replace, change, add] = project.ops;
             let env = environment(&project.dir).map(str::to_owned);
             let id = project.id();

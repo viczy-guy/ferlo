@@ -105,6 +105,8 @@ const COMMANDS: &[&str] = &[
     "suggestion_open",
     "github_pull",
     "github_comment",
+    "github_merge",
+    "github_standing",
     "github_live",
     "github_plan",
     "github_code",

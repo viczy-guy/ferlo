@@ -8,13 +8,50 @@ use crate::{
     review::Writing,
 };
 use ferlo_core::{
-    atlantis::ask::{self, Ask},
+    atlantis::{
+        ask::{self, Ask},
+        Alone,
+    },
     reply,
 };
-use std::path::Path;
+use std::{path::Path, sync::Mutex};
 use tauri::{AppHandle, Manager};
 
 const MOVED: &str = "That plan moved on GitHub since.";
+
+/// The projects of the last plans read whole for their tab: what one alone is
+/// asked by.
+struct Read {
+    login: String,
+    url: String,
+    planned_at: String,
+    alone: Vec<Alone>,
+}
+static READ: Mutex<Vec<Read>> = Mutex::new(Vec::new());
+const KEPT: usize = 20;
+
+/// Keeps them, for the plan of `planned_at`.
+pub(crate) fn keep(login: &str, url: &str, planned_at: &str, alone: Vec<Alone>) {
+    let mut kept = READ.lock().unwrap_or_else(|e| e.into_inner());
+    kept.retain(|k| !(k.url == url && k.login == login));
+    if kept.len() >= KEPT {
+        kept.remove(0);
+    }
+    kept.push(Read {
+        login: login.into(),
+        url: url.into(),
+        planned_at: planned_at.into(),
+        alone,
+    });
+}
+
+fn kept(login: &str, url: &str, planned_at: &str) -> Vec<Alone> {
+    let kept = READ.lock().unwrap_or_else(|e| e.into_inner());
+    let one = kept
+        .iter()
+        .find(|k| k.url == url && k.login == login && k.planned_at == planned_at);
+    one.map(|k| k.alone.clone()).unwrap_or_default()
+}
 
 /// Asks Atlantis for `ask` on the pull request at `url`, as `login`: the
 /// plan it showed (`planned_at`), all of it or one project (`project`,
@@ -32,7 +69,11 @@ pub async fn github_atlantis(
         let state = app.state::<GithubState>();
         // Only a pull request Ferlo reads for that account, with that plan
         // still on it: never an address the page made up, nor words it wrote.
-        let place = || state.atlantis_place(&login, &url, &planned_at, ask, project.as_deref());
+        let place = || {
+            // Its own lock let go first.
+            let alone = kept(&login, &url, &planned_at);
+            state.atlantis_place(&login, &url, &planned_at, ask, project.as_deref(), &alone)
+        };
         let (id, body) = place().ok_or(MOVED)?;
         let _writing = Writing::start()?;
         let gh = github::find_gh().ok_or("GitHub CLI not found")?;
@@ -165,6 +206,31 @@ mod tests {
         let calls = calls(&gh);
         assert!(!calls.contains("[api]"), "{calls}");
         let _ = std::fs::remove_dir_all(gh.parent().unwrap());
+    }
+
+    #[test]
+    fn the_projects_read_are_of_that_plan_and_account_only() {
+        let (url, other) = ("https://github.com/a/b/pull/1", "2026-11-25T10:03:00Z");
+        let plan = ferlo_core::atlantis::from_statuses(&serde_json::json!([
+            {"context": "atlantis/plan", "state": "FAILURE", "description": "", "createdAt": AT, "creator": {"login": "atlantis"}},
+            {"context": "atlantis/plan: a", "state": "SUCCESS", "description": "Plan: 1 to add, 0 to change, 0 to destroy.", "createdAt": AT, "creator": {"login": "atlantis"}},
+            {"context": "atlantis/plan: b", "state": "FAILURE", "description": "", "createdAt": AT, "creator": {"login": "atlantis"}},
+        ]))
+        .unwrap();
+        let body = "Ran Plan for 2 projects:\n### 1. project: `a` dir: `a` workspace: `default`\n```diff\n  # x.a will be created\n```\n### 2. project: `b` dir: `b` workspace: `default`\n**Plan Error**\n```\nError: no\n```\n";
+        let answer = serde_json::json!({"data": {"node": {"comments": {"nodes": [{"body": body, "url": "https://github.com/a/b/pull/1#c", "createdAt": AT, "author": {"login": "atlantis"}}]}}}});
+        let sheets = ferlo_core::atlantis::read_sheets(&answer.to_string(), &plan)
+            .unwrap()
+            .unwrap();
+        keep("voce", url, AT, sheets.alone);
+        let of = |login, url, at| kept(login, url, at).len();
+        assert_eq!(of("voce", url, AT), 2);
+        assert_eq!((of("ana", url, AT), of("voce", url, other)), (0, 0));
+        assert_eq!(of("voce", "https://github.com/a/b/pull/2", AT), 0);
+        assert_eq!(
+            ask::comment(&plan, Ask::Plan, Some("b"), &kept("voce", url, AT)).as_deref(),
+            Some("atlantis plan -p b")
+        );
     }
 
     #[test]

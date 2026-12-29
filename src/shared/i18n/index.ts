@@ -69,6 +69,8 @@ const FROM_RUST: Record<string, string> = {
   "Something else is being sent to GitHub.": "Outra coisa está sendo enviada ao GitHub.",
   "That pull request no longer asks for your review.": "Esse PR não pede mais a sua revisão.",
   "See every file it changes before approving it.": "Veja todos os arquivos que ele muda antes de aprovar.",
+  "That pull request is not open any more.": "Esse PR não está mais aberto.",
+  "Something is missing now before it can be merged.": "Agora falta alguma coisa para o merge.",
   "It got a new commit: see what changed first.": "Entrou um commit novo: veja antes o que mudou.",
   "A comment is on a line that is no longer there.": "Um comentário está numa linha que não existe mais.",
   "Too much for one review: remove a comment, or make some shorter.": "É demais para uma revisão só: remova um comentário ou encurte alguns.",

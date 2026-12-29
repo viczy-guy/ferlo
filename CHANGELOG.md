@@ -25,6 +25,14 @@ follows [Semantic Versioning](https://semver.org).
   now be only a comment, too.
 - **Code, in the GitHub tab:** the folders, files and README of the repositories
   of your pull requests, on their latest branches, without leaving Ferlo. Only to be read.
+- **One Atlantis project at a time:** in the plan, each project has its own
+  "plan only this one" and "apply only this one". When one of them fails, plan
+  only that one again: the others stay as they are, and can be applied
+  meanwhile. When Atlantis did not keep their plans, Ferlo says so.
+- **Merge from Ferlo:** a pull request's page lists what is missing for its
+  merge, by the repository's rules: approvals, checks, conversations, conflicts,
+  who may merge. With nothing missing, **Merge…** asks how, and merges it. What
+  Atlantis planned must be applied first, and no rule is ever skipped.
 - An approval can carry a note of yours.
 
 ### Changed

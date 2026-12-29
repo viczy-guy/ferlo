@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 
 pub mod ask;
 
+mod alone;
 mod comments;
 mod cover;
 mod detail;
@@ -22,6 +23,7 @@ mod statuses;
 #[cfg(test)]
 mod tests;
 
+pub use alone::Alone;
 pub use comments::*;
 pub use detail::*;
 pub use sheet::*;
@@ -205,6 +207,29 @@ pub struct Target {
     pub applied: bool,
 }
 
+/// One project as its statuses tell it: Atlantis plans and applies each by
+/// itself too (`-p`), so each has its own times.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Stand {
+    /// Atlantis's id for it.
+    pub id: String,
+    pub planned_at: String,
+    /// Its plan's counts, as Terraform prints them; none when it failed, runs,
+    /// or changes nothing.
+    pub counts: Option<Applied>,
+    /// It has nothing to apply: its plan says so.
+    pub nothing: bool,
+    /// How its last apply after that plan ended.
+    pub applied: Option<bool>,
+}
+
+impl Stand {
+    /// Nothing of it is left to apply.
+    pub fn settled(&self) -> bool {
+        self.nothing || self.applied == Some(true)
+    }
+}
+
 /// Why Atlantis refused to apply, by its own words ("**Apply Failed**: …").
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -280,9 +305,21 @@ pub struct Plan {
     /// What the island may ask Atlantis now, as `ask::comment` allows it (#163).
     pub can_plan: bool,
     pub can_apply: bool,
-    /// Projects an apply after this plan applied, by Atlantis's id for them.
-    #[serde(skip)]
+    /// Projects applied since their plan, by Atlantis's id for them.
     pub applied_ids: Vec<String>,
+    /// What an apply of all of it has left to do, by the statuses.
+    pub left: Applied,
+    /// Every project of it.
+    #[serde(skip)]
+    pub stands: Vec<Stand>,
+    /// Atlantis says all of it is applied, or that nothing was to: by its
+    /// word on the whole, or on every project.
+    #[serde(skip)]
+    pub settled: bool,
+    /// An apply of all of it would not do what its statuses tell: Atlantis
+    /// threw some of its plans away, or they are out of sight.
+    #[serde(skip)]
+    pub apart: bool,
     /// Projects whose plan failed, by their statuses.
     #[serde(skip)]
     pub failed: u32,
@@ -307,6 +344,18 @@ pub struct Plan {
 }
 
 impl Plan {
+    /// Whether that project's plan is still the one of the comment posted at
+    /// `posted`: Atlantis posts it once the statuses of its projects are in.
+    fn still_planned(&self, id: &str, posted: &str) -> bool {
+        self.stands.iter().any(|s| {
+            s.id == id
+                && matches!(
+                    (epoch_secs(&s.planned_at), epoch_secs(posted)),
+                    (Some(at), Some(posted)) if at <= posted + AFTER_RUN_SECS
+                )
+        })
+    }
+
     /// Whether the URL is one of this run's links: its plan comment, or the
     /// live log of its preparation or of a project (#173).
     pub fn has_link(&self, url: &str) -> bool {

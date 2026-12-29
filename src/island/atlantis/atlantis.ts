@@ -225,6 +225,8 @@ export interface CardActions {
   redraw: () => void;
   /** The account a comment to Atlantis goes as (#163); none, no Run plan nor Apply…. */
   writer: (url: string) => string | null;
+  /** In its page: its plan by project, each asked for alone. */
+  projects?: () => void;
 }
 
 /** A pull request in the Atlantis tab: the steps always; open, what runs now, the plan, the projects and the links. */
@@ -251,8 +253,8 @@ export function atlantisCard(w: Watched, opened: boolean, actions: CardActions):
   const { top, question } = asking(w.pull.url, raw, name, actions);
   card.append(...top);
   if (plan.stage === "applied") card.append(appliedLine(plan));
-  // Yours, applied, approved and green: only the merge is left, on GitHub (#163).
-  if (w.own && !w.merged && readyToMerge(w.pull)) card.append(mergeLine(name, () => actions.open(w.pull.url)));
+  // Yours, applied, approved and green: only the merge is left (#163); in its page, the box under it has it.
+  if (w.own && !w.merged && !actions.projects && readyToMerge(w.pull)) card.append(mergeLine(name, () => actions.open(w.pull.url)));
   const read = plan.stage === "planned" || plan.stage === "applying" || plan.stage === "applied";
   // What destroys or replaces, said always (safety); the rest behind "Whole plan" (21/12).
   if (read) card.append(...hotLines(plan));
@@ -283,6 +285,7 @@ export function atlantisCard(w: Watched, opened: boolean, actions: CardActions):
     more.setAttribute("aria-expanded", String(all));
     links.append(more);
   }
+  if (actions.projects && plan.runs.length > 1 && !running(plan)) links.append(keepFocus(button("btn-neutral", t("gp.each"), actions.projects), `atl each ${w.pull.url}`));
   const explain = plan.stage === "planning" ? null : explainButton(w.pull.url, plan, actions.redraw);
   if (explain) links.append(explain);
   // Run plan, and Apply… in green only on yours once approved (#163), as the account shown.

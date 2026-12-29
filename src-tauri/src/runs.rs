@@ -111,7 +111,11 @@ pub async fn github_plan(
         let answer =
             github::graphql_most(&gh, &login, SHEETS_QUERY, &[format!("id={id}")], MAX_LOG)
                 .map_err(|GhError(e)| e)?;
-        read_sheets(&answer, plan).ok_or_else(|| ODD.into())
+        let sheets = read_sheets(&answer, plan).ok_or(ODD)?;
+        if let Some(sheets) = &sheets {
+            crate::atlantis::keep(&login, &url, &plan.planned_at, sheets.alone.clone());
+        }
+        Ok(sheets)
     })
     .await
 }

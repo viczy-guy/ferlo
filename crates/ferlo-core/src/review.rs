@@ -11,6 +11,7 @@ use crate::notices::is_repo_name;
 use crate::people::{person_name, Found};
 use crate::suggestion::{clean_text, TextError};
 
+pub mod merge;
 pub mod notes;
 pub mod whole;
 

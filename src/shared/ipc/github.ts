@@ -193,6 +193,10 @@ export interface Plan {
   /** What Atlantis may be asked now, as Rust allows it (#163): Apply… only on a plan its own account wrote. */
   can_plan: boolean;
   can_apply: boolean;
+  /** Projects applied since their plan, by Atlantis's id. */
+  applied_ids: string[];
+  /** What an apply of all of it has left to do. */
+  left: { add: number; change: number; destroy: number };
   /** When this run's stage began, as GitHub writes it: a new run, another time. */
   at: string;
 }
@@ -208,6 +212,15 @@ export interface PlanTarget {
   production: boolean;
   /** Applied since the plan, alone. */
   applied: boolean;
+}
+/** One project as the Atlantis tab reads it (`ferlo_core::atlantis::Alone`): what may be asked for it alone, whatever the others did. */
+export interface PlanAlone extends PlanTarget {
+  /** The comment that plans it alone. */
+  plan: string;
+  /** Atlantis threw its plan away, as another project failed. */
+  unsaved: boolean;
+  can_plan: boolean;
+  can_apply: boolean;
 }
 export interface PullRequest {
   repo: string;
@@ -292,6 +305,31 @@ export interface RobotComment {
   url: string;
   at?: string;
   resolved: boolean;
+}
+/** What a pull request waits for before its merge, or what is worth knowing first (`ferlo_core::review::merge::Need`). */
+export type MergeNeed =
+  | { kind: "unsure" | "draft" | "permission" | "atlantis_runs" | "atlantis_unseen" | "changes" | "conflict" | "behind" | "reserved" | "queue" | "rule" }
+  | { kind: "atlantis"; left: number; total: number }
+  | { kind: "approval"; have: number; want: number; owner: boolean }
+  | { kind: "failing" | "pending" | "missing"; names: string[]; more: number }
+  | { kind: "threads"; open: number };
+/** A way to merge it, and its commit's title, when it makes one. */
+export interface MergeWay {
+  method: "merge" | "squash" | "rebase";
+  title?: string;
+}
+/** How a pull request stands before its merge, by GitHub's rules and Atlantis. */
+export interface MergeStanding {
+  /** The commit all of it is of: only that one is merged. */
+  head: string;
+  into: string;
+  /** None, and it can be merged. */
+  needs: MergeNeed[];
+  notes: MergeNeed[];
+  /** The repository's own first. */
+  ways: MergeWay[];
+  /** Its branch, when GitHub deletes it after. */
+  deletes?: string;
 }
 export type ReviewVerdict = "comment" | "approve" | "request_changes";
 /** What a review says on a line of a changed file, as it was or as it is (`ferlo_core::review::notes`). */
@@ -449,6 +487,8 @@ export interface PlanTold {
 /** One project of a plan, whole (`ferlo_core::atlantis::Sheet`). */
 export interface PlanSheet extends PlanTold {
   id: string;
+  /** When its plan was posted: one planned alone has its own. */
+  at: string;
   label: string;
   env: string | null;
   production: boolean;
@@ -468,6 +508,8 @@ export interface PlanSheets {
   /** It is the plan its statuses tell of; else an older one's. */
   current: boolean;
   projects: PlanSheet[];
+  /** The ones a comment can name, of a plan of several. */
+  alone: PlanAlone[];
 }
 /** A run of a repository's Actions. */
 export interface ActionRun extends Omit<PullCheck, "name" | "said" | "job" | "run"> {

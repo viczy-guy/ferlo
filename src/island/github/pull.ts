@@ -14,6 +14,7 @@ import { MAC } from "../window/fit";
 import { keptWords, lineNotes, type Reading, reviewMenu, sentReview, type Verdict } from "./approve";
 import { face } from "./faces";
 import { filesView } from "./files";
+import { mergeBox } from "./merge";
 import { type JobGroup, jobsView, pickJob } from "./jobs";
 import { ghBox, ghIcon, ghPage, ghTabs, sizeWords, stateSign } from "./page";
 import { waited } from "./reviews";
@@ -325,13 +326,16 @@ function conversation(open: Open, pull: PullRequest, parts: Parts, readable: boo
   const box = el("section", "gh-card gh-merge");
   const line = el("div", "gh-row gh-stands");
   const did = yours(open, pull, parts.reviewer);
-  const { sign, text, small } = did ? { sign: ({ approve: "passing", request_changes: "failing", comment: "none" } as const)[did], text: t(YOU[did]), small: "" } as const : parts.say;
+  // Merged from here: GitHub's next answer moves its row.
+  const went = whole?.state === "merged" && !pull.merged_at;
+  const { sign, text, small } = went ? { sign: "merged", text: t("gh.merged"), small: "" } as const : did ? { sign: ({ approve: "passing", request_changes: "failing", comment: "none" } as const)[did], text: t(YOU[did]), small: "" } as const : parts.say;
   const words = el("span", "gh-grow");
   words.append(el("b", undefined, text || t(PILLS[stateOf(open, pull)][1])), ...(small ? [el("small", undefined, small)] : []));
   line.append(...(sign === "merged" ? [ghIcon("merge", "merged")] : stateSign(sign)), words);
-  if (parts.reviewer && !did) line.append(button("btn-allow", t("gh.review"), () => go("files")));
-  line.append(...parts.buttons, ...parts.main(runs?.open === true, running.toBox));
-  box.append(...parts.over, line, ...(parts.panel ? [parts.panel] : []));
+  if (parts.reviewer && !did && !went) line.append(button("btn-allow", t("gh.review"), () => go("files")));
+  if (!went) line.append(...parts.buttons, ...parts.main(runs?.open === true, running.toBox));
+  const merge = whole && readable ? mergeBox({ key: open.key, login: open.login, id: open.id, pull, whole, asked: parts.reviewer !== undefined && !did, open: parts.open, toPlan: () => go("plan"), toChecks: () => go("checks"), again, redraw: parts.redraw }) : [];
+  box.append(...parts.over, line, ...(parts.panel ? [parts.panel] : []), ...merge);
   main.append(box, ...parts.notices);
   if (whole) main.append(...more(whole.talk_more, () => parts.open(pull.url)), ...whole.talk.map((one) => said(one, parts)), ...composer(open, parts, again));
   const aside = el("aside", "gh-aside");
