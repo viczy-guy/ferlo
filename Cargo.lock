@@ -420,7 +420,7 @@ dependencies = [
 
 [[package]]
 name = "cortex-app"
-version = "0.13.1"
+version = "0.14.0"
 dependencies = [
  "block2",
  "ferlo-core",
@@ -437,7 +437,7 @@ dependencies = [
 
 [[package]]
 name = "cortex-hook"
-version = "0.13.1"
+version = "0.14.0"
 dependencies = [
  "ferlo-core",
  "serde_json",
@@ -819,7 +819,7 @@ dependencies = [
 
 [[package]]
 name = "ferlo-core"
-version = "0.13.1"
+version = "0.14.0"
 dependencies = [
  "serde",
  "serde_json",
