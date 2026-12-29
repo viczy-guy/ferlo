@@ -3,7 +3,7 @@
 **Status:** accepted · 2026-12-05 (the maintainer decided the suggestions on
 2026-12-02, #250; reviews, replies and Atlantis from the island, #91, #261
 and #163, on 2026-12-04; no approval without seeing the changes, and a
-comment on a pull request open beside the list, on 2026-12-28)
+comment on a pull request open in the island, on 2026-12-28)
 
 ## Context
 
@@ -40,9 +40,11 @@ writes come later (approving a pull request, #91; replying, #261; Atlantis,
    (another pull request at that address since is refused). The review goes
    to that id, from that read (`addPullRequestReview`,
    `cortex_core::review::MUTATION`): a repository renamed, and its name
-   taken by another, never moves it. A comment on the pull request open
-   beside the list goes the same way (`addComment`), to one that account has
-   as its own or was asked to review. An approval goes only once
+   taken by another, never moves it. A comment on the pull request whose page
+   is open goes the same way (`addComment`), to one that account has
+   as its own, was asked to review or merged lately; one Ferlo read whole and
+   that left those lists since (you approved it) is still read and commented on
+   while that account is read (#324), never reviewed. An approval goes only once
    every file was seen (28/12): Rust keeps, of the last 20 pull requests it
    read whole for the page, the commit and a mark per file (its path,
    GitHub's id for what it says and a hash of what changes in it), and the page sends back the commit and the
@@ -143,9 +145,8 @@ writes come later (approving a pull request, #91; replying, #261; Atlantis,
 - A write may have reached GitHub when its answer is lost (a timeout): the
   page says it failed, and sending again makes a second issue (or review,
   or reply: its box keeps **Open on GitHub** beside **Send**, to look first).
-- A review approves the pull request as it stands when it reaches GitHub,
-  as GitHub's own button does: the question names the pull request, never a
-  commit. It goes as the first shown account the request asks; another
+- A review approves the commit that was seen, named in it, and no other. It
+  goes as the first shown account the request asks; another
   account asked reviews on GitHub.
 - A reply goes 5 seconds after its click unless undone, even if the island
   folded meanwhile or a newer comment came: where was fixed at the click. A

@@ -18,7 +18,7 @@ import { asking as askOpen, closeAsk, setAskHooks, setTalkMenu, talkMenuOpen } f
 import "./box/typed";
 import { openPage, readGuides, setAgentsPrefs } from "./agents/agents";
 import { armCard, cardKey } from "./cards/cards";
-import { keepReviews, setReviewHooks } from "./github/approve";
+import { closeReview, keepReviews, setReviewHooks } from "./github/approve";
 import { setReviewAskHooks } from "./github/ask";
 import { keepReplies, replyTurn, setReplyHooks } from "./github/reply";
 import { setPhotos } from "./github/faces";
@@ -491,7 +491,7 @@ async function start(): Promise<void> {
       return;
     }
     // A field's Esc is its own (a question's free answer); the box's, in it, too.
-    if (!pinned || (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable]"))) return;
+    if (!pinned || (event.target instanceof Element && event.target.closest("input:not([type=radio]), textarea, select, [contenteditable]"))) return;
     event.preventDefault();
     // In a conversation's history, Esc closes its reply's menu, then goes back to the list (#262).
     if (isle.view === "agents" && historyOpen()) {
@@ -516,8 +516,9 @@ async function start(): Promise<void> {
       render();
       return;
     }
-    if (isle.view === "prs" && isle.prOpen !== null && root.querySelector(".side-panel")) {
-      isle.prOpen = null;
+    // The review being written first, then the pull request's page (#324).
+    if (isle.view === "prs" && isle.prOpen !== null && root.querySelector(".gh-head")) {
+      if (!root.querySelector(".gh-pop") || !closeReview()) isle.prOpen = null;
       render();
       return;
     }

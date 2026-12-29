@@ -1,0 +1,103 @@
+/* ---- The GitHub section (#324): GitHub's own look, on what the island draws */
+
+.main--prs { padding: 0 2px 2px 8px; overflow: hidden; }
+.main--prs > .gh { flex: 1 1 auto; min-height: 0; }
+/* "Minimize", in its bar. */
+.main--prs:has(> .gh:first-child) ~ .btn.min-btn { top: 9px; right: 11px; }
+.test-bar ~ .main--prs:has(> .gh:first-child) ~ .btn.min-btn { top: 0; right: 0; }
+
+.gh {
+  --text: var(--gh-text);
+  --text-strong: var(--gh-text);
+  --text-dim: var(--gh-muted);
+  --text-placeholder: var(--gh-muted);
+  --text-faint: var(--gh-faint);
+  --tone-green: var(--gh-green);
+  --tone-red: var(--gh-red);
+  --tone-amber: var(--gh-amber);
+  --tone-blue: var(--gh-link);
+  --tone-merged: var(--gh-purple);
+  --diff-add: var(--gh-green);
+  --diff-del: var(--gh-red);
+  --danger: var(--gh-red);
+  --brand: var(--gh-link);
+  --surface-solid: var(--gh-page);
+  --surface-raised: var(--gh-raised);
+  --surface-raised-solid: var(--gh-button);
+  --surface-border: var(--gh-line);
+  --border: var(--gh-line);
+  --border-strong: var(--gh-line-strong);
+  --line-dashed: var(--gh-line-strong);
+  --line-hover: var(--gh-faint);
+  --fill-hover: var(--gh-button-on);
+  --fill-faint: var(--gh-raised);
+  --btn-allow-bg: var(--gh-green-fill);
+  --btn-allow-fg: var(--white);
+  --btn-neutral-bg: var(--gh-button);
+  --btn-neutral-fg: var(--gh-text);
+  --btn-deny-fg: var(--gh-red);
+  --shadow-card: none;
+  --radius-sm: 6px;
+  --radius-md: 6px;
+  --radius-btn: 6px;
+  --code-note: var(--gh-muted);
+  --code-string: var(--gh-string);
+  --code-word: var(--gh-word);
+  --code-number: var(--gh-ref);
+  --code-call: var(--gh-call);
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--gh-line);
+  border-radius: 14px;
+  background: var(--gh-page);
+  color: var(--text);
+  font: var(--text-md) / 1.5 var(--font);
+}
+.gh i { font-style: normal; }
+.gh :is(p, h2, h3) { margin: 0; }
+.gh small { color: var(--text-dim); font-size: var(--text-sm); }
+.gh code { font: var(--text-sm) var(--font-mono); }
+.gh .btn { padding: 4px 12px; border-color: var(--gh-line-strong); font-size: var(--text-md); font-weight: 500; white-space: nowrap; }
+.gh .btn-allow { border-color: transparent; }
+.gh .btn.btn-text { padding: 2px 4px; border: 0; }
+.gh .btn.gh-link { color: var(--gh-link); }
+.gh :is(.btn, .gh-tab, .gh-chip, .gh-leaf, .gh-fold, .gh-seen, .gh-seg > *):focus-visible { outline: 2px solid var(--gh-link); outline-offset: 1px; }
+.gh-icon { flex: none; width: 16px; height: 16px; fill: currentColor; }
+.gh-passing { color: var(--gh-green); }
+.gh-failing { color: var(--gh-red); }
+.gh-pending { color: var(--gh-amber); }
+.gh-merged { color: var(--gh-purple); }
+.gh-dim { color: var(--gh-muted); }
+.gh-grow { flex: 1; min-width: 0; }
+.gh-grow > small { display: block; }
+.gh-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.gh-end { justify-content: flex-end; }
+.gh-size { flex: none; font: var(--text-sm) var(--font-mono); }
+
+.gh-top { display: flex; flex: none; align-items: center; gap: 10px; min-height: 50px; padding: 6px 132px 6px 16px; border-bottom: 1px solid var(--gh-line); }
+/* Under "‹ Home", say: "Minimize" is over it. */
+.gh:not(:first-child) > .gh-top { padding-right: 16px; }
+.gh-top > .gh-icon { width: 24px; height: 24px; }
+.gh-where { overflow: hidden; font-size: var(--text-lg); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.gh-top > .btn.who-open { margin-left: 0; border-radius: 6px; }
+.gh-body { display: flex; flex: 1; flex-direction: column; gap: 12px; min-height: 0; padding: 12px 16px 14px; overflow: hidden auto; }
+.gh-body > * { flex: none; }
+.gh-body--still { overflow: hidden; }
+.gh :is(.gh-body, .gh-tree, .gh-diffs) { scrollbar-width: thin; scrollbar-color: var(--gh-line-strong) transparent; }
+
+.gh-chip { padding: 3px 12px; border: 1px solid var(--gh-line-strong); border-radius: var(--radius-full); background: none; color: var(--text); font: 500 var(--text-md) var(--font); cursor: pointer; }
+.gh-chip:hover { background: var(--gh-raised); }
+.btn.gh-chip.on { border-color: var(--gh-blue); background: var(--gh-ref-fill); color: var(--gh-ref); }
+.gh-box { overflow: hidden; border: 1px solid var(--gh-line); border-radius: 6px; }
+.gh-boxhead { display: flex; align-items: center; gap: 9px; min-height: 40px; padding: 6px 14px; background: var(--gh-raised); }
+.gh-box > .gh-boxhead ~ * { border-top: 1px solid var(--gh-line); }
+.gh-line-box { display: flex; align-items: center; gap: 11px; padding: 9px 14px; }
+.gh-line-box b { font-weight: 600; overflow-wrap: anywhere; }
+.gh-none { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px; color: var(--text-dim); text-align: center; }
+.gh-others { display: flex; flex-direction: column; gap: 8px; }
+.gh .box { border: 1px solid var(--gh-line); box-shadow: inset 2px 0 0 var(--ring); }
+.gh .pr-chip { border: 1px solid color-mix(in srgb, var(--chip-tone) 45%, transparent); background: none; font-weight: 500; }
+.gh .ana { margin: 0; border-radius: 6px; }

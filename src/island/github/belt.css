@@ -62,4 +62,3 @@
 .who-tells { flex: none; }
 .who-tells .convs-view { padding: 3px 8px; font-size: var(--text-xs); }
 .who-menu { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.rev-quiet { opacity: .8; }

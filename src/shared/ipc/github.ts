@@ -292,7 +292,7 @@ export interface RobotComment {
   at?: string;
   resolved: boolean;
 }
-/** A pull request read whole, to be seen beside its list (`ferlo_core::review::whole`). */
+/** A pull request read whole, for its page (`ferlo_core::review::whole`). */
 export interface PullWhole {
   head: string;
   /** Its branch, and the one it goes into. */
@@ -308,6 +308,25 @@ export interface PullWhole {
   /** The oldest first. */
   talk: PullSaid[];
   talk_more: number;
+  state: "open" | "merged" | "closed";
+  /** The latest last. */
+  commits: PullCommit[];
+  commits_more: number;
+  /** Who is asked for a review, then who gave one. */
+  reviewers: PullReviewer[];
+}
+export interface PullCommit {
+  sha: string;
+  title: string;
+  by: string;
+  at: string;
+  state: Checks;
+}
+export interface PullReviewer {
+  /** None for a team. */
+  who?: string;
+  /** None while it is asked and did not answer. */
+  voted?: "approved" | "changes";
 }
 export interface PullFile {
   /** Its whole path, which tells it from the others; `path` is the one to show. */

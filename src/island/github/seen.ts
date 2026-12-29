@@ -1,6 +1,6 @@
 /**
  * What of a pull request you saw: each file by its mark, which a new commit
- * changes only on the files it changes. Approve… waits for all of them, and
+ * changes only on the files it changes. Approve waits for all of them, and
  * Rust checks the same (`ferlo_core::review::whole`). Pure: `check-reviews`.
  */
 
@@ -13,10 +13,13 @@ export interface Piece {
   mark: string;
   /** How many files it is. */
   count: number;
-  /** All of it shows here: opened, it is seen. Else GitHub shows it. */
+  /** All of it shows here, to be marked as seen. Else GitHub shows it. */
   here: boolean;
   file?: PullFile;
 }
+
+/** The files you marked, by path: the mark each had then. */
+export type Seen = Map<string, string>;
 
 export function pieces({ files, rest }: Pick<PullWhole, "files" | "rest">): Piece[] {
   const all: Piece[] = files.map((file) => ({ path: file.key, mark: file.mark, count: 1, here: file.whole, file }));
@@ -26,12 +29,11 @@ export function pieces({ files, rest }: Pick<PullWhole, "files" | "rest">): Piec
 
 export const filesOf = (all: readonly Piece[]): number => all.reduce((n, { count }) => n + count, 0);
 
-/** How many files are left to see. */
-export const left = (all: readonly Piece[], seen: ReadonlySet<string>): number => filesOf(all.filter(({ mark }) => !seen.has(mark)));
-
-/** Where "Next file" leads from `at`: the next one not seen, round to the first; all seen, the one below; none at the end. */
-export function nextPiece(all: readonly Piece[], at: Piece | undefined, seen: ReadonlySet<string>): Piece | undefined {
-  const from = at ? all.indexOf(at) + 1 : 0;
-  const after = all.slice(from);
-  return [...after, ...all.slice(0, from)].find((piece) => piece !== at && !seen.has(piece.mark)) ?? after[0];
+/** Seen as it is now; "changed", as it was before a commit changed it. */
+export function saw(seen: Seen, { path, mark }: Piece): boolean | "changed" {
+  const was = seen.get(path);
+  return was === mark || (was !== undefined && "changed");
 }
+
+/** How many files are left to see. */
+export const left = (all: readonly Piece[], seen: Seen): number => filesOf(all.filter((piece) => saw(seen, piece) !== true));

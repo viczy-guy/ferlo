@@ -1,6 +1,6 @@
-//! A pull request read whole, to be seen beside its list before it is
-//! approved: its description, its files' changes, its checks and its
-//! conversation. Every file has a `mark`, its path, what it says at this commit
+//! A pull request read whole, to be seen on its page before it is
+//! approved: its description, its commits, its files' changes, its checks,
+//! its reviewers and its conversation. Every file has a `mark`, its path, what it says at this commit
 //! and what changes in it: a new commit, or another branch to go into, gives
 //! another mark to the files that differ, and only to them, and an approval asks for all of them (ADR 0007).
 
@@ -10,7 +10,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::analysis::is_unseen;
-use crate::github::{check_state, is_valid_login, urgency, Checks, PullRequest};
+use crate::github::{check_state, is_valid_login, rollup, urgency, Checks, PullRequest};
 use crate::notices::is_run_page;
 use crate::project::{change, MAX_LINES};
 use crate::robots::{is_comment_of, one_line, plain, when, MAX_PATH_CHARS};
@@ -24,7 +24,7 @@ pub const MAX_FILE_PAGES: u64 = 3;
 pub const FILES_JQ: &str = r#"[foreach .[] as $f (0; . + (($f.patch // "") | tojson | utf8bytelength); {filename: $f.filename, previous_filename: $f.previous_filename, status: $f.status, sha: $f.sha, additions: $f.additions, deletions: $f.deletions, patch: (if . > 900000 or (($f.patch // "") | length) > 60000 then null else $f.patch end)})]"#;
 
 /// The rest of it, in one read, by GitHub's own id.
-pub const QUERY: &str = "query($id: ID!) { node(id: $id) { ... on PullRequest { headRefOid headRefName baseRefName body changedFiles comments(last: 50) { totalCount nodes { body url createdAt author { __typename login } } } reviews(last: 30) { nodes { state body url submittedAt author { __typename login } } } reviewThreads(last: 30) { totalCount nodes { isResolved path line comments(first: 10) { totalCount nodes { body url createdAt author { __typename login } } } } } commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { totalCount nodes { __typename ... on CheckRun { name status conclusion startedAt completedAt detailsUrl } ... on StatusContext { context state createdAt } } } } } } } } } }";
+pub const QUERY: &str = "query($id: ID!) { node(id: $id) { ... on PullRequest { state headRefOid headRefName baseRefName body changedFiles comments(last: 50) { totalCount nodes { body url createdAt author { __typename login } } } reviews(last: 30) { nodes { state body url submittedAt author { __typename login } } } reviewThreads(last: 30) { totalCount nodes { isResolved path line comments(first: 10) { totalCount nodes { body url createdAt author { __typename login } } } } } last: commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { totalCount nodes { __typename ... on CheckRun { name status conclusion startedAt completedAt detailsUrl } ... on StatusContext { context state createdAt } } } } } } } commits(last: 50) { totalCount nodes { commit { oid messageHeadline committedDate author { name user { login } } statusCheckRollup { state } } } } reviewRequests(first: 20) { nodes { requestedReviewer { __typename ... on User { login } } } } } } }";
 /// The commit it is at, alone: asked again once its files were read, and
 /// again just before it is approved.
 pub const HEAD: &str = "query($id: ID!) { node(id: $id) { ... on PullRequest { headRefOid } } }";
@@ -54,6 +54,42 @@ pub struct Whole {
     /// What was said on it, the oldest first.
     pub talk: Vec<Said>,
     pub talk_more: u64,
+    pub state: State,
+    /// The latest last, and the ones before those read.
+    pub commits: Vec<Commit>,
+    pub commits_more: u64,
+    /// Who is asked for a review, then who gave one.
+    pub reviewers: Vec<Reviewer>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum State {
+    Open,
+    Merged,
+    Closed,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Commit {
+    /// Its id, short.
+    pub sha: String,
+    pub title: String,
+    /// Its author: a login, or the name written in it.
+    pub by: String,
+    pub at: String,
+    pub state: Checks,
+}
+
+/// Someone and their latest word on it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Reviewer {
+    /// Their login; none for a team: its name asks for a permission `gh` may not have.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub who: Option<String>,
+    /// Asked, and no answer since, without one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub voted: Option<Voted>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -299,7 +335,7 @@ pub fn read(json: &str, mut files: Vec<File>, pull: &PullRequest) -> Option<Whol
     talk.sort_by(|a, b| a.at.cmp(&b.at));
 
     let contexts = node
-        .pointer("/commits/nodes/0/commit/statusCheckRollup/contexts")
+        .pointer("/last/nodes/0/commit/statusCheckRollup/contexts")
         .unwrap_or(&Value::Null);
     let runs = list(contexts);
     let mut checks: Vec<Check> = runs
@@ -314,7 +350,19 @@ pub fn read(json: &str, mut files: Vec<File>, pull: &PullRequest) -> Option<Whol
         .as_u64()?
         .saturating_sub(files.len() as u64);
     let name = |v: &Value| one_line(v.as_str().unwrap_or_default(), MAX_NAME_CHARS);
+    let commits: Vec<Commit> = list(&node["commits"])
+        .iter()
+        .filter_map(|c| commit(&c["commit"]))
+        .collect();
     Some(Whole {
+        state: match node["state"].as_str() {
+            Some("MERGED") => State::Merged,
+            Some("CLOSED") => State::Closed,
+            _ => State::Open,
+        },
+        commits_more: past(&node["commits"], commits.len()),
+        reviewers: reviewers(&list(&node["reviewRequests"]), &talk),
+        commits,
         from: name(&node["headRefName"]),
         into: name(&node["baseRefName"]),
         body: plain(node["body"].as_str().unwrap_or_default(), MAX_BODY_CHARS),
@@ -329,6 +377,51 @@ pub fn read(json: &str, mut files: Vec<File>, pull: &PullRequest) -> Option<Whol
         talk_more,
         head,
     })
+}
+
+fn commit(c: &Value) -> Option<Commit> {
+    let author = &c["author"];
+    let login = author["user"]["login"]
+        .as_str()
+        .filter(|l| is_valid_login(l));
+    let line = |v: &Value| one_line(&straight(v.as_str().unwrap_or_default()), MAX_NAME_CHARS);
+    Some(Commit {
+        sha: oid(&c["oid"])?[..7].to_owned(),
+        title: line(&c["messageHeadline"]),
+        by: login.map_or_else(|| line(&author["name"]), str::to_owned),
+        at: when(&c["committedDate"])?.into(),
+        state: rollup(c["statusCheckRollup"]["state"].as_str()),
+    })
+}
+
+/// Who is `asked` now, then the last vote of each other person in its `talk`.
+fn reviewers(asked: &[Value], talk: &[Said]) -> Vec<Reviewer> {
+    let mut all: Vec<Reviewer> = asked
+        .iter()
+        .map(|r| &r["requestedReviewer"])
+        .filter_map(|who| {
+            let login = who["login"].as_str().filter(|l| is_valid_login(l));
+            let team = who["__typename"] == "Team";
+            (login.is_some() || team).then(|| Reviewer {
+                who: login.map(str::to_owned),
+                voted: None,
+            })
+        })
+        .collect();
+    for said in talk.iter().rev().filter(|s| s.voted.is_some()) {
+        let known = |r: &Reviewer| {
+            r.who
+                .as_ref()
+                .is_some_and(|w| w.eq_ignore_ascii_case(&said.by))
+        };
+        if !all.iter().any(known) {
+            all.push(Reviewer {
+                who: Some(said.by.clone()),
+                voted: said.voted,
+            });
+        }
+    }
+    all
 }
 
 fn check(run: &Value, repo: &str) -> Option<Check> {
@@ -459,7 +552,7 @@ mod tests {
         let ana = json!({"__typename": "User", "login": "ana"});
         let page = "https://github.com/loja/site/pull/128";
         let answer = json!({"data": {"node": {
-            "headRefOid": sha("c"), "headRefName": "cupom", "baseRefName": "main", "changedFiles": 3,
+            "state": "MERGED", "headRefOid": sha("c"), "headRefName": "cupom", "baseRefName": "main", "changedFiles": 3,
             "body": "## Por quê\n**Vale** até <!-- segredo --> [23:59](https://x.example).\n<details><summary>Mais</summary>dentro</details>",
             "comments": {"totalCount": 2, "nodes": [
                 {"author": ana, "body": "Pode olhar?", "createdAt": "2026-12-28T12:00:00Z", "url": format!("{page}#issuecomment-1")},
@@ -473,10 +566,15 @@ mod tests {
                 {"author": null, "body": "E o fuso?", "createdAt": "2026-12-28T10:00:00Z", "url": "https://evil.example"},
                 {"author": ana, "body": "Feito", "createdAt": "2026-12-28T10:10:00Z", "url": format!("{page}#discussion_r3")},
             ]}}]},
-            "commits": {"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"totalCount": 2, "nodes": [
+            "last": {"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"totalCount": 2, "nodes": [
                 {"__typename": "CheckRun", "name": "Lint", "status": "COMPLETED", "conclusion": "SUCCESS", "startedAt": "2026-12-28T10:00:00Z", "completedAt": "2026-12-28T10:03:00Z", "detailsUrl": "https://github.com/loja/site/actions/runs/7/job/9"},
                 {"__typename": "CheckRun", "name": "Testes", "status": "COMPLETED", "conclusion": "FAILURE", "detailsUrl": "https://evil.example/actions/runs/7"},
             ]}}}}]},
+            "commits": {"totalCount": 3, "nodes": [
+                {"commit": {"oid": sha("b"), "messageHeadline": "Usa o fuso da loja", "committedDate": "2026-12-28T09:00:00Z", "author": {"name": "Carla Dias", "user": null}, "statusCheckRollup": null}},
+                {"commit": {"oid": sha("c"), "messageHeadline": "Vale até\u{202E} o fim", "committedDate": "2026-12-28T09:30:00Z", "author": {"name": "Ana", "user": {"login": "ana"}}, "statusCheckRollup": {"state": "FAILURE"}}},
+            ]},
+            "reviewRequests": {"nodes": [{"requestedReviewer": {"__typename": "User", "login": "voce"}}, {"requestedReviewer": {"__typename": "Team"}}, {"requestedReviewer": null}]},
         }}}).to_string();
         let odd = read(&answer, vec![one(json!({"sha": null}))], &pull()).unwrap();
         assert!(odd.files[0].mark.starts_with(&format!("{} ", sha("c"))));
@@ -518,6 +616,33 @@ mod tests {
             (Some("src/cupom.ts"), Some(9), true)
         );
         assert_eq!((line.url.as_deref(), line.replies.len()), (None, 1));
+        let commits: Vec<_> = whole
+            .commits
+            .iter()
+            .map(|c| (c.sha.as_str(), c.title.as_str(), c.by.as_str(), &c.state))
+            .collect();
+        assert_eq!(
+            commits,
+            [
+                ("bbbbbbb", "Usa o fuso da loja", "Carla Dias", &Checks::None),
+                ("ccccccc", "Vale até\u{FFFD} o fim", "ana", &Checks::Failing),
+            ]
+        );
+        assert_eq!(whole.commits_more, 1);
+        assert_eq!(whole.state, State::Merged);
+        let reviewers: Vec<_> = whole
+            .reviewers
+            .iter()
+            .map(|r| (r.who.as_deref(), r.voted))
+            .collect();
+        assert_eq!(
+            reviewers,
+            [
+                (Some("voce"), None),
+                (None, None),
+                (Some("bruno"), Some(Voted::Approved))
+            ]
+        );
         assert_eq!(head(&answer), Some(sha("c")));
         assert_eq!(head(r#"{"data":{"node":null}}"#), None);
     }

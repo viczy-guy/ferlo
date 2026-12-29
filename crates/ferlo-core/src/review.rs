@@ -55,12 +55,14 @@ pub fn asking<'a>(summary: &'a GithubSummary, url: &str, id: &str) -> Option<&'a
         .find(|pull| pull.url == url && pull.node_id == id)
 }
 
-/// The pull request at `url` this account reads, still the one shown (`id`):
-/// the only kind it reads whole, and comments on.
+/// The pull request at `url` this account reads, open or lately merged, still
+/// the one shown (`id`): the only kind it reads whole, and comments on.
 pub fn in_sight<'a>(summary: &'a GithubSummary, url: &str, id: &str) -> Option<&'a PullRequest> {
     let pulls = summary.mine.iter().chain(&summary.review_requests);
     pulls
         .chain(&summary.hidden)
+        .chain(&summary.merged)
+        .chain(&summary.approved_merged)
         .find(|pull| pull.url == url && pull.node_id == id)
 }
 
@@ -298,6 +300,7 @@ mod tests {
     fn only_a_pull_request_asking_for_the_review_is_reviewed() {
         let asked = pull("acme/x", 1, "https://github.com/acme/x/pull/1");
         let mine = pull("acme/x", 2, "https://github.com/acme/x/pull/2");
+        let merged = pull("acme/x", 3, "https://github.com/acme/x/pull/3");
         let summary = GithubSummary {
             login: "voce".into(),
             mine: vec![mine.clone()],
@@ -306,7 +309,7 @@ mod tests {
             review_requests_total: 1,
             fetched_at_ms: 0,
             merged: vec![],
-            approved_merged: vec![],
+            approved_merged: vec![merged.clone()],
             marks: vec![],
             quotes: std::collections::BTreeMap::new(),
             failed_runs: vec![],
@@ -327,6 +330,9 @@ mod tests {
         // Yours is read whole too, by the same two names.
         assert_eq!(in_sight(&summary, &mine.url, id), Some(&mine));
         assert_eq!(in_sight(&summary, &mine.url, "PR_kwDOOther"), None);
+        // One merged is still read, never reviewed (#324).
+        assert_eq!(in_sight(&summary, &merged.url, id), Some(&merged));
+        assert_eq!(asking(&summary, &merged.url, id), None);
     }
 
     #[test]

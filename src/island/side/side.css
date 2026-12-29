@@ -99,7 +99,7 @@
 .sec-notes { --hue: var(--violet-400); }
 .sec-agents { --hue: var(--orange-300); }
 .sec-jira { --hue: var(--blue-400); }
-.sec-prs { --hue: var(--tone-blue); }
+.sec-prs { --hue: var(--gh-text); }
 .sec-atlantis { --hue: var(--tone-atlantis); }
 .sec-terminal { --hue: var(--zinc-300); }
 .sec-cleanup { --hue: var(--pink-400); }
@@ -122,6 +122,9 @@
   transition: background var(--fast) var(--ease), color var(--fast) var(--ease), transform var(--fast) var(--ease);
 }
 .side-icon > svg { width: 15px; height: 15px; padding: 0; margin: 0; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+/* GitHub's own mark, dark on light (#324). */
+.side-icon.sec-prs { background: var(--gh-text); color: var(--gh-page); }
+.side-icon.sec-prs > svg { fill: currentColor; stroke: none; }
 .btn.side-item:hover > .side-icon { transform: scale(1.06); }
 
 .btn.side-item {
@@ -282,8 +285,8 @@
 .min-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 /* Beside a panel, in the panel's own head. */
 .side-panel ~ .btn.min-btn { top: 8px; right: 9px; }
-.main:not(.main--beside) > :first-child:not(.ferlo-page),
-.main:not(.main--beside) > .main-back:first-child + *,
+.main:not(.main--beside) > :first-child:not(.ferlo-page, .gh),
+.main:not(.main--beside) > .main-back:first-child + :not(.gh),
 .set-list > .main-head { margin-right: 126px; }
 .side-panel .panel-head { padding-right: 130px; }
 /* From a reminder, under the pill; from the talk with Ferlo, under it. */

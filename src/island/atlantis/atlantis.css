@@ -115,7 +115,6 @@
 @keyframes atl-spin { to { transform: rotate(360deg); } }
 
 /* The Reviews tab (#179): every pull request waiting for your review. */
-.rev-rows { display: flex; flex-direction: column; gap: 6px; min-width: 330px; }
 .rev-row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;

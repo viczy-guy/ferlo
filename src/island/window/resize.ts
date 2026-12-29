@@ -4,13 +4,14 @@ import { t } from "../../shared/i18n";
 import { SIDE_MIN, SIDE_NORMAL } from "../side/width";
 import { isle, OPEN_SIZE, root, standing, OPEN_PADDING, cornered, MAX_OPEN } from "../state";
 import { render } from "../draw";
-import { panelWide } from "../open/open";
+import { pageRoom, panelWide } from "../open/open";
 import { stopMorph, fitWindow, MAC, asked, sameSize, fitWindowToContent, sizeBefore } from "./fit";
 
-/** The size shown: the one kept, within the screen the island is on now. */
+/** The size shown: the one kept, or what the section needs, within the screen the island is on now. */
 export function shownSize(): [number, number] {
   const fit = (value: number, base: number, room: number): number => Math.round(Math.max(base, Math.min(value, room)));
-  return [fit(isle.openSize[0], OPEN_SIZE[0], window.screen.availWidth), fit(isle.openSize[1], OPEN_SIZE[1], window.screen.availHeight)];
+  const [wide, tall] = [window.screen.availWidth, window.screen.availHeight];
+  return [fit(isle.openSize[0], Math.max(OPEN_SIZE[0], Math.min(pageRoom[0], wide)), wide), fit(isle.openSize[1], Math.max(OPEN_SIZE[1], Math.min(pageRoom[1], tall)), tall)];
 }
 
 /** The open island's size as CSS lengths: its width, less at a side of the screen, where its sidebar is only icons, and the height of what it holds. Touched only when it changes (#51), on every draw: another screen may hold less. */
@@ -53,7 +54,7 @@ export function gripNode(): HTMLElement {
     }
     lastGripPress = now;
     const from = shownSize();
-    resizing = { x: event.screenX, y: event.screenY, id: event.pointerId, from, want: from, reached: false };
+    resizing = { x: event.screenX, y: event.screenY, id: event.pointerId, kept: isle.openSize, from, want: from, reached: false };
     root.setPointerCapture(event.pointerId);
     root.dataset.resizing = "";
     // Pressed while it still eases, held still: the ease must not fit the window under it (#301).
@@ -62,7 +63,7 @@ export function gripNode(): HTMLElement {
   return grip;
 }
 
-export let resizing: { x: number; y: number; id: number; from: [number, number]; want: [number, number]; reached: boolean } | null = null;
+export let resizing: { x: number; y: number; id: number; kept: [number, number]; from: [number, number]; want: [number, number]; reached: boolean } | null = null;
 let resizeFrame: number | undefined;
 
 /** Held in a bottom corner, the window takes at once all the grip can reach, and fits the island again when let go (#301). */
@@ -117,7 +118,10 @@ export function listenForResizes(): void {
     const along = isle.position === "left" || isle.position === "right" ? (both ? 2 : 1) : isle.position === "top" ? 1 : -1;
     resizing.want = [resizing.want[0] + across * dx, resizing.want[1] + along * dy];
     isle.openSize = [Math.min(resizing.want[0], MAX_OPEN), Math.min(resizing.want[1], MAX_OPEN)];
-    isle.openSize = shownSize();
+    const fitted = shownSize();
+    // The room GitHub's page takes by itself is never the size kept for the other sections.
+    const own = (axis: 0 | 1, screen: number): number => (resizing && resizing.want[axis] <= Math.min(pageRoom[axis], screen) ? Math.min(resizing.kept[axis], pageRoom[axis]) : fitted[axis]);
+    isle.openSize = [own(0, window.screen.availWidth), own(1, window.screen.availHeight)];
     // At once, not eased: the island follows the pointer.
     resizeFrame ??= requestAnimationFrame(() => {
       resizeFrame = undefined;
@@ -126,7 +130,8 @@ export function listenForResizes(): void {
   });
   const finish = (): void => {
     if (!resizing) return;
-    const moved = isle.openSize[0] !== resizing.from[0] || isle.openSize[1] !== resizing.from[1];
+    const differs = (size: [number, number]): boolean => isle.openSize[0] !== size[0] || isle.openSize[1] !== size[1];
+    const moved = differs(resizing.from) && differs(resizing.kept);
     const corner = heldInCorner();
     resizing = null;
     delete root.dataset.resizing;

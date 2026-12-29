@@ -165,6 +165,33 @@
   --atl-purple-400: #9f8fef;
   --atl-purple-900: #2b273f;
   --atl-avatar: #5e4db2;
+  /* GitHub's own dark look (#324): its section looks as it does there. */
+  --gh-page: #0d1117;
+  --gh-raised: #161b22;
+  --gh-button: #212830;
+  --gh-button-on: #2a313c;
+  --gh-count: #2f3742;
+  --gh-line: #30363d;
+  --gh-line-strong: #3d444d;
+  --gh-faint: #6e7681;
+  --gh-muted: #9198a1;
+  --gh-text: #e6edf3;
+  --gh-green: #3fb950;
+  --gh-green-fill: #238636;
+  --gh-red: #f85149;
+  --gh-red-fill: #b62324;
+  --gh-amber: #d29922;
+  --gh-orange: #f0883e;
+  --gh-tab: #f78166;
+  --gh-link: #4493f8;
+  --gh-blue: #1f6feb;
+  --gh-ref: #79c0ff;
+  --gh-ref-fill: #121d2f;
+  --gh-purple: #ab7df8;
+  --gh-purple-fill: #8957e5;
+  --gh-word: #ff7b72;
+  --gh-string: #a5d6ff;
+  --gh-call: #d2a8ff;
   /* Obsidian's own grays and callouts (21/12): a note looks as it does there. */
   --graphite-900: #1e1e1e;
   --graphite-400: #8a8a8a;

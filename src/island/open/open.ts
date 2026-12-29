@@ -6,7 +6,6 @@ import { askDrawn } from "../box/ask";
 import { agentsBox, agentsFolded, foldAgents, isTaken, pageItems } from "../agents/agents";
 import { cardLine } from "../cards/cards";
 import { shownAccounts } from "../github/github";
-import { whoButton } from "../github/people";
 import { livelyMascot, poke, react, setReading } from "../mascot/lively";
 import { islandWidth } from "../../shared/mascot-layers";
 import { CUBE_SEAT } from "../../shared/mascot-cube";
@@ -30,8 +29,6 @@ import { dueTasks, tasksNow } from "../tasks/store";
 import { taskItems, taskPanel } from "../tasks/tasks";
 import { docDrawn, jiraPanel } from "../jira/doc";
 import { panelGone } from "../panel/panel";
-import { PULL_W } from "../github/beside";
-import { pullPanel } from "../github/pulls";
 import { ferloPage } from "../talk/page";
 import { notePanel, notesCount, notesItems } from "../notes/notes";
 import { type Section, sectionEmpty, sidebar, testBar, type SideItem } from "../side/side";
@@ -54,6 +51,9 @@ import { sizeBefore, reducedMotion, fitWindowToContent } from "../window/fit";
 
 /** By how much, in the section shown: 0 while none is open. */
 export let panelWide = 0;
+/** The room the section shown needs, whatever the island's own size: GitHub's page, as drawn with the maintainer (#324). */
+export let pageRoom: readonly [number, number] = [0, 0];
+const GITHUB_ROOM = [1240, 724] as const;
 
 /** The card on top as last drawn in Agents: another one comes into view. */
 let cardOnTop: string | null = null;
@@ -142,10 +142,6 @@ export function drawOpen(shown: Section, waiting: Waiting): void {
     isle.scrollToLit = false;
     // The most inner one: a comment's box, in its pull request's row.
     [...root.querySelectorAll(".lit")].at(-1)?.scrollIntoView({ block: "nearest" });
-  }
-  if (isle.scrollToPull) {
-    isle.scrollToPull = false;
-    [...root.querySelectorAll<HTMLElement>(".pr-group")].find((row) => row.dataset.url === isle.prOpen)?.scrollIntoView({ block: "nearest" });
   }
   if (isle.scrollToFocus) {
     isle.scrollToFocus = false;
@@ -241,9 +237,10 @@ function openNodes(shown: Section, waiting: Waiting): HTMLElement[] {
     body.dataset.scroll = `main ${section}`;
     body.append(...over, ...sectionItems(section, accounts, reviews, waiting));
   }
-  // What is open shows beside the list (20/12): a task, or a step of it; a note; a Jira card or page; a pull request.
-  const beside = section === "tasks" ? taskPanel(taskActions) : section === "notes" ? notePanel(noteActions) : section === "jira" ? jiraPanel() : section === "prs" ? pullPanel() : section === "catalog" ? catalogPanel(catalogFacts(), catalogActions) : section === "agents" && historyOpen() ? codePanel() : null;
-  panelWide = !beside ? 0 : section === "agents" ? codeWidth() : section === "prs" ? PULL_W : PANEL_W;
+  // What is open shows beside the list (20/12): a task, or a step of it; a note; a Jira card or page.
+  const beside = section === "tasks" ? taskPanel(taskActions) : section === "notes" ? notePanel(noteActions) : section === "jira" ? jiraPanel() : section === "catalog" ? catalogPanel(catalogFacts(), catalogActions) : section === "agents" && historyOpen() ? codePanel() : null;
+  panelWide = !beside ? 0 : section === "agents" ? codeWidth() : PANEL_W;
+  pageRoom = section === "prs" ? GITHUB_ROOM : [0, 0];
   if (beside) body.classList.add("main--beside");
   else panelGone();
   // Drawn again while it comes in (what it reads arrives, a step), it goes on coming in from where it was:
@@ -283,12 +280,11 @@ function openNodes(shown: Section, waiting: Waiting): HTMLElement[] {
 }
 
 /** A section's name, and what it shows. */
-function sectionHead(section: "agents" | "prs" | "atlantis", about = t(`side.about.${section}`)): HTMLElement {
+function sectionHead(section: "agents" | "atlantis", about = t(`side.about.${section}`)): HTMLElement {
   const words = el("div");
   words.append(el("h2", undefined, t(`tabs.${section}`)), el("p", undefined, about));
   const head = el("div", "main-head");
   head.append(words);
-  if (section === "prs" && isle.github?.enabled && isle.github.accounts.some((a) => a.summary)) head.append(whoButton(render));
   return head;
 }
 
@@ -312,7 +308,7 @@ function sectionItems(section: Exclude<Section, "settings">, accounts: ReturnTyp
       return [...reminderStrip(), ...(historyOpen() ? [] : [sectionHead(section)]), ...(inChat.length > 0 ? [] : cardsInView()), ...agentItems(isle.snapshot.sessions.filter((s) => !isTaken(s)).length, inChat)];
     }
     case "prs":
-      return [...stoppedLine(), ...reminderStrip(), sectionHead(section), ...pullItems(accounts, reviews, waiting)];
+      return [...stoppedLine(), ...reminderStrip(), ...pullItems(accounts, reviews, waiting)];
     case "tasks":
       return [...stoppedLine(), ...reminderNow(dueTasks()[0] ?? null), ...taskItems(taskActions)];
     case "jira":
