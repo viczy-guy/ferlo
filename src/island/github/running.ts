@@ -84,7 +84,7 @@ export function runningBox(whole: PullWhole, pull: PullRequest, known: Set<numbe
   node.append(head);
   if (!open) return { node, open };
   const inside = el("div", "gh-inside");
-  if (plan) inside.append(atlantisCard({ pull, own: actions.mine(pull.url) !== undefined, merged: whole.state === "merged", order: 0, at: plan.at }, true, { open: actions.open, toggle: () => toggle(false), redraw: actions.redraw, writer: actions.writer }));
+  if (plan) inside.append(atlantisCard({ pull, own: actions.mine(pull.url) !== undefined, merged: whole.state === "merged", order: 0, at: plan.at }, true, { open: actions.open, toggle: () => toggle(false), redraw: actions.redraw, writer: actions.writer, projects: actions.toPlan }));
   if (rows.length > 0) {
     const list = el("div", "gh-checks");
     for (const check of rows) list.append(checkRow(check, known, actions));

@@ -79,12 +79,19 @@ pub fn from_statuses(contexts: &Value) -> Option<Plan> {
         "SUCCESS" if failed == 0 => Stage::Planned,
         _ => Stage::PlanFailed,
     };
+    let stands: Vec<Stand> = planned
+        .iter()
+        .take(MAX_PROJECTS)
+        .map(|(name, e)| stand(name, e, &applies))
+        .collect();
     // An apply counts once it came after the latest plan. Atlantis also
     // marks it done when there was nothing to apply, with no project of its
     // own; and it stays pending, done, when only some projects were applied.
     let (stage, at) = match apply_run {
-        Some(apply) if apply.at > plan_at => {
-            let ran = applies.iter().any(|(_, p)| p.at > plan_at);
+        // The two of a plan that leaves nothing to apply come together.
+        Some(apply) if apply.at > plan_at || (apply.at == plan_at && apply.state == "SUCCESS") => {
+            let ran = applies.iter().any(|(_, p)| p.at > plan_at)
+                || stands.iter().any(|s| s.applied.is_some());
             match apply.state {
                 "PENDING" | "EXPECTED"
                     if apply
@@ -110,12 +117,26 @@ pub fn from_statuses(contexts: &Value) -> Option<Plan> {
     let (live, runs, [runs_hidden, runs_done, runs_total]) =
         runs(stage, at, plan_at, &hooks, &planned, &applies, &link);
     let production = envs.iter().any(|e| e.production);
-    // Applied alone since the plan (`-p`): not to apply again.
-    let applied_ids = applies
+    let every = !foreign && !stands.is_empty() && stands.len() == planned.len();
+    // Its word on the whole says nothing of a project planned again since.
+    let all_done = |a: Entry| {
+        a.state == "SUCCESS"
+            && a.at >= plan_at
+            && !stands
+                .iter()
+                .any(|s| s.planned_at.as_str() > a.at && !s.settled())
+    };
+    let settled = plan_run.state == "SUCCESS"
+        && matches!(stage, Stage::Planned | Stage::Applied)
+        && (apply_run.is_some_and(all_done) || (every && stands.iter().all(Stand::settled)));
+    // Applied alone since its plan (`-p`): not to apply again.
+    let done = |s: &&Stand| s.applied == Some(true);
+    let applied_ids = stands.iter().filter(done).map(|s| s.id.clone()).collect();
+    let left = stands
         .iter()
-        .filter(|(_, a)| a.at > plan_at && a.state == "SUCCESS")
-        .map(|(name, _)| (*name).to_owned())
-        .collect();
+        .filter(|s| !done(s))
+        .filter_map(|s| s.counts)
+        .fold(Applied::default(), Applied::plus);
     let mut plan = Plan {
         stage,
         add,
@@ -142,9 +163,14 @@ pub fn from_statuses(contexts: &Value) -> Option<Plan> {
         applied: None,
         targets: Vec::new(),
         refused: None,
+        refused_ids: Vec::new(),
         can_plan: false,
         can_apply: false,
         applied_ids,
+        left,
+        stands,
+        settled,
+        apart: false,
         failed,
         checks_failed,
         drift: false,
@@ -155,6 +181,26 @@ pub fn from_statuses(contexts: &Value) -> Option<Plan> {
     };
     plan.alerts = alerts(&plan);
     Some(plan)
+}
+
+/// One project, by its plan's status and the applies' after it.
+fn stand(name: &str, plan: &Entry, applies: &[(&str, Entry)]) -> Stand {
+    let planned = plan.state == "SUCCESS";
+    let counts = plan_counts(plan.description).filter(|_| planned);
+    let apply = applies
+        .iter()
+        .find(|(n, a)| *n == name && a.at > plan.at && !a.pending());
+    Stand {
+        id: name.into(),
+        planned_at: plan.at.into(),
+        counts: counts.map(|(add, change, destroy)| Applied {
+            add,
+            change,
+            destroy,
+        }),
+        nothing: planned && counts.is_none() && plan.description.contains("No changes"),
+        applied: apply.map(|(_, a)| a.state == "SUCCESS"),
+    }
 }
 
 /// An account named for Atlantis: anyone who may push can post a status
@@ -222,8 +268,8 @@ fn runs(
     link: &dyn Fn(&Entry) -> Option<String>,
 ) -> (Option<Live>, Vec<Run>, [u32; 3]) {
     let applying = matches!(stage, Stage::Applying | Stage::Applied | Stage::ApplyFailed);
-    // Every apply after the plan: one project at a time (`-p`) applies it in
-    // parts, and a try again supersedes a failure project by project.
+    // Every apply after the plan of its project: one at a time (`-p`) applies
+    // it in parts, and a try again supersedes a failure project by project.
     let this_apply = |e: &Entry| e.at > plan_at;
     let make = |name: &str, state: RunState, plan: Option<&Entry>, log: Option<&Entry>| {
         let (add, change, destroy) = plan
@@ -251,7 +297,7 @@ fn runs(
         for (name, e) in planned.iter().filter(|(_, e)| e.state == "SUCCESS") {
             let apply = applies
                 .iter()
-                .find(|(n, a)| n == name && this_apply(a))
+                .find(|(n, a)| n == name && a.at > e.at)
                 .map(|(_, a)| a);
             let counts = plan_counts(e.description);
             let no_changes = e.description.contains("No changes") || counts == Some((0, 0, 0));

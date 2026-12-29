@@ -43,6 +43,11 @@
 .gh-merge > :is(.box-meta, .belt, .belt-panel, .box-confirm) { margin: 0; border-inline: 0; border-bottom: 0; border-radius: 0; background: none; }
 .gh-merge > .box-meta { font-size: var(--text-sm); }
 .gh-stands { min-height: 48px; }
+.gh .gh-mergeline { font-size: var(--text-sm); }
+.gh-needs { display: grid; gap: 6px; margin-top: 8px; padding: 0; list-style: none; font-size: var(--text-sm); }
+.gh-needs > .gh-row { flex-wrap: nowrap; align-items: flex-start; }
+.gh-needs .btn { flex: none; font-size: var(--text-sm); }
+.gh-ways { justify-self: start; }
 .gh .btn.gh-more { align-self: center; }
 .gh .box-field { padding: 7px 10px; background: var(--gh-page); }
 .gh-main > .box-field { min-height: 70px; }

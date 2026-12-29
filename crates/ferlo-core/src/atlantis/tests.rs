@@ -539,6 +539,7 @@ fn the_comments_folders_tell_the_accounts_of_projects_named_by_hand() {
         ..Section::default()
     };
     let detail = Detail {
+        earlier: vec![],
         plan: Some(section),
         apply: None,
         completed: vec![],
@@ -585,6 +586,7 @@ fn a_plan_status_without_a_description_takes_its_changes_from_the_comment() {
         (2, "aws_instance.web".into()),
     );
     let detail = Detail {
+        earlier: vec![],
         plan: Some(Section {
             url: "https://github.com/o/r/pull/1#c1".into(),
             created_at: POSTED.into(),
@@ -1082,7 +1084,13 @@ fn the_review_pass_cases_hold() {
     text.push_str("  # aws_s3_bucket.logs will be destroyed\n```\n");
     let detail = read_comments(&[comment(&text, "https://github.com/a/b/pull/6#c")]);
     let section = detail.plan.as_ref().unwrap();
-    assert!(section.capped && section.data.contains("aws_s3_bucket"));
+    assert!(
+        section.capped
+            && section
+                .projects
+                .iter()
+                .any(|p| p.data.contains("aws_s3_bucket"))
+    );
     // A cut comment raises what goes, and a lock needs the whole comment.
     let continued = "Continued plan output from previous comment.\n```diff\n  # aws_db_instance.a will be destroyed\n```\nThis project is currently locked by an unapplied plan from pull #9.";
     let detail = read_comments(&[comment(continued, "https://github.com/a/b/pull/7#c")]);
@@ -1314,6 +1322,7 @@ fn a_cut_comment_that_shows_more_replaced_tells_the_adds_apart() {
     ]))
     .unwrap();
     let detail = Detail {
+        earlier: vec![],
         plan: Some(Section {
             url: "https://github.com/o/r/pull/1#c1".into(),
             created_at: POSTED.into(),
@@ -1413,7 +1422,7 @@ fn several_projects_can_each_be_applied_alone_once() {
             unnamed.name.as_str(),
             unnamed.named,
             unnamed.id(),
-            ask::apply_one(&unnamed)
+            ask::one("apply", &unnamed)
         ),
         (
             "envs/prod/iam",
@@ -1522,7 +1531,7 @@ fn an_apply_atlantis_refused_keeps_its_plan_and_says_why() {
             let plan = refused(reason);
             assert_eq!((plan.stage, plan.refused, plan.error.as_deref()), (Stage::ApplyFailed, Some(why), Some(reason)));
             // Its plan stands: applied again once that is met.
-            assert_eq!(ask::comment(&plan, ask::Ask::Apply, None).as_deref(), Some("atlantis apply"));
+            assert_eq!(ask::comment(&plan, ask::Ask::Apply, None, &[]).as_deref(), Some("atlantis apply"));
             assert!(plan.can_plan && plan.can_apply);
         }
     // Only Atlantis's words, outside a block, and from a comment read whole.
@@ -1537,6 +1546,6 @@ fn an_apply_atlantis_refused_keeps_its_plan_and_says_why() {
         (failed.refused, failed.error.as_deref()),
         (None, Some("creating EC2 Instance: quota exceeded"))
     );
-    assert_eq!(ask::comment(&failed, ask::Ask::Apply, None), None);
+    assert_eq!(ask::comment(&failed, ask::Ask::Apply, None, &[]), None);
     assert!(failed.can_plan && !failed.can_apply);
 }

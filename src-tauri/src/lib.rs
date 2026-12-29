@@ -21,6 +21,7 @@ mod hooks;
 mod island;
 mod jira;
 mod language;
+mod merge;
 mod notes;
 mod people;
 mod photos;
@@ -372,6 +373,8 @@ pub fn run() {
             suggestion::suggestion_open,
             review::github_pull,
             review::github_comment,
+            merge::github_merge,
+            merge::github_standing,
             runs::github_live,
             runs::github_plan,
             runs::github_code,

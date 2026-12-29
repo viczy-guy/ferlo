@@ -54,6 +54,8 @@
     "allow-github-robot-comments",
     "allow-github-pull",
     "allow-github-comment",
+    "allow-github-merge",
+    "allow-github-standing",
     "allow-github-live",
     "allow-github-plan",
     "allow-github-code",

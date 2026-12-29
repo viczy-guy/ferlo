@@ -23,7 +23,7 @@ export function cares(pull: Pick<PullRequest, "checks" | "plan">): Care[] {
 
 /**
  * One of yours approved, its checks green (or none) and its plan applied
- * (or no Atlantis): only the merge is left, and it stays on GitHub (#163).
+ * (or no Atlantis): only the merge is left.
  * A plan of zeros is not enough: imports, forgets and a count not read
  * show as zeros too, and those still wait for their apply.
  */

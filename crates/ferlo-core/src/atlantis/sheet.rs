@@ -32,6 +32,8 @@ pub struct Sheets {
     /// It is the plan its statuses tell of; else an older one's.
     pub current: bool,
     pub projects: Vec<Sheet>,
+    /// The ones a comment can name, and what may be asked for each alone.
+    pub alone: Vec<Alone>,
 }
 
 /// One project of the plan.
@@ -39,6 +41,8 @@ pub struct Sheets {
 pub struct Sheet {
     /// Atlantis's id for it, as [`Run::name`].
     pub id: String,
+    /// When its plan was posted: one planned alone has its own.
+    pub at: String,
     pub label: String,
     pub env: Option<String>,
     pub production: bool,
@@ -168,8 +172,8 @@ pub fn read_sheets(json: &str, plan: &Plan) -> Option<Option<Sheets>> {
 }
 
 /// The latest plan of `comments` (oldest first) and what was applied of it.
-/// shortcut: a project planned alone (`-p`) after the others leaves them out;
-/// read the plans before it too, once their commit can be told.
+/// One project planned alone (`-p`) leaves the others as they were: each is
+/// read of its own last plan, while its status is still of that one.
 pub fn sheets(comments: &[Comment], plan: &Plan) -> Option<Sheets> {
     let (from, cut) = match comments
         .iter()
@@ -189,8 +193,31 @@ pub fn sheets(comments: &[Comment], plan: &Plan) -> Option<Sheets> {
         .into_iter()
         .map(|raw| planned(raw, cut))
         .collect();
-    for raw in gather(&comments[from..], "apply", false).0 {
+    let mut since = from;
+    let mut end = from;
+    for start in (0..from)
+        .rev()
+        .filter(|&i| begins(comments[i].body, "Ran Plan for"))
+    {
+        let here = |id: &str| projects.iter().any(|p| p.id == mask(id));
+        if plan.stands.iter().all(|s| here(&s.id)) {
+            break;
+        }
+        for raw in gather(&comments[start..end], "plan", false).0 {
+            let id = raw.head.id();
+            if projects.len() < MAX_PROJECTS
+                && plan.still_planned(&id, &raw.at)
+                && projects.iter().all(|p| p.id != mask(&id))
+            {
+                projects.push(planned(raw, false));
+                since = start;
+            }
+        }
+        end = start;
+    }
+    for raw in gather(&comments[since..], "apply", false).0 {
         let head = sheet_of(&raw.head);
+        let latest = raw.at.as_str() >= comments[from].created_at;
         let read = read(&raw, true);
         let applied = Applying {
             at: raw.at,
@@ -198,12 +225,13 @@ pub fn sheets(comments: &[Comment], plan: &Plan) -> Option<Sheets> {
             outputs: read.outputs,
         };
         match projects.iter().position(|p| p.id == head.id) {
-            Some(at) => projects[at].applied = Some(applied),
-            None if projects.len() < MAX_PROJECTS => projects.push(Sheet {
+            // One before its own plan is of the plan before.
+            Some(at) if applied.at >= projects[at].at => projects[at].applied = Some(applied),
+            None if latest && projects.len() < MAX_PROJECTS => projects.push(Sheet {
                 applied: Some(applied),
                 ..head
             }),
-            None => {}
+            _ => {}
         }
     }
     Some(Sheets {
@@ -213,6 +241,7 @@ pub fn sheets(comments: &[Comment], plan: &Plan) -> Option<Sheets> {
         missing,
         current: same_run(first.created_at, &plan.planned_at),
         projects,
+        alone: alone::alone(plan, &read_comments(comments)),
     })
 }
 
@@ -332,6 +361,7 @@ fn planned(raw: Raw, cut: bool) -> Sheet {
         && read.told.notices.is_empty();
     read.told.odd |= nothing && !(cut && raw.head.dir.is_empty());
     Sheet {
+        at: raw.at,
         told: read.told,
         resources: read.resources,
         outputs: read.outputs,

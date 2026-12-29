@@ -28,6 +28,11 @@ pub struct Project {
     /// not Terraform's.
     pub refused: bool,
     pub locked_by: Option<u64>,
+    /// Atlantis threw its plan away: another project failed, and it only
+    /// keeps them all.
+    pub unsaved: bool,
+    /// Every resource type with data it destroys or replaces, groups kept or not.
+    pub data: std::collections::BTreeSet<String>,
 }
 
 impl Project {
@@ -52,8 +57,6 @@ pub struct Section {
     pub cut: bool,
     /// Some of its changes were counted but not kept in the groups.
     pub capped: bool,
-    /// Every resource type with data destroyed or replaced, groups kept or not.
-    pub data: std::collections::BTreeSet<String>,
 }
 
 /// One apply comment's "Apply complete!" lines: when it was posted, what
@@ -70,6 +73,9 @@ pub struct Completed {
 pub struct Detail {
     pub plan: Option<Section>,
     pub apply: Option<Section>,
+    /// The plans before it, oldest first: a project planned alone (`-p`)
+    /// leaves the others' as they were.
+    pub earlier: Vec<Section>,
     /// Every comment read that tells an apply's end, oldest first: an apply
     /// in parts (`-p`) posts one per part (#248).
     pub completed: Vec<Completed>,
@@ -80,8 +86,27 @@ pub fn read_comments(comments: &[Comment]) -> Detail {
     Detail {
         plan: section(comments, "Ran Plan for", "Continued plan output"),
         apply: section(comments, "Ran Apply for", "Continued apply output"),
+        earlier: earlier(comments),
         completed: apply_ends(comments),
     }
+}
+
+/// Every plan read but the latest.
+fn earlier(comments: &[Comment]) -> Vec<Section> {
+    let begins = |c: &Comment| c.body.trim_start().starts_with("Ran Plan for");
+    let starts: Vec<usize> = (0..comments.len())
+        .filter(|&i| begins(&comments[i]))
+        .collect();
+    starts
+        .windows(2)
+        .filter_map(|w| {
+            section(
+                &comments[w[0]..w[1]],
+                "Ran Plan for",
+                "Continued plan output",
+            )
+        })
+        .collect()
 }
 
 /// The ends told by apply comments only ("Ran Apply for…" and its continued
@@ -190,7 +215,6 @@ fn section(comments: &[Comment], start: &str, continued: &str) -> Option<Section
         projects: Vec::new(),
         cut,
         capped: false,
-        data: Default::default(),
     };
     let mut groups = 0usize;
     'parts: for comment in parts {
@@ -259,6 +283,9 @@ fn section(comments: &[Comment], start: &str, continued: &str) -> Option<Section
                 error_block = true;
                 continue;
             }
+            if !fenced && words.starts_with("This plan was not saved because") {
+                current(&mut read.projects).unsaved = true;
+            }
             if !fenced {
                 continue;
             }
@@ -281,10 +308,10 @@ fn section(comments: &[Comment], start: &str, continued: &str) -> Option<Section
                     .chars()
                     .take(MAX_NAME_CHARS)
                     .collect();
-                if matches!(op, Op::Destroy | Op::Replace) && DATA.contains(&kind.as_str()) {
-                    read.data.insert(kind.clone());
-                }
                 let project = current(&mut read.projects);
+                if matches!(op, Op::Destroy | Op::Replace) && DATA.contains(&kind.as_str()) {
+                    project.data.insert(kind.clone());
+                }
                 project.ops[op as usize] = project.ops[op as usize].saturating_add(1);
                 let key = (op, kind);
                 if !project.changes.contains_key(&key) {

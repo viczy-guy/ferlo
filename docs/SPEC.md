@@ -1754,7 +1754,7 @@ there:
 
 - **Conversation:** what its author wrote; the box of what runs (below); how it
   stands (its size, the belt of the robots that wrote on it, what it waits for
-  and its buttons); what was said to
+  and its buttons), with its merge (below); what was said to
   you on it; its last 50 comments, 30 reviews and 30 conversations on the code,
   as plain text, the oldest first; and a field to comment on it as the account
   it is read as (2,000 characters). At the right, its reviewers with what each
@@ -1810,6 +1810,20 @@ error, or Atlantis's own refusal, comes first and open. Chips show only what is
 created, changed, replaced, destroyed, or the outputs; a project without
 changes is one line. While it plans, each project says running or in the queue.
 
+**One project at a time** (#330). Of a plan of several, each project has at its
+right **plan only this one** (`atlantis plan -p name`, which asks nothing) and,
+when it has something to apply, **apply only this one**, which asks as
+**Apply…** does. Both go whatever the others did: Atlantis keeps the others'
+plans, so while one is planned alone they stay in sight, and each project shows
+its own last plan, from whichever comment has it. What failed comes first, and a
+line on top says what to do: plan only that one again. A server set to merge by
+itself keeps every plan or none: once one failed, Atlantis says the others "were
+not saved", and so does Ferlo (**plan not kept**), which offers to plan them
+again and not to apply them. A project is applied alone only when its own plan
+stands, was kept, and its numbers in the comment are its status's; one whose
+apply failed is planned again first. In the box of what runs, **By project**
+leads here.
+
 It is read from the last 60 comments of the account that wrote the plan's
 status, when the tab opens and each time Atlantis moves; one split in several
 comments is joined where it was cut. **Original text** has what Atlantis wrote,
@@ -1842,6 +1856,25 @@ credential is covered, and seen on GitHub, as are a file that is no text or
 too big for GitHub to hand over whole, a line past 300 characters, the ones past
 3,000, and an entry past 1,000. A README's links and images are only their
 words. Read again every minute while in sight; nothing of it is kept on disk.
+
+**The merge** (29/12, #330), under how it stands. While something is missing,
+**Before the merge** lists it, a line each, with the way there: a draft, the
+approvals ("0 of 1", and whether one is of who owns the files), changes asked,
+the checks a rule asks for that failed, run or did not start, conversations to
+resolve, a conflict, a branch behind, a merge queue, an account that may not
+merge, and the rule that lets only some accounts merge there (often Atlantis's
+own, which merges by itself after the last apply). What Ferlo cannot name is "a
+rule not met yet", on GitHub. Over GitHub's rules there is one of Ferlo's:
+nothing is merged while a project Atlantis planned is not applied ("2 of 6
+projects not applied yet"), while Atlantis runs, or when it did not plan the
+last commit. With nothing missing, **Merge…** asks: which pull request, into
+which branch, as whom, how (Merge commit, Squash or Rebase: only the ones the
+repository and its rules take, its own first), the title its commit gets, the
+checks that failed and no rule asks for, and whether GitHub deletes the branch
+after. A new commit, another branch to go into, or anything missing since,
+closes the question; only the commit the page shows is merged. One that
+waits for your review has no merge until you gave it. Not here: the commit's own
+words, updating the branch, the merge queue and merging later by itself.
 
 **Nothing is approved unseen.** "3 of 4 files seen", and in **Review ▾**
 **Approve** stays off until all are. Only your click on **Seen** marks a file,
@@ -2008,8 +2041,8 @@ also beside how it stands, and opens the card on its question.
 An Atlantis notice leads to its pull request's card (#173, #305). One of your pull requests approved, with
 its checks green (or none) and its plan applied (or no Atlantis; a plan of
 zeros still waits for its apply: an import or a forget shows as zeros),
-says "✓ ready to merge" on its row and "✓ Ready to merge · Open on GitHub" on its Atlantis card: the merge stays on GitHub, which
-opens on the pull request.
+says "✓ ready to merge" on its row and "✓ Ready to merge · Open on GitHub" on
+its card in the Atlantis section; its page in GitHub has the merge.
 
 **Run plan** and **Apply…** ask Atlantis by a comment on the pull request,
 as the account shown whose pull request it is (its own first, else the one
@@ -2035,7 +2068,7 @@ away. Atlantis's rules still stand: when it refuses an apply (approval,
 mergeable, behind its base branch, policies, a lock), the plan stays as
 planned, with "✗ Atlantis refused: the PR needs an approval · Open PR"
 under it, to apply again once that is met; its notice says "Atlantis
-refused the apply". Merging and unlocking stay on GitHub.
+refused the apply". Unlocking stays on GitHub.
 
 ## Updates
 

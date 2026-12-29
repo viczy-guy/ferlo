@@ -339,9 +339,10 @@ impl GithubState {
         planned_at: &str,
         ask: ferlo_core::atlantis::ask::Ask,
         project: Option<&str>,
+        alone: &[ferlo_core::atlantis::Alone],
     ) -> Option<(String, String)> {
         self.read_now(login, |summary| {
-            ferlo_core::atlantis::ask::place(summary, url, planned_at, ask, project)
+            ferlo_core::atlantis::ask::place(summary, url, planned_at, ask, project, alone)
         })
     }
 
