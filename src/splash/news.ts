@@ -46,16 +46,16 @@ export const RELEASES: Release[] = [
         title: { en: "Your repositories", pt: "Os seus repositórios" },
         where: { settings: "github" },
         text: {
-          en: "GitHub opens on the repositories of the account you pick, with a search and the ones you pinned on top. Each line says how many pull requests are open and whether the Actions passed. A pull request that is not yours and does not ask for your review opens only to be read.",
-          pt: "GitHub abre nos repositórios da conta que você escolher, com busca e os que você fixou no topo. Cada linha diz quantos PRs estão abertos e se as Actions passaram. Um PR que não é seu nem pede a sua revisão abre só para leitura.",
+          en: "GitHub opens on the repositories of the account you pick, with a search and the ones you pinned on top. Each line says how many pull requests are open and how the Actions went on its main branch. A pull request that is not yours and does not ask for your review opens only to be read.",
+          pt: "GitHub abre nos repositórios da conta que você escolher, com busca e os que você fixou no topo. Cada linha diz quantos PRs estão abertos e como foram as Actions no ramo principal. Um PR que não é seu nem pede a sua revisão abre só para leitura.",
         },
       },
       {
         image: page,
         title: { en: "A repository's page, as on GitHub", pt: "A página do repositório, como no GitHub" },
         text: {
-          en: "The branches, the tags, the commits and the last change of each file. Go to file finds any file by a piece of its path, and the green Code button has the address to copy. Beside it: what the repository is, its last release, who contributes and its languages. Issues, Projects, Wiki, Security and Insights open on GitHub.",
-          pt: "Os ramos, as etiquetas, os commits e a última mudança de cada arquivo. O Ir para o arquivo acha qualquer um por um pedaço do caminho, e o botão verde Código tem o endereço para copiar. Do lado: o que é o repositório, a última release, quem contribui e as linguagens. Issues, Projects, Wiki, Segurança e Insights abrem no GitHub.",
+          en: "The branches, the tags, the commits and what changed last in its files. Go to file finds a file by a piece of its path, and the green Code button has the address to copy. Beside it: what the repository is, its last release, who contributes and its languages. Issues, Projects, Wiki, Security and Insights open on GitHub.",
+          pt: "Os ramos, as etiquetas, os commits e o que mudou por último nos arquivos. O Ir para o arquivo acha um arquivo por um pedaço do caminho, e o botão verde Código tem o endereço para copiar. Do lado: o que é o repositório, a última release, quem contribui e as linguagens. Issues, Projects, Wiki, Segurança e Insights abrem no GitHub.",
         },
       },
     ],
