@@ -32,6 +32,12 @@ export function numbered({ old, new: now, lines }: HistoryHunk): Line[] {
   });
 }
 
+/** Where a comment on it goes: as it was, for one taken out; none on the diff's own words. */
+export function placeOf({ sign, was, is }: Line): { side: "was" | "is"; line: number } | null {
+  if (sign === "-") return was === null ? null : { side: "was", line: was };
+  return is === null ? null : { side: "is", line: is };
+}
+
 /** What went out at the left, what came in at the right, line by line; what stayed at both. */
 export function paired(lines: readonly Line[]): [Line | null, Line | null][] {
   const out: [Line | null, Line | null][] = [];

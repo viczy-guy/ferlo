@@ -1,5 +1,5 @@
-//! Approving a pull request, or asking for changes, from its box in the
-//! island (#91): a write to GitHub on a click, as the account asked for its
+//! Reviewing a pull request from its page in the island (#91), with what you
+//! say on its lines (#324): a write to GitHub on a click, as the account asked for its
 //! review, on a pull request Ferlo read (ADR 0007).
 
 use crate::github::{self, GhError, GithubState};
@@ -7,6 +7,7 @@ use ferlo_core::{
     github::PullRequest,
     review::{
         self,
+        notes::{self, Note, Shown},
         whole::{self, Whole},
         Verdict,
     },
@@ -60,7 +61,7 @@ const BUSY: &str = "Something else is being sent to GitHub.";
 const NOT_ASKING: &str = "That pull request no longer asks for your review.";
 pub(crate) const NOT_IN_SIGHT: &str = "That pull request is no longer in sight.";
 const NOT_SEEN: &str = "See every file it changes before approving it.";
-const NEW_COMMIT: &str = "It got a new commit: see what changed before approving it.";
+const NEW_COMMIT: &str = "It got a new commit: see what changed first.";
 pub(crate) const ODD: &str = "unexpected response from gh";
 
 /// The pull requests read whole to be shown, the last ones: what must be seen
@@ -71,6 +72,7 @@ struct ReadHere {
     pull: PullRequest,
     head: String,
     marks: Vec<String>,
+    lines: Vec<Shown>,
 }
 static READ: Mutex<Vec<ReadHere>> = Mutex::new(Vec::new());
 const KEPT_READ: usize = 20;
@@ -129,6 +131,7 @@ pub async fn github_pull(
             pull,
             head: read.live.head.clone(),
             marks: read.marks(),
+            lines: read.shown(),
         });
         Ok(read)
     })
@@ -219,9 +222,9 @@ fn say(
     }
 }
 
-/// Approves the pull request at `url` the box showed (`id`, GitHub's own),
-/// or asks for changes with `text`, as `login`. An approval is of the commit
-/// `head`, once every file Ferlo read of it was `seen`.
+/// Reviews the pull request at `url` the page showed (`id`, GitHub's own) with
+/// `text` and the `notes` on its lines, as `login`. An approval is of the commit
+/// `head`, once every file Ferlo read of it was `seen`; notes are on its lines.
 #[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn github_review(
@@ -233,13 +236,18 @@ pub async fn github_review(
     text: String,
     head: String,
     seen: Vec<String>,
+    notes: Vec<Note>,
 ) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let commit = match verdict {
-            Verdict::RequestChanges => None,
-            Verdict::Approve => Some(may_approve(&login, &id, &head, &seen)?),
+        let approves = verdict == Verdict::Approve;
+        let commit = if approves {
+            Some(may_approve(&login, &id, &head, &seen)?)
+        } else {
+            None
         };
-        send(&app, &login, &url, &id, verdict, &text, commit)
+        let notes = on_lines(&login, &id, &head, notes)?;
+        let commit = commit.or((!notes.is_empty()).then_some(head.as_str()));
+        send(&app, &login, &url, &id, verdict, &text, commit, &notes)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -261,6 +269,21 @@ fn may_approve<'a>(
     }
 }
 
+/// `notes`, each on a line of what was read whole here, still at `head`.
+fn on_lines(login: &str, id: &str, head: &str, notes: Vec<Note>) -> Result<Vec<Note>, String> {
+    if notes.is_empty() {
+        return Ok(notes);
+    }
+    let kept = READ.lock().unwrap_or_else(|e| e.into_inner());
+    let read = kept.iter().find(|k| k.id == id && k.login == login);
+    let read = read.ok_or(NOT_IN_SIGHT)?;
+    if read.head != head {
+        return Err(NEW_COMMIT.into());
+    }
+    notes::checked(notes, &read.lines).map_err(|e| e.to_string())
+}
+
+#[allow(clippy::too_many_arguments)]
 fn send(
     app: &AppHandle,
     login: &str,
@@ -269,8 +292,9 @@ fn send(
     verdict: Verdict,
     text: &str,
     commit: Option<&str>,
+    notes: &[Note],
 ) -> Result<(), String> {
-    let body = review::body(verdict, text).map_err(|e| e.to_string())?;
+    let body = review::body(verdict, text, !notes.is_empty()).map_err(|e| e.to_string())?;
     // Only one Ferlo read as asking this account for its review, the one
     // the box showed: never an address the page made up, nor another pull
     // request at it since.
@@ -278,20 +302,31 @@ fn send(
     let pull = state.asking(login, url, id).ok_or(NOT_ASKING)?;
     let _writing = Writing::start()?;
     let gh = github::find_gh().ok_or("GitHub CLI not found")?;
-    post(&gh, login, verdict, body.as_deref(), commit, &pull, || {
+    let words = Words {
+        body: body.as_deref(),
+        notes,
+    };
+    post(&gh, login, verdict, words, commit, &pull, || {
         state.asking(login, url, id)
     })
+}
+
+/// What a review says: on the pull request, and on its lines.
+#[derive(Clone, Copy, Default)]
+struct Words<'a> {
+    body: Option<&'a str>,
+    notes: &'a [Note],
 }
 
 /// The review, made as `login`, on GitHub's own id for `pull`; `now` is
 /// what Ferlo reads at that address by then. With a `commit`, it goes only
 /// while that is still the latest, and names it: one pushed in the second
-/// between is not what was approved.
+/// between is not what was approved, nor has it the lines commented on.
 fn post(
     gh: &Path,
     login: &str,
     verdict: Verdict,
-    body: Option<&str>,
+    words: Words,
     commit: Option<&str>,
     pull: &PullRequest,
     now: impl Fn() -> Option<PullRequest>,
@@ -313,9 +348,10 @@ fn post(
         fields.push(format!("commit={commit}"));
     }
     fields.push(format!("event={}", verdict.event()));
-    fields.extend(body.map(|body| format!("body={body}")));
-    let response =
-        github::graphql_with(gh, &token, review::MUTATION, &fields).map_err(|GhError(e)| e)?;
+    fields.extend(words.body.map(|body| format!("body={body}")));
+    fields.extend(notes::fields(words.notes));
+    let response = github::graphql_with(gh, &token, &notes::mutation(words.notes), &fields)
+        .map_err(|GhError(e)| e)?;
     if review::reviewed(&response, verdict, pull) {
         Ok(())
     } else {
@@ -624,6 +660,13 @@ mod tests {
 
     const MADE: &str = r#"{"data":{"addPullRequestReview":{"pullRequestReview":{"state":"APPROVED","pullRequest":{"id":"PR_kwDOA1b2c35Rja3q"}}}}}"#;
 
+    fn said(body: &str) -> Words<'_> {
+        Words {
+            body: Some(body),
+            notes: &[],
+        }
+    }
+
     #[test]
     fn a_review_is_one_write_to_the_pull_requests_own_id_as_the_named_account() {
         let gh = fake_gh(MADE);
@@ -633,7 +676,7 @@ mod tests {
                 &gh,
                 "voce",
                 Verdict::Approve,
-                Some(body),
+                said(body),
                 None,
                 &asked(),
                 || Some(asked())
@@ -659,9 +702,15 @@ mod tests {
     fn an_approval_without_words_goes_with_none() {
         let gh = fake_gh(MADE);
         assert_eq!(
-            post(&gh, "voce", Verdict::Approve, None, None, &asked(), || {
-                Some(asked())
-            }),
+            post(
+                &gh,
+                "voce",
+                Verdict::Approve,
+                Words::default(),
+                None,
+                &asked(),
+                || { Some(asked()) }
+            ),
             Ok(())
         );
         let calls = calls(&gh);
@@ -684,7 +733,7 @@ mod tests {
                 &gh,
                 "voce",
                 Verdict::Approve,
-                Some("b"),
+                said("b"),
                 Some(commit),
                 &asked(),
                 || Some(asked()),
@@ -727,10 +776,25 @@ mod tests {
             pull: asked(),
             head: whole.live.head.clone(),
             marks: whole.marks(),
+            lines: whole.shown(),
         });
         assert_eq!(may(&head, &[]), Err(NOT_SEEN.into()));
         assert_eq!(may(&"f".repeat(40), &seen), Err(NEW_COMMIT.into()));
         assert_eq!(may(&head, &seen), Ok(head.clone()));
+        // A comment on a line, only one of that commit that was read.
+        let on = |id: &str, head: &str, line| {
+            let note = Note {
+                path: "a.ts".into(),
+                side: notes::Side::Is,
+                line,
+                text: "Oi".into(),
+            };
+            on_lines("voce", id, head, vec![note]).map(|notes| notes.len())
+        };
+        assert_eq!(on("PR_seen", &head, 1), Ok(1));
+        assert!(on("PR_seen", &head, 2).is_err());
+        assert_eq!(on("PR_seen", &"f".repeat(40), 1), Err(NEW_COMMIT.into()));
+        assert_eq!(on("PR_other", &head, 1), Err(NOT_IN_SIGHT.into()));
         let _ = std::fs::remove_dir_all(gh.parent().unwrap());
     }
 
@@ -750,6 +814,49 @@ mod tests {
     }
 
     #[test]
+    fn what_is_said_on_lines_goes_in_the_reviews_one_write_at_the_commit_read() {
+        let head = "c".repeat(40);
+        let gh = fake_gh(
+            &MADE
+                .replace(
+                    r#"{"data":{"#,
+                    &format!(r#"{{"data":{{"node":{{"headRefOid":"{head}"}},"#),
+                )
+                .replace("APPROVED", "COMMENTED"),
+        );
+        let notes = [Note {
+            path: "src/a.ts".into(),
+            side: notes::Side::Is,
+            line: 8,
+            text: "@file {owner}".into(),
+        }];
+        let words = Words {
+            body: None,
+            notes: &notes,
+        };
+        let sent = |commit: &str| {
+            post(
+                &gh,
+                "voce",
+                Verdict::Comment,
+                words,
+                Some(commit),
+                &asked(),
+                || Some(asked()),
+            )
+        };
+        assert_eq!(sent(&"d".repeat(40)), Err(NEW_COMMIT.into()));
+        assert!(!calls(&gh).contains("mutation"));
+        assert_eq!(sent(&head), Ok(()));
+        let calls = calls(&gh);
+        assert_eq!(calls.matches("mutation").count(), 1, "{calls}");
+        assert!(calls.contains(&format!(
+            "[commit={head}]\n[-f]\n[event=COMMENT]\n[-f]\n[p0=src/a.ts]\n[-f]\n[t0=@file {{owner}}]\n"
+        )));
+        let _ = std::fs::remove_dir_all(gh.parent().unwrap());
+    }
+
+    #[test]
     fn an_answer_that_is_not_that_review_fails() {
         let gh = fake_gh(MADE);
         // Asked for changes, GitHub says approved: not what was sent.
@@ -758,7 +865,7 @@ mod tests {
                 &gh,
                 "voce",
                 Verdict::RequestChanges,
-                Some("b"),
+                said("b"),
                 None,
                 &asked(),
                 || { Some(asked()) }
@@ -770,7 +877,7 @@ mod tests {
                 &gh,
                 "-x",
                 Verdict::Approve,
-                Some("b"),
+                said("b"),
                 None,
                 &asked(),
                 || Some(asked())
@@ -791,7 +898,7 @@ mod tests {
                     &gh,
                     "voce",
                     Verdict::Approve,
-                    Some("b"),
+                    said("b"),
                     None,
                     &asked(),
                     || now.clone()
@@ -807,7 +914,7 @@ mod tests {
                 &gh,
                 "voce",
                 Verdict::Approve,
-                Some("b"),
+                said("b"),
                 None,
                 &unknown,
                 || Some(unknown.clone())

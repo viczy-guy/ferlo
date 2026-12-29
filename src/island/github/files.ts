@@ -1,7 +1,7 @@
 /**
  * The changed files of a pull request (#324), all of them one under the
  * other as on GitHub: each with its lines, in one column or side by side,
- * and "Seen", which folds it. What does not show whole here is seen on
+ * and "Seen", which folds it; on a line, the "+" that says something there. What does not show whole here is seen on
  * GitHub, on your click.
  */
 
@@ -10,7 +10,8 @@ import { t } from "../../shared/i18n";
 import type { HistoryHunk } from "../../shared/ipc";
 import { codeText, fileParts } from "../history/code";
 import { keepFocus } from "../history/history";
-import { hunkTitle, type Line, numbered, paired } from "./lines";
+import { hunkTitle, type Line, numbered, paired, placeOf } from "./lines";
+import { type LineNotes, noteNode } from "./notes";
 import { ghIcon, sizeWords } from "./page";
 import { filesOf, left, type Piece, saw, type Seen } from "./seen";
 
@@ -23,6 +24,8 @@ export interface FilesParts {
   folded: Set<string>;
   /** "Review changes ▾", at the end of its bar. */
   review: HTMLElement[];
+  /** What it says on their lines; none, nothing can be said. */
+  notes: LineNotes | null;
   /** Its files on GitHub. */
   there: () => Promise<void>;
   redraw: () => void;
@@ -37,10 +40,16 @@ interface Card {
   changed: HTMLElement;
   code: HTMLElement | null;
   body: HTMLElement;
+  /** The "+", one for all its lines: on the one the pointer, or the keys, are at. */
+  plus: HTMLButtonElement;
+  /** The notes drawn between its lines. */
+  noted: HTMLElement[];
 }
 
 /** Two columns, until Ferlo quits. */
 let split = false;
+/** What the review under way says on lines, as last drawn. */
+let notes: LineNotes | null = null;
 /** The files drawn last: a redraw (any agent's event) puts the same nodes back. */
 let drawn: { key: string; node: HTMLElement; cards: Card[]; watch: IntersectionObserver } | null = null;
 
@@ -49,13 +58,17 @@ const LINE_PX = 20;
 
 export function filesView(parts: FilesParts): HTMLElement[] {
   const { all, seen, redraw } = parts;
+  notes = parts.notes;
   const key = JSON.stringify([parts.key, split, all.map(({ mark }) => mark)]);
   if (drawn?.key !== key) {
     drawn?.watch.disconnect();
     drawn = draw(key, parts);
   }
   const { node, cards } = drawn;
-  for (const card of cards) show(card, parts);
+  for (const card of cards) {
+    show(card, parts);
+    showNotes(card);
+  }
   const done = filesOf(all) - left(all, seen);
   const bar = el("div", "gh-filesbar");
   const meter = el("span", "gh-meter");
@@ -94,6 +107,8 @@ function draw(key: string, parts: FilesParts): NonNullable<typeof drawn> {
       const before = card.node.offsetHeight;
       card.code.style.minHeight = "";
       card.code.replaceChildren(...lines(card.piece.file?.hunks ?? []));
+      plusAt(card, card.code.querySelector(COMMENTABLE));
+      showNotes(card);
       // Taller or shorter than its room, over what is in sight: that stays still.
       if (card.node.offsetTop + before < node.scrollTop) node.scrollTop += card.node.offsetHeight - before;
     }
@@ -101,6 +116,58 @@ function draw(key: string, parts: FilesParts): NonNullable<typeof drawn> {
   for (const { code } of cards) if (code) watch.observe(code);
   node.append(...cards.map((card) => card.node));
   return { key, node, cards, watch };
+}
+
+/** A line that a comment can be on. */
+const COMMENTABLE = ".gh-line[data-at]";
+
+/** The "+" goes to that line's number. */
+function plusAt({ plus }: Card, row: Element | null | undefined): void {
+  const at = row?.getAttribute("data-at")?.split(" ")[1];
+  if (!row || !at || row.contains(plus)) return;
+  plus.setAttribute("aria-label", t("gh.onLine", Number(at)));
+  [...row.querySelectorAll(".gh-no")].at(-1)?.append(plus);
+}
+
+/** Each note under its line, once the lines are drawn; one on a line of before is told by the review. */
+function showNotes(card: Card): void {
+  for (const node of card.noted) node.remove();
+  card.plus.hidden = notes === null || notes.sending;
+  const { piece, code } = card;
+  card.noted = (notes?.all ?? []).flatMap((note) => {
+    const row = note.path === piece.path && note.mark === piece.mark ? code?.querySelector(`[data-at="${note.side} ${note.line}"]`) : null;
+    if (!row || !notes) return [];
+    const node = noteNode(note, notes);
+    (row.closest(".gh-pair") ?? row).after(node);
+    return [node];
+  });
+}
+
+/** The "+" of a file: it follows the pointer and, with the keys on it, ↑ and ↓. */
+function plusOf(piece: Piece): HTMLButtonElement {
+  const plus = button("gh-plus", "+", () => {
+    const [side, line] = plus.closest(COMMENTABLE)?.getAttribute("data-at")?.split(" ") ?? [];
+    if (piece.file && line) notes?.write({ path: piece.path, name: piece.file.path, mark: piece.mark, side: side === "was" ? "was" : "is", line: Number(line) });
+  });
+  return plus;
+}
+
+function follows(card: Card, code: HTMLElement): void {
+  code.addEventListener("pointerover", ({ target }) => {
+    if (document.activeElement !== card.plus && target instanceof Element) plusAt(card, target.closest(COMMENTABLE));
+  });
+  card.plus.addEventListener("keydown", (event) => {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const rows = [...code.querySelectorAll(COMMENTABLE)];
+    const row = rows[rows.findIndex((one) => one.contains(card.plus)) + step];
+    if (!row) return;
+    plusAt(card, row);
+    card.plus.focus({ preventScroll: true });
+    row.scrollIntoView({ block: "nearest" });
+  });
 }
 
 /** Folded or open, seen or not. */
@@ -165,7 +232,8 @@ function made(piece: Piece, pane: HTMLElement, { seen, folded, there, redraw }: 
     body.append(code);
   }
   node.append(head, body);
-  const card: Card = { piece, node, fold, seen: mark, changed, code, body };
+  const card: Card = { piece, node, fold, seen: mark, changed, code, body, plus: plusOf(piece), noted: [] };
+  if (code) follows(card, code);
   return card;
 }
 
@@ -185,6 +253,8 @@ function lines(hunks: readonly HistoryHunk[]): HTMLElement[] {
     const words = ({ sign, at }: Line): HTMLElement[] => [el("i", "gh-sign", sign === "-" ? "−" : sign), codeText(hunk.lines, at)];
     const line = (one: Line | null, ...nodes: HTMLElement[]): HTMLElement => {
       const node = el("div", one ? `gh-line${TONES[one.sign]}` : "gh-line gh-line--none");
+      const at = one && placeOf(one);
+      if (at) node.dataset.at = `${at.side} ${at.line}`;
       if (one) node.append(...nodes, ...words(one));
       return node;
     };

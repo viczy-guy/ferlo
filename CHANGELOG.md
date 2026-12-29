@@ -20,6 +20,9 @@ follows [Semantic Versioning](https://semver.org).
   plan by project: each resource field by field, why it is replaced, the
   warnings, and the outputs, with their values once applied. The text Atlantis
   wrote is a click away.
+- **Comment on a line:** in a pull request's changed files, the + on a line says
+  something there. The comments wait and go together with your review, which can
+  now be only a comment, too.
 - An approval can carry a note of yours.
 
 ### Changed

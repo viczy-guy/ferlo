@@ -9,6 +9,7 @@
 .gh-pill--merged { background: var(--gh-purple-fill); }
 .gh-pill--closed { background: var(--gh-red-fill); }
 .gh-pill--approve { border-color: var(--gh-green); background: none; color: var(--gh-green); }
+.gh-pill--comment { border-color: var(--gh-line-strong); background: none; color: var(--text); }
 .gh-pill--request_changes { border-color: var(--gh-red); background: none; color: var(--gh-red); }
 
 .gh-nav { display: flex; align-items: center; gap: 4px; padding: 0 6px; border-bottom: 1px solid var(--gh-line); }
@@ -102,6 +103,18 @@
 .gh-line--out mark { background: color-mix(in srgb, var(--gh-red) 40%, transparent); }
 .gh-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .gh-pair > :first-child { border-right: 1px solid var(--gh-line); }
+
+/* What is said on a line, and the "+" that says it. */
+.gh-no { position: relative; }
+.gh .btn.gh-plus { position: absolute; top: 1px; right: -9px; z-index: 1; display: grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 5px; background: var(--gh-blue); color: var(--white); font: 600 14px/1 var(--font); opacity: 0; }
+.gh .btn.gh-plus[hidden] { display: none; }
+.gh .gh-line:hover .gh-plus, .gh .btn.gh-plus:focus-visible { opacity: 1; }
+.gh-linenote { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-block: 1px solid var(--gh-line); background: var(--gh-page); font: var(--text-sm) / 1.5 var(--font); }
+.gh-linenote > .gh-card { flex: 1; min-width: 0; }
+.gh-linenote > .gh-card:only-child { display: flex; flex-direction: column; gap: 8px; border: 0; overflow: visible; }
+.gh-linenote .gh-cardhead > .btn { margin-left: 0; }
+.gh-moved { display: flex; align-items: flex-start; gap: 10px; }
+.gh-moved p { overflow-wrap: anywhere; white-space: pre-wrap; -webkit-user-select: text; user-select: text; }
 
 /* "Review changes ▾". */
 .gh-popper { position: relative; }

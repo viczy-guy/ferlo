@@ -292,6 +292,15 @@ export interface RobotComment {
   at?: string;
   resolved: boolean;
 }
+export type ReviewVerdict = "comment" | "approve" | "request_changes";
+/** What a review says on a line of a changed file, as it was or as it is (`ferlo_core::review::notes`). */
+export interface ReviewNote {
+  /** The file's `key`. */
+  path: string;
+  side: "was" | "is";
+  line: number;
+  text: string;
+}
 /** A pull request read whole, for its page (`ferlo_core::review::whole`). */
 export interface PullWhole extends PullLive {
   /** Its branch, and the one it goes into. */

@@ -18,7 +18,7 @@ import type { Cleaned, CleanupFolders, CleanupList, CleanupView, CleanupWarning 
 import type { Protection, SecBlocked } from "./ipc/protection";
 import type { MusicAsk, MusicChoice, MusicSite, MusicView } from "./ipc/music";
 import type { Attached, TalkChat, TalkIntent, TalkListed, TalkSaid, TalkTold, TalkTurn } from "./ipc/talk";
-import type { Explanation, FolderLook, FolderSaved, FolderShown, GithubStatus, Person, PullDraft, PullOrder, PullPeople, PullView, PullWhole, PullLive, PlanSheets, ActionRun, PullCheck, JobWhole, PullWords, RobotComment, Tell, TerminalOutput, TerminalResume } from "./ipc/github";
+import type { Explanation, FolderLook, FolderSaved, FolderShown, GithubStatus, Person, PullDraft, PullOrder, PullPeople, PullView, PullWhole, PullLive, PlanSheets, ActionRun, PullCheck, JobWhole, PullWords, ReviewNote, ReviewVerdict, RobotComment, Tell, TerminalOutput, TerminalResume } from "./ipc/github";
 
 export * from "./ipc/sessions";
 export * from "./ipc/island";
@@ -75,11 +75,11 @@ export const api = {
   /** `text` on its conversation, as `login`: only on a click (ADR 0007). */
   githubComment: (login: string, url: string, id: string, text: string) => invoke<void>("github_comment", { login, url, id, text }),
   /**
-   * Approves the pull request asking `login` for its review, or asks for changes with `text` (#91): only on a
-   * click (ADR 0007). An approval is of the commit `head`, and only once every file Ferlo read of it is in `seen`.
+   * Reviews the pull request asking `login` for it, with `text` (#91) and `notes` on lines of the commit `head`: only on a
+   * click (ADR 0007). An approval is of that commit, and only once every file Ferlo read of it is in `seen`.
    */
-  githubReview: (login: string, url: string, id: string, verdict: "approve" | "request_changes", text: string, head: string, seen: string[]) =>
-    invoke<void>("github_review", { login, url, id, verdict, text, head, seen }),
+  githubReview: (login: string, url: string, id: string, verdict: ReviewVerdict, text: string, head: string, seen: string[], notes: ReviewNote[]) =>
+    invoke<void>("github_review", { login, url, id, verdict, text, head, seen, notes }),
   /** Who can review `login`'s own pull request (decision 64): GitHub's suggestions, who is asked, who of its repository matches `query`. */
   githubReviewers: (login: string, url: string, id: string, query: string) => invoke<Reviewers>("github_reviewers", { login, url, id, query }),
   /** Asks `reviewers` to review `login`'s own pull request, as `login`: only once the island's question named them. */

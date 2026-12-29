@@ -1,5 +1,5 @@
-//! Approving a pull request, or asking for changes, from its box in the
-//! island (#91): only one that asks the account for its review, as Ferlo
+//! Reviewing a pull request from its page in the island (#91): a comment, an
+//! approval, or asking for changes: only one that asks the account for its review, as Ferlo
 //! last read it, sent to GitHub's own id for it, with words checked here
 //! (ADR 0007).
 
@@ -11,6 +11,7 @@ use crate::notices::is_repo_name;
 use crate::people::{person_name, Found};
 use crate::suggestion::{clean_text, TextError};
 
+pub mod notes;
 pub mod whole;
 
 /// The one write a review is, sent through `gh api graphql` with `id`,
@@ -23,6 +24,8 @@ pub const MUTATION: &str = "mutation($id: ID!, $event: PullRequestReviewEvent!, 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Verdict {
+    /// Neither: only words, on it or on its lines.
+    Comment,
     Approve,
     RequestChanges,
 }
@@ -31,6 +34,7 @@ impl Verdict {
     /// GitHub's `event` for it.
     pub fn event(self) -> &'static str {
         match self {
+            Self::Comment => "COMMENT",
             Self::Approve => "APPROVE",
             Self::RequestChanges => "REQUEST_CHANGES",
         }
@@ -39,6 +43,7 @@ impl Verdict {
     /// The `state` of the review GitHub makes of it.
     fn state(self) -> &'static str {
         match self {
+            Self::Comment => "COMMENTED",
             Self::Approve => "APPROVED",
             Self::RequestChanges => "CHANGES_REQUESTED",
         }
@@ -73,11 +78,13 @@ pub fn target(pull: &PullRequest) -> Option<&str> {
 }
 
 /// The review's words, yours and nothing else, checked as a suggestion's
-/// are: for changes GitHub asks for some; an approval may have none.
-pub fn body(verdict: Verdict, text: &str) -> Result<Option<String>, TextError> {
+/// are: for changes GitHub asks for some; an approval may have none, nor
+/// does a comment that has `notes` on its lines.
+pub fn body(verdict: Verdict, text: &str, notes: bool) -> Result<Option<String>, TextError> {
     match verdict {
         Verdict::Approve if text.trim().is_empty() => Ok(None),
-        Verdict::Approve | Verdict::RequestChanges => clean_text(text).map(Some),
+        Verdict::Comment if notes && text.trim().is_empty() => Ok(None),
+        _ => clean_text(text).map(Some),
     }
 }
 
@@ -337,16 +344,29 @@ mod tests {
 
     #[test]
     fn a_review_carries_your_words_and_nothing_else() {
-        assert_eq!(body(Verdict::Approve, " \n "), Ok(None));
-        assert_eq!(body(Verdict::Approve, "Boa!"), Ok(Some("Boa!".into())));
+        assert_eq!(body(Verdict::Approve, " \n ", false), Ok(None));
         assert_eq!(
-            body(Verdict::RequestChanges, "  Troque por Path::join.\r\n"),
+            body(Verdict::Approve, "Boa!", false),
+            Ok(Some("Boa!".into()))
+        );
+        assert_eq!(
+            body(
+                Verdict::RequestChanges,
+                "  Troque por Path::join.\r\n",
+                false
+            ),
             Ok(Some("Troque por Path::join.".into()))
         );
         // GitHub asks for words with changes: none, nothing goes.
-        assert_eq!(body(Verdict::RequestChanges, " \n "), Err(TextError::Empty));
         assert_eq!(
-            body(Verdict::RequestChanges, &"a".repeat(2001)),
+            body(Verdict::RequestChanges, " \n ", true),
+            Err(TextError::Empty)
+        );
+        // A comment says something, on it or on a line.
+        assert_eq!(body(Verdict::Comment, " ", false), Err(TextError::Empty));
+        assert_eq!(body(Verdict::Comment, " ", true), Ok(None));
+        assert_eq!(
+            body(Verdict::RequestChanges, &"a".repeat(2001), false),
             Err(TextError::TooLong)
         );
     }
@@ -406,7 +426,11 @@ mod tests {
             Some(Verdict::RequestChanges)
         );
         assert_eq!(Verdict::Approve.event(), "APPROVE");
-        assert!(serde_json::from_str::<Verdict>(r#""comment""#).is_err());
+        assert_eq!(
+            serde_json::from_str::<Verdict>(r#""comment""#).ok(),
+            Some(Verdict::Comment)
+        );
+        assert!(serde_json::from_str::<Verdict>(r#""dismiss""#).is_err());
     }
 
     #[test]

@@ -3,8 +3,8 @@
 **Status:** accepted · 2026-12-05 (the maintainer decided the suggestions on
 2026-12-02, #250; reviews, replies and Atlantis from the island, #91, #261
 and #163, on 2026-12-04; no approval without seeing the changes, a
-comment on a pull request open in the island, and a failed job run again, on
-2026-12-28)
+comment on a pull request open in the island, a failed job run again, and
+comments on lines within a review, on 2026-12-28)
 
 ## Context
 
@@ -55,7 +55,9 @@ writes come later (approving a pull request, #91; replying, #261; Atlantis,
    not show whole is marked by the click that opens it on GitHub. A file made
    executable, its words the same, is not told: GitHub's list of files does
    not say it. Changes can
-   be asked for without seeing all. A reply goes only beside a comment Rust
+   be asked for, or a comment left, without seeing all. What a review says on lines (#324) goes in that same
+   write, never alone: each only on a line Rust read and showed, of the last
+   20 pull requests, at the commit it was read at, which the review names. A reply goes only beside a comment Rust
    read, in its last answer for that account, behind one of its notices:
    the page's notice and the comment's address only pick it. Where is fixed
    at the click, from that read (`cortex_core::reply::Place`): on a line of
@@ -80,7 +82,8 @@ writes come later (approving a pull request, #91; replying, #261; Atlantis,
    that line's conversation or on what the comment is on. A review's and a reply's words
    get the same check, and both carry only the words written: neither says
    Ferlo sent it (a review did until 28/12; the maintainer's decision). An
-   approval without words goes with none. A comment to Atlantis
+   approval without words goes with none, as does a comment that has some on
+   lines. Those get the same check, 20 at most and 20,000 characters in all. A comment to Atlantis
    carries no words of the page's: Rust writes `atlantis plan`, `atlantis
    apply`, or one project's `atlantis apply -p name` (`-d folder`, and
    `-w workspace` unless the default one, for a project without a name),
@@ -101,7 +104,7 @@ writes come later (approving a pull request, #91; replying, #261; Atlantis,
    Ferlo reads now (for a review, one the pull request asks; for a reply, the
    one the comment came to), checked again once its token is read. A review
    then goes nowhere if the account was turned off, hidden or answered
-   meanwhile, or another pull request is at that address. An approval also
+   meanwhile, or another pull request is at that address. An approval, and a review with comments on lines, also
    asks GitHub, just before, which commit is the last one: another than the
    one seen, and nothing goes; the review names the commit seen
    (`commitOID`), so one pushed in the second between is not said to be
@@ -123,7 +126,7 @@ writes come later (approving a pull request, #91; replying, #261; Atlantis,
    of that one `gh api` call, as for reads (ADR 0005); Ferlo stores none.
    The values go as `-f` fields: `gh` reads no file and fills in no
    placeholder from them; a review's are GraphQL variables, never part of
-   the query.
+   the query, where only a comment's line number and side are written.
 5. **One at a time.** A second click while one is on its way is refused:
    one suggestion, and one write from the island (replies wait their 5
    seconds side by side, 16 at most until written; then they write one at a

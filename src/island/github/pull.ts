@@ -11,7 +11,7 @@ import { api, type Checks, type PullRequest, type PullLive, type PullSaid, type 
 import { keepFocus } from "../history/history";
 import { dropField, fieldText, textField } from "../notices/field";
 import { MAC } from "../window/fit";
-import { type Reading, reviewMenu, sentReview, type Verdict } from "./approve";
+import { lineNotes, type Reading, reviewMenu, sentReview, type Verdict } from "./approve";
 import { face } from "./faces";
 import { filesView } from "./files";
 import { type JobGroup, jobsView, pickJob } from "./jobs";
@@ -223,8 +223,8 @@ export function pullPage(pull: PullRequest, parts: Parts): HTMLElement {
     if (tab === "plan" && pull.plan) return planView({ key: open.key, login: open.login, id: open.id, pull, plan: pull.plan, merged: whole.state === "merged", actions: running });
     const all = pieces(whole);
     const missing = left(all, seen);
-    const reading: Reading = { left: missing, files: filesOf(all), seen: all.length > 0 && missing === 0 ? { head: whole.head, marks: all.map(({ mark }) => mark) } : null, again };
-    return filesView({ key: open.key, all, seen, folded: open.folded, review: reviewer ? [reviewMenu(pull, reviewer, reading)] : [], there: () => api.openUrl(`${pull.url}/files`), redraw });
+    const reading: Reading = { left: missing, files: filesOf(all), sawAll: all.length > 0 && missing === 0, head: whole.head, marks: all.map(({ mark }) => mark), again };
+    return filesView({ key: open.key, all, seen, folded: open.folded, review: reviewer ? [reviewMenu(pull, reviewer, reading)] : [], notes: reviewer ? lineNotes(pull, reviewer) : null, there: () => api.openUrl(`${pull.url}/files`), redraw });
   };
   const page = ghPage({
     key: `gh ${open.key} ${tab}`,
@@ -237,6 +237,7 @@ export function pullPage(pull: PullRequest, parts: Parts): HTMLElement {
   return page;
 }
 
+const YOU = { approve: "gh.youApproved", request_changes: "gh.youAsked", comment: "gh.youCommented" } as const;
 const PILLS = { open: ["pull", "gh.open"], draft: ["pull", "gh.draft"], merged: ["merge", "gh.merged"], closed: ["pull", "gh.closed"] } as const;
 
 const stateOf = ({ whole }: Open, pull: PullRequest): keyof typeof PILLS => (pull.merged_at ? "merged" : whole && whole.state !== "open" ? whole.state : pull.draft ? "draft" : "open");
@@ -263,7 +264,7 @@ function head(open: Open, pull: PullRequest, parts: Parts): HTMLElement[] {
   const line = el("div", "gh-row");
   line.append(pill);
   const did = yours(open, pull, parts.reviewer);
-  if (did) line.append(el("span", `gh-pill gh-pill--${did}`, t(did === "approve" ? "gh.youApproved" : "gh.youAsked")));
+  if (did) line.append(el("span", `gh-pill gh-pill--${did}`, t(YOU[did])));
   if (whole) {
     const words = el("span", "gh-dim");
     const many = whole.commits.length + whole.commits_more;
@@ -324,7 +325,7 @@ function conversation(open: Open, pull: PullRequest, parts: Parts, readable: boo
   const box = el("section", "gh-card gh-merge");
   const line = el("div", "gh-row gh-stands");
   const did = yours(open, pull, parts.reviewer);
-  const { sign, text, small } = did ? { sign: did === "approve" ? "passing" : "failing", text: t(did === "approve" ? "gh.youApproved" : "gh.youAsked"), small: "" } as const : parts.say;
+  const { sign, text, small } = did ? { sign: ({ approve: "passing", request_changes: "failing", comment: "none" } as const)[did], text: t(YOU[did]), small: "" } as const : parts.say;
   const words = el("span", "gh-grow");
   words.append(el("b", undefined, text || t(PILLS[stateOf(open, pull)][1])), ...(small ? [el("small", undefined, small)] : []));
   line.append(...(sign === "merged" ? [ghIcon("merge", "merged")] : stateSign(sign)), words);

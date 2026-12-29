@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { cares, readyToMerge } from "../src/island/github/cares.ts";
 import { endedByDay } from "../src/island/github/ended.ts";
 import { ATLANTIS, openStop, stopsOf } from "../src/island/github/stops.ts";
-import { hunkTitle, numbered, paired } from "../src/island/github/lines.ts";
+import { hunkTitle, numbered, paired, placeOf } from "../src/island/github/lines.ts";
 import { filesOf, left, pieces, saw } from "../src/island/github/seen.ts";
 import { found, knownNow, whoKey } from "../src/island/github/who.ts";
 
@@ -76,6 +76,7 @@ assert.equal(readyToMerge(mine("approved", "passing", null, true)), false, "a dr
   const all = numbered(hunk);
   assert.deepEqual(all.map(({ sign, was, is }) => [sign, was, is]), [[" ", 8, 8], ["-", 9, null], ["-", 10, null], ["+", null, 9], [" ", 11, 10], ["+", null, 11], [" ", null, null]]);
   assert.deepEqual(paired(all).map((pair) => pair.map((line) => line && line.at)), [[0, 0], [1, 3], [2, null], [4, 4], [null, 5], [6, 6]], "what went out beside what came in");
+  assert.deepEqual(all.map(placeOf).map((at) => at && `${at.side} ${at.line}`), ["is 8", "was 9", "was 10", "is 9", "is 10", "is 11", null], "where a comment on each goes, as Rust checks it");
   assert.equal(hunkTitle(hunk), "@@ -8,4 +8,4 @@");
   assert.deepEqual(paired([]), []);
 }
