@@ -1845,6 +1845,18 @@ changed since you saw it opens again and says so.
 What was seen stays in memory, until Ferlo quits. Rust keeps what it read of
 the last 20 and checks the same before it sends an approval.
 
+**What you say on a line** (29/12). Over a line of a file, or with the keys on
+it, **+** opens a field under it (one "+" a file, which ↑ and ↓ move).
+**Add to the review** (⌘↩, Ctrl+↩) leaves it there, "goes with the review", to
+edit or remove; nothing leaves the computer before **Submit review**, which
+takes them all at once and says how many. One still being written holds it
+back. They are on the lines of the commit you read: once a new one changes that
+file, its comments leave the lines and wait in **Review ▾**, with their words,
+until you remove them; Rust sends one only on a line it read, at the commit it
+read. 20 in a review at most. They stay in memory, until Ferlo quits: if the
+pull request stops asking for your review, they stay on its page, to be read
+while it is open or in a list, and can be sent once it asks again.
+
 ### The robots of a pull request (#308)
 
 Each pull request of yours, and each that asks for your review, has a belt:
@@ -1878,7 +1890,9 @@ One that asks for your review (#91, ADR 0007) has **Review ▾** over its files,
 as the first shown account the request asks; it waits until it is reviewed or
 marked **Done**. It opens "Finish your review · #412 in infra-live, as @you",
 with one field for your words (up to 2,000 characters; ⌘↩ sends, Esc closes it
-and keeps them) and two choices, none made for you: **Approve**, once every file
+and keeps them) and three choices, none made for you: **Comment**,
+which needs words, there or on a line, and like any review takes the pull
+request off the ones that ask for yours; **Approve**, once every file
 was seen, whose words may stay empty, with what
 deserves care when it is true: the checks still running or failing, and
 what its Atlantis plan destroys or replaces ("⚠ This PR destroys 2

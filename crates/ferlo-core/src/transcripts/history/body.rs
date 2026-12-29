@@ -54,7 +54,15 @@ impl Hunk {
             hunk.lines.truncate(room);
             room -= hunk.lines.len();
             if !hunk.lines.is_empty() {
+                let signs: Vec<char> = hunk.lines.iter().filter_map(|l| l.chars().next()).collect();
                 hunk.lines = shown(hunk.lines);
+                // A private key is covered whole, its lines' signs with it: without
+                // them, each line after it would have another's number.
+                for (line, sign) in hunk.lines.iter_mut().zip(signs) {
+                    if !line.starts_with(sign) {
+                        line.insert(0, sign);
+                    }
+                }
                 kept.push(hunk);
             }
         }
