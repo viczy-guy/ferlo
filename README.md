@@ -34,8 +34,9 @@ without leaving what you are doing.
   computer, step by step, beside the project's folders and code; edit a file,
   open the terminal in the project, or create the pull request right there.
 - **GitHub and Atlantis.** Review requests, failed checks and comments within
-  seconds; approve or reply as your account, through `gh`; run a plan, and
-  apply it after reading the exact comment it posts.
+  seconds; a pull request's page with its files, what runs on it and its logs;
+  approve, reply or merge as your account, through `gh`, by the repository's
+  rules; Atlantis's plan by project, applied after reading the exact comment.
 - **Your security notes.** What Claude Code never reads, never runs, or has to
   ask first. They hold in its own hook, even with Ferlo closed.
 - **Yours.** Mascots that follow the mouse and react to a click, sounds you

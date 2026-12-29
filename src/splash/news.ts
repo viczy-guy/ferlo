@@ -12,7 +12,6 @@
 
 import type { Language } from "../shared/i18n";
 import type { IslandTab, SettingsPage } from "../shared/ipc";
-import applied from "./news/v0.11.6-apply.jpg";
 import history from "./news/v0.12.0-history.jpg";
 import island from "./news/v0.12.0-island.jpg";
 import mascot from "./news/v0.12.0-mascot.jpg";
@@ -21,6 +20,10 @@ import code from "./news/v0.13.0-code.jpg";
 import ferlo from "./news/v0.13.0-ferlo.jpg";
 import home from "./news/v0.13.0-home.jpg";
 import tasks from "./news/v0.13.0-tasks.jpg";
+import files from "./news/v0.14.0-files.jpg";
+import merge from "./news/v0.14.0-merge.jpg";
+import plan from "./news/v0.14.0-plan.jpg";
+import runs from "./news/v0.14.0-runs.jpg";
 
 type Text = Record<Language, string>;
 /** The island's tabs always there: PRs needs GitHub, and Atlantis a pull request it ran on since Ferlo started. */
@@ -36,6 +39,51 @@ export interface Release {
 }
 
 export const RELEASES: Release[] = [
+  {
+    version: "0.14.0",
+    date: "2026-12-29",
+    items: [
+      {
+        image: files,
+        title: { en: "GitHub, inside Ferlo", pt: "O GitHub dentro do Ferlo" },
+        where: { settings: "github" },
+        text: {
+          en: "PRs is now GitHub. A click on a pull request opens its page: the conversation, the commits and every changed file, in one column or side by side. The + on a line says something there, and it all goes with your review. Approve lights up once you marked every file as seen. Code shows the folders and files of your repositories.",
+          pt: "A aba PRs agora é GitHub. Um clique num PR abre a página dele: a conversa, os commits e todos os arquivos alterados, em uma coluna ou lado a lado. O + numa linha comenta ali, e tudo vai junto com a sua revisão. O Aprovar acende quando você marcou todos os arquivos como vistos. Código mostra as pastas e os arquivos dos seus repositórios.",
+        },
+      },
+      {
+        image: runs,
+        title: { en: "What is running, live", pt: "O que está rodando, ao vivo" },
+        text: {
+          en: "A pull request's page shows all that runs on it: the tests, other apps' checks and Atlantis, step by step. Its Actions tab has each job's log, opened at the error, and Run again. Actions, beside Pull requests, has the runs of the whole repository.",
+          pt: "A página do PR mostra tudo o que roda nele: os testes, os checks de outros apps e o Atlantis, etapa por etapa. A guia Actions tem o log de cada job, aberto no erro, e o Rodar de novo. Actions, ao lado de Pull requests, tem as execuções do repositório inteiro.",
+        },
+      },
+      {
+        image: plan,
+        title: { en: "Atlantis, one project at a time", pt: "O Atlantis, um projeto de cada vez" },
+        text: {
+          en: "The Atlantis tab of a pull request has the whole plan by project: each resource field by field, why it is replaced, and the outputs. When one project fails, plan only that one again, and apply only the ones you want.",
+          pt: "A guia Atlantis do PR tem o plan inteiro por projeto: cada recurso campo a campo, por que ele é recriado, e os outputs. Quando um projeto falha, rode o plan só dele, e aplique só os que quiser.",
+        },
+      },
+      {
+        image: merge,
+        title: { en: "Merge, by GitHub's rules", pt: "O merge, com as regras do GitHub" },
+        text: {
+          en: "The page lists what is missing for the merge: approvals, checks, conversations, conflicts, who may merge. With nothing missing, Merge… asks how, and merges. What Atlantis planned must be applied first, and no rule is ever skipped, not even for an admin.",
+          pt: "A página lista o que falta para o merge: aprovações, checks, conversas, conflitos, quem pode fazer. Sem nada faltando, Fazer o merge… pergunta como, e faz. O que o Atlantis planejou precisa estar aplicado antes, e nenhuma regra é furada, nem por quem é admin.",
+        },
+      },
+    ],
+    fixes: [
+      {
+        en: "A review sent from Ferlo is yours alone on GitHub: it no longer ends with \"Sent with Ferlo\".",
+        pt: "Uma revisão enviada pelo Ferlo é só sua no GitHub: ela não termina mais com \"Sent with Ferlo\".",
+      },
+    ],
+  },
   {
     version: "0.13.1",
     date: "2026-12-28",
@@ -173,26 +221,6 @@ export const RELEASES: Release[] = [
       {
         en: "A double click on an approval card no longer answers the next one too.",
         pt: "Um clique duplo num cartão de aprovação não responde mais o próximo também.",
-      },
-    ],
-  },
-  {
-    version: "0.11.6",
-    date: "2026-12-02",
-    items: [
-      {
-        image: applied,
-        title: { en: "What an apply did, in three numbers", pt: "O que o apply fez, em três números" },
-        text: {
-          en: "When an Atlantis apply ends, its card says what Terraform did: added, changed and destroyed, added up from every \"Apply complete!\" line Terraform writes in the apply's comments. When the comments read miss a project, it shows the plan's numbers, marked By the plan. The Applied notice says the three too.",
-          pt: "Quando um apply do Atlantis termina, o cartão diz o que o Terraform fez: criados, mudados e destruídos, somados de cada linha \"Apply complete!\" que o Terraform escreve nos comentários do apply. Quando falta algum projeto nos comentários lidos, ele mostra os números do plan, marcados Pelo plan. O aviso Aplicado diz os três também.",
-        },
-      },
-    ],
-    fixes: [
-      {
-        en: "macOS: as the island folded, its bottom edge could stay drawn below it for a moment.",
-        pt: "macOS: ao recolher, a ilha podia deixar a borda de baixo desenhada embaixo dela por um instante.",
       },
     ],
   },
