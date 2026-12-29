@@ -12,7 +12,7 @@ import { api, type PullRequest, type ReviewVerdict } from "../../shared/ipc";
 import { keepFocus } from "../history/history";
 import { dropField, fieldText, textField } from "../notices/field";
 import { cares, type Care } from "./cares";
-import { type LineNote, type LineNotes, noteField, noteWords } from "./notes";
+import { type LineNote, type LineNotes, MAX_NOTES, noteField, noteWords } from "./notes";
 
 export type Verdict = ReviewVerdict;
 
@@ -61,16 +61,22 @@ export function setReviewHooks(rerender: () => void, pin: () => void): void {
 
 /**
  * GitHub's answer came, by account: the review requests each shown one
- * read, by address, with GitHub's id for each. A question, open or closed,
- * or a review sent, leaves with its words once its account's answer no
- * longer has that pull request (answered here or on GitHub, or another one
- * at its address); while that account has no answer (it failed, it is
- * hidden), it waits.
+ * read, by address, with GitHub's id for each. A review sent, or with
+ * nothing written, leaves once its account's answer no longer has that pull
+ * request (answered here or on GitHub, or another one at its address); what
+ * was written and not sent stays, for you to read, or for when it asks again.
+ * While that account has no answer (it failed, it is hidden), it waits.
  */
 export function keepReviews(asked: ReadonlyMap<string, ReadonlyMap<string, string>>): void {
   for (const [key, step] of steps) {
     const read = asked.get(step.login.toLowerCase());
-    if (read === undefined || read.get(step.url) === step.id) continue;
+    if (read === undefined) continue;
+    // Asked still, after only a comment: another review can go.
+    if (read.get(step.url) === step.id && !(step.done && step.verdict === "comment")) continue;
+    if (!step.done && (step.notes.length > 0 || fieldText(fieldKey(key)).trim() !== "")) {
+      step.open = false;
+      continue;
+    }
     steps.delete(key);
     dropField(fieldKey(key));
     for (const note of step.notes) dropField(noteField(key, note));
@@ -90,15 +96,26 @@ function stepOf(pull: PullRequest, login: string): Step {
   return step;
 }
 
-/** What the review says on lines; none once it went. */
-export function lineNotes(pull: PullRequest, login: string): LineNotes | null {
+/** What was written and not sent of a review no longer asked for: said where its button was, its lines' in their places. */
+export function keptWords(pull: PullRequest, login: string): HTMLElement[] {
   const key = keyOf(pull, login);
   const step = steps.get(key);
-  if (step?.done) return null;
+  const words = fieldText(fieldKey(key)).trim();
+  if (!step || step.done || (step.notes.length === 0 && words === "")) return [];
+  const node = el("div", "gh-kept");
+  node.append(el("b", undefined, t("review.kept")), ...(words ? [el("p", undefined, words)] : []));
+  return [node];
+}
+
+/** What the review says on lines, `asked` for still; none once it went. */
+export function lineNotes(pull: PullRequest, login: string, asked: boolean): LineNotes | null {
+  const key = keyOf(pull, login);
+  const step = steps.get(key);
+  if (step?.done || (!asked && !step)) return null;
   const close = (note: LineNote, keep: boolean): void => {
-    const { notes } = stepOf(pull, login);
+    const one = stepOf(pull, login);
     note.writing = false;
-    if (!keep) notes.splice(notes.indexOf(note), 1);
+    if (!keep) one.notes = one.notes.filter((other) => other !== note);
     dropField(noteField(key, note));
     redraw();
   };
@@ -106,7 +123,8 @@ export function lineNotes(pull: PullRequest, login: string): LineNotes | null {
     login,
     key,
     all: step?.notes ?? [],
-    sending: step?.sending === true,
+    still: !asked || step?.sending === true,
+    full: (step?.notes.length ?? 0) >= MAX_NOTES,
     write: ({ path, name, mark, side, line }) => {
       const { notes } = stepOf(pull, login);
       const has = notes.find((note) => note.path === path && note.side === side && note.line === line && note.mark === mark);
@@ -225,7 +243,7 @@ function menu(pull: PullRequest, step: Step, key: string, reading: Reading): HTM
     const line = el("div", "gh-moved");
     const words = el("span", "gh-grow");
     words.append(el("code", undefined, `${note.name}:${note.line}`), el("p", undefined, noteWords(key, note)));
-    const out = keepFocus(button("btn-text", t("rules.remove"), () => lineNotes(pull, step.login)?.drop(note)), `review moved ${note.path} ${note.side} ${note.line}`);
+    const out = keepFocus(button("btn-text", t("rules.remove"), () => lineNotes(pull, step.login, true)?.drop(note)), `review moved ${noteField(key, note)}`);
     out.disabled = step.sending;
     line.append(words, out);
     panel.append(line);

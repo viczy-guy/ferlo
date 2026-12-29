@@ -10,8 +10,9 @@ use super::whole::Whole;
 use crate::suggestion::{clean_text, TextError};
 use crate::transcripts::history::Hunk;
 
-/// Notes in one review, and all they hold, in characters: they go to `gh` as
-/// arguments, and Windows takes 32,767 for all of them.
+/// Notes in one review (the page stops there too), and all they hold: they go
+/// to `gh` as arguments, and Windows takes 32,767 UTF-16 units for all of
+/// them, a quote or a backslash with one more to escape it.
 pub const MAX_NOTES: usize = 20;
 pub const MAX_NOTES_TEXT: usize = 20_000;
 
@@ -55,7 +56,9 @@ impl fmt::Display for NoteError {
         match self {
             Self::Text(e) => e.fmt(f),
             Self::NotThere => f.write_str("A comment is on a line that is no longer there."),
-            Self::TooMany => f.write_str("Too many comments for one review: send some first."),
+            Self::TooMany => {
+                f.write_str("Too much for one review: remove a comment, or make some shorter.")
+            }
         }
     }
 }
@@ -106,6 +109,10 @@ fn add(runs: &mut Vec<(usize, usize)>, line: usize) {
     }
 }
 
+fn units(text: &str) -> usize {
+    text.encode_utf16().count() + text.matches(['"', '\\']).count()
+}
+
 /// `notes` as they go: the words checked as a review's, each on a line of `shown`.
 pub fn checked(notes: Vec<Note>, shown: &[Shown]) -> Result<Vec<Note>, NoteError> {
     if notes.len() > MAX_NOTES {
@@ -125,7 +132,7 @@ pub fn checked(notes: Vec<Note>, shown: &[Shown]) -> Result<Vec<Note>, NoteError
             return Err(NoteError::NotThere);
         }
         let text = clean_text(&note.text).map_err(NoteError::Text)?;
-        size += text.chars().count() + note.path.chars().count();
+        size += units(&text) + units(&note.path);
         out.push(Note { text, ..note });
     }
     if size > MAX_NOTES_TEXT {
@@ -213,6 +220,16 @@ mod tests {
     }
 
     #[test]
+    fn a_key_covered_on_its_lines_moves_no_line_after_it() {
+        let gone = "-";
+        let patch = format!("@@ -3,5 +3,2 @@\n a\n{gone}-----BEGIN PRIVATE KEY-----\n{gone}MIIEvQIBADANBgkqhkiG9w0BAQEFAASC\n{gone}-----END PRIVATE KEY-----\n+b");
+        let (hunks, _) = crate::project::change(&patch);
+        assert!(!format!("{hunks:?}").contains("MIIE"));
+        let got = lines("k.pem", &hunks);
+        assert_eq!((got.was, got.is), (vec![(4, 6)], vec![(3, 4)]), "{hunks:?}");
+    }
+
+    #[test]
     fn a_note_goes_only_on_a_line_that_was_shown() {
         for (path, side, line, ok) in [
             ("src/a.ts", Side::Is, 8, true),
@@ -242,6 +259,10 @@ mod tests {
         assert_eq!(many, Err(NoteError::TooMany));
         let long = checked(vec![one(&"a".repeat(2_000)); 10], &shown());
         assert_eq!(long, Err(NoteError::TooMany));
+        // As many characters, and twice as many once escaped.
+        assert!(checked(vec![one(&"a".repeat(1_500)); 10], &shown()).is_ok());
+        let quotes = checked(vec![one(&"\"".repeat(1_500)); 10], &shown());
+        assert_eq!(quotes, Err(NoteError::TooMany));
         assert_eq!(checked(Vec::new(), &[]), Ok(Vec::new()));
     }
 

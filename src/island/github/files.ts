@@ -11,7 +11,7 @@ import type { HistoryHunk } from "../../shared/ipc";
 import { codeText, fileParts } from "../history/code";
 import { keepFocus } from "../history/history";
 import { hunkTitle, type Line, numbered, paired, placeOf } from "./lines";
-import { type LineNotes, noteNode } from "./notes";
+import { type LineNotes, MAX_NOTES, noteNode, onLine } from "./notes";
 import { ghIcon, sizeWords } from "./page";
 import { filesOf, left, type Piece, saw, type Seen } from "./seen";
 
@@ -88,7 +88,14 @@ export function filesView(parts: FilesParts): HTMLElement[] {
   }
   bar.append(el("span", "gh-grow gh-dim", t("gh.sawFiles", done, filesOf(all))), meter, looks, ...parts.review);
   const both = el("div", "gh-files");
+  // Moved to its new place, what had the keys in it loses them.
+  const { activeElement: had } = document;
   both.append(tree(parts, node, cards), node);
+  if (had instanceof HTMLButtonElement && node.contains(had)) {
+    queueMicrotask(() => {
+      if (had.isConnected && document.activeElement === document.body) had.focus({ preventScroll: true });
+    });
+  }
   return [bar, both];
 }
 
@@ -105,17 +112,27 @@ function draw(key: string, parts: FilesParts): NonNullable<typeof drawn> {
       if (!card?.code) continue;
       watch.unobserve(target);
       const before = card.node.offsetHeight;
-      card.code.style.minHeight = "";
-      card.code.replaceChildren(...lines(card.piece.file?.hunks ?? []));
-      plusAt(card, card.code.querySelector(COMMENTABLE));
+      fill(card);
       showNotes(card);
       // Taller or shorter than its room, over what is in sight: that stays still.
       if (card.node.offsetTop + before < node.scrollTop) node.scrollTop += card.node.offsetHeight - before;
     }
   }, { root: node, rootMargin: "800px 0px" });
-  for (const { code } of cards) if (code) watch.observe(code);
+  for (const card of cards) {
+    // One being written in: at once, or its field would lose the keys meanwhile.
+    if (notes?.all.some(({ writing, mark }) => writing && mark === card.piece.mark)) fill(card);
+    else if (card.code) watch.observe(card.code);
+  }
   node.append(...cards.map((card) => card.node));
   return { key, node, cards, watch };
+}
+
+/** Its lines, in place of their room. */
+function fill(card: Card): void {
+  if (!card.code) return;
+  card.code.style.minHeight = "";
+  card.code.replaceChildren(...lines(card.piece.file?.hunks ?? []));
+  plusAt(card, card.code.querySelector(COMMENTABLE));
 }
 
 /** A line that a comment can be on. */
@@ -123,16 +140,18 @@ const COMMENTABLE = ".gh-line[data-at]";
 
 /** The "+" goes to that line's number. */
 function plusAt({ plus }: Card, row: Element | null | undefined): void {
-  const at = row?.getAttribute("data-at")?.split(" ")[1];
-  if (!row || !at || row.contains(plus)) return;
-  plus.setAttribute("aria-label", t("gh.onLine", Number(at)));
+  const [side, line] = row?.getAttribute("data-at")?.split(" ") ?? [];
+  if (!row || !line || row.contains(plus)) return;
+  plus.setAttribute("aria-label", onLine(side === "was" ? "was" : "is", Number(line)));
   [...row.querySelectorAll(".gh-no")].at(-1)?.append(plus);
 }
 
 /** Each note under its line, once the lines are drawn; one on a line of before is told by the review. */
 function showNotes(card: Card): void {
   for (const node of card.noted) node.remove();
-  card.plus.hidden = notes === null || notes.sending;
+  card.plus.hidden = notes === null || notes.still;
+  card.plus.disabled = notes?.full === true;
+  card.plus.title = card.plus.disabled ? t("gh.notesFull", MAX_NOTES) : "";
   const { piece, code } = card;
   card.noted = (notes?.all ?? []).flatMap((note) => {
     const row = note.path === piece.path && note.mark === piece.mark ? code?.querySelector(`[data-at="${note.side} ${note.line}"]`) : null;

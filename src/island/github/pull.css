@@ -113,6 +113,11 @@
 .gh-linenote > .gh-card { flex: 1; min-width: 0; }
 .gh-linenote > .gh-card:only-child { display: flex; flex-direction: column; gap: 8px; border: 0; overflow: visible; }
 .gh-linenote .gh-cardhead > .btn { margin-left: 0; }
+.gh-kept { max-width: 340px; font-size: var(--text-sm); }
+.gh-kept > b { font-weight: 500; }
+.gh-kept > p { max-height: 60px; overflow-y: auto; white-space: pre-wrap; -webkit-user-select: text; user-select: text; }
+.gh .btn.gh-plus:disabled { cursor: default; }
+.gh .gh-line:hover .gh-plus:disabled { opacity: 0.5; }
 .gh-moved { display: flex; align-items: flex-start; gap: 10px; }
 .gh-moved p { overflow-wrap: anywhere; white-space: pre-wrap; -webkit-user-select: text; user-select: text; }
 

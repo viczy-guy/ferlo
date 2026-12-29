@@ -83,7 +83,7 @@ writes come later (approving a pull request, #91; replying, #261; Atlantis,
    get the same check, and both carry only the words written: neither says
    Ferlo sent it (a review did until 28/12; the maintainer's decision). An
    approval without words goes with none, as does a comment that has some on
-   lines. Those get the same check, 20 at most and 20,000 characters in all. A comment to Atlantis
+   lines. Those get the same check, 20 at most and about 20,000 characters in all. A comment to Atlantis
    carries no words of the page's: Rust writes `atlantis plan`, `atlantis
    apply`, or one project's `atlantis apply -p name` (`-d folder`, and
    `-w workspace` unless the default one, for a project without a name),

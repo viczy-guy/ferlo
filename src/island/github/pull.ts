@@ -11,7 +11,7 @@ import { api, type Checks, type PullRequest, type PullLive, type PullSaid, type 
 import { keepFocus } from "../history/history";
 import { dropField, fieldText, textField } from "../notices/field";
 import { MAC } from "../window/fit";
-import { lineNotes, type Reading, reviewMenu, sentReview, type Verdict } from "./approve";
+import { keptWords, lineNotes, type Reading, reviewMenu, sentReview, type Verdict } from "./approve";
 import { face } from "./faces";
 import { filesView } from "./files";
 import { type JobGroup, jobsView, pickJob } from "./jobs";
@@ -224,7 +224,7 @@ export function pullPage(pull: PullRequest, parts: Parts): HTMLElement {
     const all = pieces(whole);
     const missing = left(all, seen);
     const reading: Reading = { left: missing, files: filesOf(all), sawAll: all.length > 0 && missing === 0, head: whole.head, marks: all.map(({ mark }) => mark), again };
-    return filesView({ key: open.key, all, seen, folded: open.folded, review: reviewer ? [reviewMenu(pull, reviewer, reading)] : [], notes: reviewer ? lineNotes(pull, reviewer) : null, there: () => api.openUrl(`${pull.url}/files`), redraw });
+    return filesView({ key: open.key, all, seen, folded: open.folded, review: reviewer ? [reviewMenu(pull, reviewer, reading)] : keptWords(pull, open.login), notes: lineNotes(pull, reviewer ?? open.login, reviewer !== undefined), there: () => api.openUrl(`${pull.url}/files`), redraw });
   };
   const page = ghPage({
     key: `gh ${open.key} ${tab}`,

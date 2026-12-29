@@ -71,7 +71,7 @@ const FROM_RUST: Record<string, string> = {
   "See every file it changes before approving it.": "Veja todos os arquivos que ele muda antes de aprovar.",
   "It got a new commit: see what changed first.": "Entrou um commit novo: veja antes o que mudou.",
   "A comment is on a line that is no longer there.": "Um comentário está numa linha que não existe mais.",
-  "Too many comments for one review: send some first.": "São comentários demais para uma revisão só: mande uma parte antes.",
+  "Too much for one review: remove a comment, or make some shorter.": "É demais para uma revisão só: remova um comentário ou encurte alguns.",
   "It is getting new commits now: try again in a moment.": "Estão entrando commits novos agora: tente de novo daqui a pouco.",
   "That pull request is no longer one of your open ones.": "Esse PR não é mais um dos seus abertos.",
   "invalid reviewers": "pessoas inválidas para revisar",

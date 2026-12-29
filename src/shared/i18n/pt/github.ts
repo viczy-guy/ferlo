@@ -72,6 +72,7 @@ export const github: typeof import("../en/github").github = {
   "review.notes": (n: number) => (n === 1 ? "1 comentário no código vai junto" : `${n} comentários no código vão junto`),
   "review.writing": (n: number) => (n === 1 ? "Falta terminar um comentário no código: ponha na revisão ou cancele." : `Falta terminar ${n} comentários no código: ponha na revisão ou cancele.`),
   "review.moved": "Um commit novo mudou estes arquivos depois do seu comentário. Remova cada um e comente a linha de novo.",
+  "review.kept": "Ele não pede mais a sua revisão. O que você escreveu e não enviou fica aqui até fechar o Ferlo.",
   "review.failed": (error: string) => `Não foi: ${error}`,
   // A aba GitHub: a lista e a página de um PR (#324).
   "gh.label": "Pull request",
@@ -88,6 +89,8 @@ export const github: typeof import("../en/github").github = {
   "gh.youAsked": "Você pediu mudanças",
   "gh.youCommented": "Você comentou",
   "gh.onLine": (n: number) => `Comentar a linha ${n}`,
+  "gh.onGone": (n: number) => `Comentar a linha ${n}, retirada`,
+  "gh.notesFull": (n: number) => `Uma revisão leva no máximo ${n} comentários.`,
   "gh.sayLine": "Comente esta linha",
   "gh.put": "Pôr na revisão",
   "gh.withReview": "vai junto com a revisão",

@@ -73,6 +73,7 @@ export const github = {
   "review.notes": (n: number) => (n === 1 ? "1 comment on the code goes with it" : `${n} comments on the code go with it`),
   "review.writing": (n: number) => (n === 1 ? "A comment on the code is still being written: add it to the review, or cancel it." : `${n} comments on the code are still being written: add them to the review, or cancel them.`),
   "review.moved": "A new commit changed these files since you commented. Remove each one, and comment on its line again.",
+  "review.kept": "It no longer asks for your review. What you wrote and did not send stays here until Ferlo quits.",
   "review.failed": (error: string) => `Not sent: ${error}`,
   // The GitHub section: the list and a pull request's page (#324).
   "gh.label": "Pull request",
@@ -89,6 +90,8 @@ export const github = {
   "gh.youAsked": "You requested changes",
   "gh.youCommented": "You commented",
   "gh.onLine": (n: number) => `Comment on line ${n}`,
+  "gh.onGone": (n: number) => `Comment on line ${n}, taken out`,
+  "gh.notesFull": (n: number) => `A review takes ${n} comments at most.`,
   "gh.sayLine": "Comment on this line",
   "gh.put": "Add to the review",
   "gh.withReview": "goes with the review",

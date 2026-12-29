@@ -1853,7 +1853,9 @@ takes them all at once and says how many. One still being written holds it
 back. They are on the lines of the commit you read: once a new one changes that
 file, its comments leave the lines and wait in **Review ▾**, with their words,
 until you remove them; Rust sends one only on a line it read, at the commit it
-read. 20 in a review at most. They stay in memory, until Ferlo quits.
+read. 20 in a review at most. They stay in memory, until Ferlo quits: if the
+pull request stops asking for your review, they stay on its page, to be read
+while it is open or in a list, and can be sent once it asks again.
 
 ### The robots of a pull request (#308)
 

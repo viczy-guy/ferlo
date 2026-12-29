@@ -28,8 +28,10 @@ export interface LineNotes {
   /** What tells its fields from another review's. */
   key: string;
   all: readonly LineNote[];
-  /** On its way to GitHub: nothing changes. */
-  sending: boolean;
+  /** Nothing changes: on its way to GitHub, or your review is no longer asked for. */
+  still: boolean;
+  /** No more fit in one review. */
+  full: boolean;
   /** Opens the field of a line, with the note it has. */
   write: (at: Pick<LineNote, "path" | "side" | "line" | "name" | "mark">) => void;
   put: (note: LineNote) => void;
@@ -41,10 +43,16 @@ export interface LineNotes {
 /** What it says now, put or not. */
 export const noteWords = (key: string, note: LineNote): string => (note.writing ? fieldText(noteField(key, note)) : note.text);
 
+/** As Rust stops (`ferlo_core::review::notes::MAX_NOTES`). */
+export const MAX_NOTES = 20;
 /** As Rust checks the words (`ferlo_core::suggestion::MAX_TEXT`). */
 const MAX_WORDS = 2000;
 
-export const noteField = (key: string, { path, side, line }: Pick<LineNote, "path" | "side" | "line">): string => `note:${key} ${side} ${line} ${path}`;
+/** "Comment on line 12", and whether it is one taken out. */
+export const onLine = (side: LineNote["side"], line: number): string => t(side === "was" ? "gh.onGone" : "gh.onLine", line);
+
+/** Its field's key; `mark` has the file's path in it. */
+export const noteField = (key: string, { mark, side, line }: Pick<LineNote, "mark" | "side" | "line">): string => `note:${key} ${side} ${line} ${mark}`;
 
 export function noteNode(note: LineNote, notes: LineNotes): HTMLElement {
   const key = noteField(notes.key, note);
@@ -52,7 +60,7 @@ export function noteNode(note: LineNote, notes: LineNotes): HTMLElement {
   const box = el("div", "gh-card");
   const act = (className: string, words: string, does: (note: LineNote) => void): HTMLButtonElement => {
     const one = keepFocus(button(className, words, () => does(note)), `${words} ${key}`);
-    one.disabled = notes.sending;
+    one.disabled = notes.still;
     return one;
   };
   if (!note.writing) {
@@ -63,24 +71,25 @@ export function noteNode(note: LineNote, notes: LineNotes): HTMLElement {
     return node;
   }
   const put = act("btn-allow", t("gh.put"), notes.put);
-  const empty = (): boolean => fieldText(key).trim() === "";
+  const off = (): boolean => notes.still || fieldText(key).trim() === "";
   const field = textField(key, {
     placeholder: t("gh.sayLine"),
-    label: t("gh.onLine", note.line),
+    label: onLine(note.side, note.line),
     max: MAX_WORDS,
     value: note.text,
     onInput: () => {
-      put.disabled = empty();
+      put.disabled = off();
     },
     onSubmit: () => {
-      if (!empty()) notes.put(note);
+      if (!off()) notes.put(note);
     },
     // With new words in it, only the keys leave it.
-    onEscape: () => (fieldText(key) === note.text ? notes.cancel(note) : field.blur()),
+    onEscape: () => (!notes.still && fieldText(key) === note.text ? notes.cancel(note) : field.blur()),
   }, note.focus);
+  field.readOnly = notes.still;
   if (note.focus) requestAnimationFrame(() => node.scrollIntoView({ block: "nearest" }));
   note.focus = false;
-  put.disabled = empty();
+  put.disabled = off();
   put.title = t("reply.send", MAC);
   const foot = el("div", "gh-row gh-end");
   foot.append(act("btn-neutral", t("common.cancel"), notes.cancel), put);
