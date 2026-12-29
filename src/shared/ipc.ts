@@ -18,7 +18,7 @@ import type { Cleaned, CleanupFolders, CleanupList, CleanupView, CleanupWarning 
 import type { Protection, SecBlocked } from "./ipc/protection";
 import type { MusicAsk, MusicChoice, MusicSite, MusicView } from "./ipc/music";
 import type { Attached, TalkChat, TalkIntent, TalkListed, TalkSaid, TalkTold, TalkTurn } from "./ipc/talk";
-import type { Explanation, FolderLook, FolderSaved, FolderShown, GithubStatus, Person, PullDraft, PullOrder, PullPeople, PullView, PullWhole, PullLive, PlanSheets, ActionRun, PullCheck, JobWhole, PullWords, ReviewNote, ReviewVerdict, RobotComment, Tell, TerminalOutput, TerminalResume } from "./ipc/github";
+import type { Explanation, FolderLook, FolderSaved, FolderShown, GithubStatus, Person, PullDraft, PullOrder, PullPeople, PullView, PullWhole, PullLive, PlanSheets, ActionRun, PullCheck, JobWhole, PullWords, ReviewNote, ReviewVerdict, RepoCode, CodeLast, RobotComment, Tell, TerminalOutput, TerminalResume } from "./ipc/github";
 
 export * from "./ipc/sessions";
 export * from "./ipc/island";
@@ -66,6 +66,9 @@ export const api = {
   githubLive: (login: string, url: string, id: string) => invoke<PullLive>("github_live", { login, url, id }),
   /** Its Atlantis plan, whole; `null`, none in its comments. */
   githubPlan: (login: string, url: string, id: string) => invoke<PlanSheets | null>("github_plan", { login, url, id }),
+  /** What a repository's branch has at `path` ("" is its root); without a branch, its own. */
+  githubCode: (login: string, repo: string, branch: string | null, path: string) => invoke<RepoCode>("github_code", { login, repo, branch, path }),
+  githubCodeLasts: (login: string, repo: string, commit: string, path: string, names: string[]) => invoke<CodeLast[]>("github_code_lasts", { login, repo, commit, path, names }),
   /** The Actions of a repository `login`'s lists tell of: its latest runs, one with its jobs, a job with its steps and what it wrote. */
   githubRuns: (login: string, repo: string) => invoke<ActionRun[]>("github_runs", { login, repo }),
   githubRun: (login: string, repo: string, run: number) => invoke<{ run: ActionRun; jobs: PullCheck[] }>("github_run", { login, repo, run }),

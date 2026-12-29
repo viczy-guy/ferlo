@@ -11,6 +11,8 @@ use serde::Serialize;
 pub(super) const MAX_LINES: usize = 160;
 /// A line's characters, at most.
 pub(super) const MAX_WIDE: usize = 300;
+/// What of a longer line is looked at for a credential that begins in sight.
+const MAX_SECRET: usize = 400;
 /// Of what was read or found: its first lines.
 const MAX_READ: usize = 40;
 /// A command's own characters, at most.
@@ -189,8 +191,15 @@ pub(crate) fn hunks(diff: &str) -> Vec<Hunk> {
 /// The lines as they may be shown: each cut, and what hides a credential's
 /// value read over them together (a private key runs over several).
 fn shown(lines: Vec<String>) -> Vec<String> {
-    let text: Vec<String> = lines.iter().map(|line| wide(line, MAX_WIDE)).collect();
-    mask(&text.join("\n")).split('\n').map(Into::into).collect()
+    // Cut again once covered: half a credential does not look like one.
+    let text: Vec<String> = lines
+        .iter()
+        .map(|line| wide(line, MAX_WIDE + MAX_SECRET))
+        .collect();
+    mask(&text.join("\n"))
+        .split('\n')
+        .map(|line| wide(line, MAX_WIDE))
+        .collect()
 }
 
 /// A line without control characters (a tab stays), cut at `max`.

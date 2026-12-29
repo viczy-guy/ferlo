@@ -1,5 +1,6 @@
 import type { ConversationListed, HistoryHunk } from "./sessions";
 import type { NoticeSwitch } from "./island";
+import type { NoteDoc } from "./notes";
 
 export type Checks = "passing" | "failing" | "pending" | "none";
 export type Review = "approved" | "changes_requested" | "required" | "none";
@@ -318,6 +319,34 @@ export interface PullWhole extends PullLive {
   commits_more: number;
   /** Who is asked for a review, then who gave one. */
   reviewers: PullReviewer[];
+}
+/** A repository's branch, and what is at a path in it (`ferlo_core::code`). */
+export interface RepoCode {
+  branch: string;
+  /** Its own first, then the latest; at most 50 of `branch_count`. */
+  branches: string[];
+  branch_count: number;
+  tags: number;
+  /** The branch's last; none in an empty repository. `oid`, its whole id. */
+  commit?: PullCommit;
+  oid: string;
+  at:
+    | { kind: "folder"; entries: CodeEntry[]; more: number; readme?: NoteDoc }
+    | { kind: "file"; size: number; hunks: HistoryHunk[]; more: number; there?: "binary" | "too_big" }
+    | { kind: "gone" };
+  url: string;
+}
+export interface CodeEntry {
+  /** What it is asked by, and as it may be shown. */
+  name: string;
+  shown: string;
+  kind: "folder" | "module" | "file";
+}
+/** The last commit that changed an entry. */
+export interface CodeLast {
+  name: string;
+  title: string;
+  at: string;
 }
 export interface PullCommit {
   sha: string;

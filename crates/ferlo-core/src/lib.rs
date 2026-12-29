@@ -14,6 +14,7 @@ pub mod attach;
 pub mod autostart;
 pub mod away;
 pub mod cleanup;
+pub mod code;
 pub mod crash;
 pub mod day;
 pub mod diff;

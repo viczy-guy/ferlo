@@ -1726,7 +1726,7 @@ rest are told as "more", and count only where none of the 20 is quiet.
 
 It looks as GitHub does, in GitHub's own dark colors, and gives itself the room
 it needs (1240 × 724, or what the screen has), whatever size you left the
-island. On top, **Pull
+island. On top, **Code**, **Pull
 requests** and **Actions** (below). Three filters: **All**, **Asking for your
 review** and **Yours**. A box
 for each group: what asks for your review, yours, the ones that merged today,
@@ -1827,9 +1827,21 @@ preparation apart; the rest is counted, on GitHub.
 (what started it, by whom, its branch, when and how long), read again every 15
 seconds while in sight; a click opens a run with its jobs, as above (read again
 every 5 seconds while it goes, 30 once it ended: it may be run again). The
-repositories are the ones of your pull requests and notices: **Switch
-repository ▾**. The notice of a failed action opens its run here, and the run
+repositories, here and in **Code**, are the ones of your pull requests and
+notices: **Switch repository ▾**. The notice of a failed action opens its run here, and the run
 says "I told you"; Esc goes back to the list, then to the pull requests.
+
+**The code of a repository** (29/12), only to be read: its own branch, or
+another (**⎇ main ▾**, the 50 latest); its last commit; the folders first, then
+the files, each with the last commit that changed it (the first 60, which come
+after the list); under them the folder's README. A click opens a folder, or a
+file with its lines numbered and in colors; the path above goes back, and so
+does Esc, a folder at a time, then to the pull requests. **Copy the address** is
+for `git clone`; **See on GitHub ↗** opens that page. A value that looks like a
+credential is covered, and seen on GitHub, as are a file that is no text or
+too big for GitHub to hand over whole, a line past 300 characters, the ones past
+3,000, and an entry past 1,000. A README's links and images are only their
+words. Read again every minute while in sight; nothing of it is kept on disk.
 
 **Nothing is approved unseen.** "3 of 4 files seen", and in **Review ▾**
 **Approve** stays off until all are. Only your click on **Seen** marks a file,

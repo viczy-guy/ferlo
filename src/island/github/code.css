@@ -1,0 +1,16 @@
+/* ---- A repository's code (#324) ------------------------------------------- */
+
+.gh-codebar { min-height: 30px; }
+.gh-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-width: 0; overflow-wrap: anywhere; }
+.gh-crumbs i { font-style: normal; }
+.gh-entry { min-height: 38px; padding-block: 6px; }
+.gh-entry + .gh-entry { border-top: 1px solid var(--gh-line); }
+.gh .gh-entry:disabled { opacity: 1; cursor: default; }
+.gh-entry > .gh-name { flex: 0 0 36%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gh-entry > .gh-grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gh-entry > :last-child { flex: none; min-width: 84px; text-align: right; }
+.gh-code--file { padding-block: 6px; }
+/* Thousands of them: only the ones in sight are laid out. */
+.gh-code--file > .gh-line { content-visibility: auto; contain-intrinsic-size: auto 20px; }
+.gh-code--file .gh-no { flex-basis: 56px; padding-right: 14px; }
+.gh-readme { display: flex; flex-direction: column; gap: 9px; padding: 16px 20px; line-height: 1.6; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
