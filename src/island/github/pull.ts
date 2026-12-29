@@ -18,13 +18,14 @@ import { type JobGroup, jobsView, pickJob } from "./jobs";
 import { ghBox, ghIcon, ghPage, ghTabs, sizeWords, stateSign } from "./page";
 import { waited } from "./reviews";
 import { others, runGroups, runningBox, type RunningActions, runningLine } from "./running";
+import { planView } from "./plan";
 import { filesOf, left, pieces, type Seen } from "./seen";
 import { LATER, SOON, watch } from "./watch";
 
 /** As Rust checks the words (`ferlo_core::suggestion::MAX_TEXT`). */
 const MAX_WORDS = 2000;
 
-export type PullTab = "talk" | "commits" | "checks" | "files";
+export type PullTab = "talk" | "commits" | "checks" | "plan" | "files";
 
 /** One as read, and where you are in it. */
 interface Open {
@@ -76,7 +77,7 @@ export interface Parts {
   over: HTMLElement[];
   /** In that box, the main button, unless Atlantis's card is open with its own; `show` opens it. */
   main: (card: boolean, show: () => void) => HTMLElement[];
-  running: Omit<RunningActions, "show" | "toBox">;
+  running: Omit<RunningActions, "show" | "toPlan" | "toBox">;
   buttons: HTMLElement[];
   /** What one of the buttons opened. */
   panel: HTMLElement | null;
@@ -204,6 +205,7 @@ export function pullPage(pull: PullRequest, parts: Parts): HTMLElement {
       pickJob(jobs, check);
       go("checks");
     },
+    toPlan: () => go("plan"),
     toBox: () => {
       open.box = true;
       go("talk");
@@ -211,12 +213,14 @@ export function pullPage(pull: PullRequest, parts: Parts): HTMLElement {
   };
   if (whole) open.ran ||= others(whole, pull).some(({ state }) => state === "pending");
   const line = whole ? runningLine(whole, pull, open.ran, running) : null;
-  const tab = readable ? open.tab : "talk";
+  // Atlantis's, only while it has a plan there.
+  const tab = readable && !(open.tab === "plan" && !pull.plan) ? open.tab : "talk";
   const body = (): HTMLElement[] => {
     if (tab === "talk") return conversation(open, pull, parts, readable, running, go, again);
     if (!whole) return [waiting(open, again)];
     if (tab === "commits") return commits(whole);
     if (tab === "checks") return actions(open, pull, jobs, groups, parts, again);
+    if (tab === "plan" && pull.plan) return planView({ key: open.key, login: open.login, id: open.id, pull, plan: pull.plan, merged: whole.state === "merged", actions: running });
     const all = pieces(whole);
     const missing = left(all, seen);
     const reading: Reading = { left: missing, files: filesOf(all), seen: all.length > 0 && missing === 0 ? { head: whole.head, marks: all.map(({ mark }) => mark) } : null, again };
@@ -226,7 +230,7 @@ export function pullPage(pull: PullRequest, parts: Parts): HTMLElement {
     key: `gh ${open.key} ${tab}`,
     repo: pull.repo,
     buttons: [button("btn-neutral", `${t("merge.open")} ↗`, () => parts.open(pull.url))],
-    still: (tab === "files" || (tab === "checks" && groups.length > 0)) && whole !== null,
+    still: (tab === "files" || tab === "plan" || (tab === "checks" && groups.length > 0)) && whole !== null,
     body: [...head(open, pull, parts), ...(readable ? [tabs(open, pull, tab, whole && groups.reduce((n, group) => n + group.jobs.length, 0), go)] : []), ...(line && (tab === "files" || tab === "commits") ? [line] : []), ...body()],
   });
   if (readable && moves(open, pull)) follow(open, pull, page, redraw);
@@ -279,6 +283,7 @@ function tabs(open: Open, pull: PullRequest, tab: PullTab, jobs: number | null, 
     ["talk", t("gh.talk"), whole && whole.talk.length + whole.talk_more],
     ["commits", "Commits", whole && whole.commits.length + whole.commits_more],
     ["checks", "Actions", jobs],
+    ...(pull.plan ? [["plan", "Atlantis", null] as [PullTab, string, null]] : []),
     ["files", t("gh.files"), whole ? filesOf(pieces(whole)) : pull.files || null],
   ], tab, go);
   bar.append(el("span", "gh-grow"));

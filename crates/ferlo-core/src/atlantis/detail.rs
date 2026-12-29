@@ -264,7 +264,7 @@ pub(super) fn alerts(plan: &Plan) -> Vec<Alert> {
 
 /// "production · components/compute/ec2/web": the environment and the
 /// folders after the region, else the folder.
-fn project_label(project: &Project) -> String {
+pub(super) fn project_label(project: &Project) -> String {
     let parts: Vec<&str> = project.dir.split('/').filter(|p| !p.is_empty()).collect();
     let label = match parts.iter().position(|p| is_region(p)) {
         Some(i) if i > 0 && i + 1 < parts.len() => {

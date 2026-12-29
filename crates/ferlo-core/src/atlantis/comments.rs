@@ -369,12 +369,17 @@ pub(super) fn without_log_prefix(line: &str) -> &str {
 /// "# aws_instance.this[0] will be destroyed" → (Destroy, "aws_instance.this[0]").
 pub(super) fn change_line(line: &str) -> Option<(Op, &str)> {
     let rest = line.strip_prefix("# ")?;
-    const OPS: [(&str, Op); 5] = [
+    const OPS: [(&str, Op); 7] = [
         (" will be created", Op::Add),
         (" will be destroyed", Op::Destroy),
         (" will be updated in-place", Op::Change),
+        (" is tainted, so must be replaced", Op::Replace),
         (" must be replaced", Op::Replace),
         (" will be replaced, as requested", Op::Replace),
+        (
+            " will be replaced due to changes in replace_triggered_by",
+            Op::Replace,
+        ),
     ];
     OPS.iter().find_map(|(suffix, op)| {
         let address = rest.strip_suffix(suffix)?;
@@ -437,7 +442,7 @@ pub(super) fn locked_by(line: &str) -> Option<u64> {
     digits.parse().ok().filter(|n| *n > 0)
 }
 
-fn clip(text: &str) -> String {
+pub(super) fn clip(text: &str) -> String {
     let clean: String = text
         .trim()
         .chars()

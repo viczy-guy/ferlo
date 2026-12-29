@@ -7,6 +7,7 @@ use std::path::Path;
 use std::sync::Mutex;
 use std::time::Duration;
 
+use ferlo_core::atlantis::{read_sheets, Sheets, SHEETS_QUERY};
 use ferlo_core::github::Checks;
 use ferlo_core::runs::{self, Check, Job, Live, Run};
 use serde::Serialize;
@@ -15,7 +16,8 @@ use tauri::{AppHandle, Manager};
 use crate::github::{self, GhError, GithubState};
 use crate::review::{in_sight, read_repo, Writing, NOT_IN_SIGHT, ODD};
 
-/// The most of a job's log that is read; one longer is seen on GitHub.
+/// The most of a job's log, or of a plan's comments, that is read; one
+/// longer is seen on GitHub.
 const MAX_LOG: u64 = 24 * 1024 * 1024;
 const LOG_TIMEOUT: Duration = Duration::from_secs(60);
 const NO_REPO: &str = "Ferlo does not read that repository.";
@@ -72,6 +74,28 @@ pub async fn github_live(
         )];
         let answer = github::graphql(&gh, &login, runs::LIVE, &id).map_err(|GhError(e)| e)?;
         runs::live(&answer, &pull.repo).ok_or_else(|| ODD.into())
+    })
+    .await
+}
+
+/// The Atlantis plan of the pull request at `url`, whole, out of the
+/// comments of the account that runs it: never kept nor logged here.
+#[tauri::command]
+pub async fn github_plan(
+    app: AppHandle,
+    login: String,
+    url: String,
+    id: String,
+) -> Result<Option<Sheets>, String> {
+    let pull = in_sight(&app.state::<GithubState>(), &login, &url, &id).ok_or(NOT_IN_SIGHT)?;
+    aside(move || {
+        let plan = pull.plan.as_ref().ok_or(NOT_IN_SIGHT)?;
+        let gh = github::find_gh().ok_or("GitHub CLI not found")?;
+        let id = ferlo_core::review::target(&pull).ok_or(NOT_IN_SIGHT)?;
+        let answer =
+            github::graphql_most(&gh, &login, SHEETS_QUERY, &[format!("id={id}")], MAX_LOG)
+                .map_err(|GhError(e)| e)?;
+        read_sheets(&answer, plan).ok_or_else(|| ODD.into())
     })
     .await
 }

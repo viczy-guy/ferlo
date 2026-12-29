@@ -45,6 +45,8 @@ export interface RunningActions extends BeltActions {
   mine: (url: string) => PullRequest | undefined;
   /** A check of GitHub's Actions, in its tab. */
   show: (check: PullCheck) => void;
+  /** Atlantis's plan whole, in its tab. */
+  toPlan: () => void;
   /** The box, in the conversation. */
   toBox: () => void;
 }
@@ -135,7 +137,7 @@ export function runningLine(whole: PullWhole, pull: PullRequest, ran: boolean, a
     one.append(...parts);
     node.append(one);
   };
-  if (atlantis) chip("atlantis", actions.toBox, standSign({ state: "pending" }), el("b", undefined, "Atlantis"), ...(pull.plan?.live ? [timer(pull.plan.live.since)] : []));
+  if (atlantis) chip("atlantis", actions.toPlan, standSign({ state: "pending" }), el("b", undefined, "Atlantis"), ...(pull.plan?.live ? [timer(pull.plan.live.since)] : []));
   for (const check of now.slice(0, MAX_CHIPS)) chip(`${check.job ?? check.name}`, () => (check.job === undefined ? actions.toBox() : actions.show(check)), standSign(check), el("b", undefined, check.name), ...(check.waiting ? [el("span", "gh-dim", t("gh.queued"))] : standClock(check)));
   if (now.length > MAX_CHIPS) node.append(el("span", "gh-dim", `+${now.length - MAX_CHIPS}`));
   return node;

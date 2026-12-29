@@ -106,6 +106,7 @@ const COMMANDS: &[&str] = &[
     "github_pull",
     "github_comment",
     "github_live",
+    "github_plan",
     "github_runs",
     "github_run",
     "github_job",

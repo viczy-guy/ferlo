@@ -373,6 +373,7 @@ pub fn run() {
             review::github_pull,
             review::github_comment,
             runs::github_live,
+            runs::github_plan,
             runs::github_runs,
             runs::github_run,
             runs::github_job,
