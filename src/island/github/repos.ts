@@ -6,11 +6,11 @@
 
 import { button, el } from "../../shared/dom";
 import { fromRust, t } from "../../shared/i18n";
-import { api, type RepoNow } from "../../shared/ipc";
+import { api, type RepoAbout, type RepoNow } from "../../shared/ipc";
 import { keepFocus } from "../history/history";
 import { isle } from "../state";
 import { shownAccounts } from "./github";
-import { ghPage, ghTabs } from "./page";
+import { ghIcon, ghPage, ghTabs } from "./page";
 import { LATER, watch, watched } from "./watch";
 
 export type Home = "repos" | "mine";
@@ -139,6 +139,28 @@ export function follow<T>(key: string, node: HTMLElement, read: Read<T>, ask: ()
   }, 0);
 }
 
+const abouts = new Map<string, Read<RepoAbout>>();
+/** What a repository is, as its first page last read it (#335). */
+export const aboutRead = (login: string, name: string): Read<RepoAbout> => readOf(abouts, `${login} ${name}`);
+
+/** GitHub's other pages of it, which open there; one it turned off is not there either. */
+function pagesThere(name: string, login: string, open: (url: string) => void): HTMLElement[] {
+  const about = aboutRead(login, name).data;
+  const pages = [
+    ["issue", "Issues", "issues", !about || about.issues !== undefined],
+    ["table", "Projects", "projects", about?.projects ?? true],
+    ["book", "Wiki", "wiki", about?.wiki ?? true],
+    ["shield", t("gf.security"), "security", true],
+    ["graph", "Insights", "pulse", true],
+  ] as const;
+  return pages.filter(([, , , on]) => on).map(([icon, words, page]) => {
+    const node = keepFocus(button("btn-text gh-tab gh-tab--there", `${words} ↗`, () => open(`https://github.com/${name}/${page}`)), `gh there ${page}`);
+    node.prepend(ghIcon(icon));
+    if (page === "issues" && about?.issues) node.append(el("span", "gh-count", t("gf.n", about.issues)));
+    return node;
+  });
+}
+
 /** What a repository's area shows: its page's key, whether its parts scroll apart, whether the areas are on top. */
 export interface RepoPage {
   key: string;
@@ -151,10 +173,11 @@ export interface RepoPage {
 export function repoPage(draw: (name: string, login: string) => RepoPage, open: (url: string) => void, redraw: () => void): HTMLElement {
   const { name, login } = repoNow() ?? { name: "", login: "" };
   const { key, still, within, body } = draw(name, login);
-  const tabs = ghTabs<Area>(t("gh.areas"), "gh area", [["code", t("gh.code")], ["pulls", t("gh.pulls"), standOf(login, name)?.pulls], ["actions", "Actions"]], area, (to) => {
+  const tabs = ghTabs<Area>(t("gh.areas"), "gh area", [["code", t("gh.code"), null, "code"], ["pulls", t("gh.pulls"), standOf(login, name)?.pulls, "pull"], ["actions", "Actions", null, "play"]], area, (to) => {
     area = to;
     redraw();
   });
+  tabs.append(el("i", "gh-sep"), ...pagesThere(name, login, open));
   return ghPage({
     key: `gh ${area} ${login} ${name} ${key}`,
     repo: name,

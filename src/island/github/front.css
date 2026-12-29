@@ -1,0 +1,50 @@
+/* ---- A repository's first page, as GitHub's (#335) ------------------------ */
+
+.gh-front { padding-bottom: 12px; border-bottom: 1px solid var(--gh-line); }
+.gh-front > h3 { font-size: 19px; font-weight: 600; }
+.gh-front > .gh-tag { color: var(--gh-muted); font-style: normal; }
+.gh .box-face.gh-owner { flex: none; width: 26px; height: 26px; border-radius: 6px; }
+.gh .btn.gh-pinned { color: var(--gh-amber); }
+.gh-nav .gh-icon { color: var(--gh-muted); }
+.gh .btn.gh-tab--there { padding: 8px; color: var(--gh-muted); font-weight: 400; }
+.gh-nav > .gh-sep { width: 1px; height: 18px; margin: 0 4px; background: var(--gh-line); }
+.gh .btn.gh-many { display: inline-flex; align-items: center; gap: 5px; color: var(--gh-muted); font-weight: 400; }
+.gh .btn.gh-many > b { color: var(--text); font-weight: 600; }
+.gh .btn.gh-many:hover { color: var(--gh-link); }
+.gh .btn.gh-branch { display: inline-flex; align-items: center; gap: 7px; }
+.gh-goto { display: flex; flex: 0 1 230px; align-items: center; gap: 7px; min-width: 120px; padding: 0 10px; border: 1px solid var(--gh-line-strong); border-radius: 6px; background: var(--gh-page); }
+.gh-goto:focus-within { border-color: var(--gh-link); }
+.gh-goto > .box-field--line { flex: 1; min-width: 0; padding: 4px 0; border: 0; background: none; outline: none; box-shadow: none; }
+/* Alone on its line, still at the right: what it opens goes to its left. */
+.gh-clone { margin-left: auto; }
+.gh-clone > .btn { display: inline-flex; align-items: center; gap: 7px; }
+.gh-clonebox { z-index: 5; align-items: flex-start; width: 400px; }
+.gh-address { align-self: stretch; flex-wrap: nowrap; }
+.gh-address > code { overflow: hidden; padding: 5px 9px; border: 1px solid var(--gh-line-strong); border-radius: 6px; background: var(--gh-page); text-overflow: ellipsis; white-space: nowrap; user-select: text; -webkit-user-select: text; }
+.gh-entries > .gh-boxhead > .gh-grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.gh-about { flex-basis: 238px; gap: 0; }
+.gh-about > section { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 14px 0; border-top: 1px solid var(--gh-line); }
+.gh-about > section:first-child { padding-top: 2px; border-top: 0; }
+.gh-about p { overflow-wrap: anywhere; }
+.gh-about h3 { font-size: var(--text-lg); font-weight: 600; }
+.gh .gh-about .gh-fact { display: flex; align-items: center; gap: 9px; padding: 0; color: var(--gh-muted); font-size: var(--text-md); font-weight: 400; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.gh .gh-about .btn.gh-fact:hover { color: var(--gh-link); }
+.gh-topics { gap: 5px; }
+.gh-topic { padding: 1px 9px; border-radius: var(--radius-full); background: var(--gh-ref-fill); color: var(--gh-ref); font-size: var(--text-sm); }
+.gh-people { gap: 6px; }
+.gh .box-face.gh-person { width: 30px; height: 30px; border-radius: 50%; }
+.gh-langbar { display: flex; gap: 2px; width: 100%; height: 8px; overflow: hidden; border-radius: 6px; }
+.gh-langbar > i { flex: 1 1 0; min-width: 3px; background: var(--gh-muted); }
+.gh-langs { gap: 4px 12px; color: var(--gh-muted); font-size: var(--text-sm); }
+.gh-langs > span { white-space: nowrap; }
+.gh-langs i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--gh-muted); }
+.gh-langs b { color: var(--text); font-weight: 600; }
+
+/* A smaller island: the pages that open on GitHub lose their signs, then are left to "Open on GitHub". */
+@container (max-width: 960px) {
+  .gh-tab--there > .gh-icon { display: none; }
+}
+@container (max-width: 880px) {
+  .gh .btn.gh-tab--there, .gh-nav > .gh-sep { display: none; }
+}

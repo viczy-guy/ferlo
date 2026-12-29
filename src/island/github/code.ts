@@ -3,13 +3,14 @@
  * a file, a README. Only to be read.
  */
 
-import { button, copy, el } from "../../shared/dom";
+import { button, el } from "../../shared/dom";
 import { fromRust, t } from "../../shared/i18n";
 import { api, type CodeEntry, type CodeLast, type RepoCode } from "../../shared/ipc";
 import { codeText } from "../history/code";
 import { focusOnDraw, keepFocus } from "../history/history";
 import { drawDoc } from "../notes/markdown";
 import { face } from "./faces";
+import { aboutSide, cloneMenu, commits, counts, fileField, foundFiles, frontBack, frontHead, frontLeft } from "./front";
 import { ghBox, ghIcon, stateSign } from "./page";
 import { areaNow, chipsOf, follow, load, type Read, readOf, repoPage, visitNow, waiting } from "./repos";
 import { waited } from "./reviews";
@@ -20,8 +21,6 @@ let of = "";
 let branch: string | null = null;
 let parts: Part[] = [];
 let choosing = false;
-/** The address copied last. */
-let copied = "";
 
 const codes = new Map<string, Read<RepoCode>>();
 const lasts = new Map<string, Read<CodeLast[]>>();
@@ -31,9 +30,10 @@ const MAX_LASTS = 60;
 /** A file's lines and a README, drawn once: a redraw (any agent's event) puts the same node back. */
 const drawn = new WeakMap<RepoCode, HTMLElement>();
 
-/** Esc: the list of branches closes, then the folder above. */
+/** Esc: what is open on the first page closes, then the list of branches, then the folder above. */
 export function codeBack(): boolean {
   if (areaNow() !== "code") return false;
+  if (frontBack()) return true;
   if (choosing) choosing = false;
   else if (parts.length > 0) parts = parts.slice(0, -1);
   else return false;
@@ -46,8 +46,8 @@ export function codePage(open: (url: string) => void, redraw: () => void): HTMLE
     if (of !== now) {
       branch = null;
       parts = [];
-      copied = "";
       choosing = false;
+      frontLeft();
     }
     of = now;
     return { key: `${branch ?? ""}:${pathNow()}`, body: body(name, login, open, redraw) };
@@ -64,6 +64,7 @@ function body(name: string, login: string, open: (url: string) => void, redraw: 
   const ask = (): Promise<RepoCode> => api.githubCode(login, name, from, path);
   const go = (to: Part[]): void => {
     parts = to;
+    frontLeft();
     // At the root there is none above.
     focusOnDraw(to.length > 0 ? "code up" : "code branch");
     redraw();
@@ -72,26 +73,37 @@ function body(name: string, login: string, open: (url: string) => void, redraw: 
   follow(`code ${key}`, bar, read, ask, () => CODE_MS, redraw);
   const { data } = read;
   if (data && data.branches.length > 0) {
-    const pick = keepFocus(button("btn-neutral", `⎇ ${data.branch} ${choosing ? "▴" : "▾"}`, () => {
+    const pick = keepFocus(button("btn-neutral gh-branch", `${data.branch} ${choosing ? "▴" : "▾"}`, () => {
       choosing = !choosing;
       redraw();
     }), "code branch");
+    pick.prepend(ghIcon("branch", "dim"));
     pick.setAttribute("aria-expanded", String(choosing));
     pick.setAttribute("aria-label", `${t("gh.fact.branch")}: ${data.branch}`);
     bar.append(pick);
   }
   bar.append(...where(name, go));
-  if (data?.commit && !path) bar.append(el("span", "gh-dim", t("gc.many", data.branch_count, data.tags)));
+  const to = (file: string): void => go(file.split("/").map((one) => ({ name: one, shown: one })));
+  if (data && !path) bar.append(...counts(name, data, open));
   bar.append(el("span", "gh-grow"));
-  if (data) bar.append(...links(name, data, open, redraw));
+  if (data?.commit && !path) bar.append(fileField(name, login, data, redraw, to));
+  if (!path) bar.append(cloneMenu(name, open, redraw));
+  else if (data && data.at.kind !== "gone") bar.append(keepFocus(button("btn-neutral", `${t("gh.there")} ↗`, () => open(data.url)), "code there"));
   const chips = data && choosing ? [chipsOf("code branch", data.branches, data.branch, (one) => {
     branch = one;
     choosing = false;
     focusOnDraw("code branch");
     redraw();
   }), ...(data.branch_count > data.branches.length ? [el("small", "gh-dim", t("gc.latest", data.branches.length))] : [])] : [];
-  if (!data) return [bar, waiting(read, "code again", () => load(read, ask), redraw)];
-  return [bar, ...(read.failed ? [el("p", "box-error", t("gh.failed", fromRust(read.failed)))] : []), ...chips, ...inside(name, login, data, go, redraw)];
+  const found = data && !path ? foundFiles(name, login, data, to, redraw) : null;
+  const main = data
+    ? [bar, ...(read.failed ? [el("p", "box-error", t("gh.failed", fromRust(read.failed)))] : []), ...chips, ...(found ? [found] : inside(name, login, data, go, open, redraw))]
+    : [bar, waiting(read, "code again", () => load(read, ask), redraw)];
+  if (path) return main;
+  const two = el("div", "gh-two"), left = el("div", "gh-main");
+  left.append(...main);
+  two.append(left, aboutSide(name, login, !found && data?.at.kind === "folder" && data.at.readme !== undefined, open, redraw));
+  return [...frontHead(name, login, redraw), two];
 }
 
 /** "site / src / cupom": each folder above, a click away. */
@@ -110,22 +122,11 @@ function where(name: string, go: (to: Part[]) => void): HTMLElement[] {
   return [node];
 }
 
-function links(name: string, data: RepoCode, open: (url: string) => void, redraw: () => void): HTMLElement[] {
-  const address = `https://github.com/${name}.git`;
-  const clone = keepFocus(button("btn-neutral", t(copied === address ? "gp.copied" : "gc.copy"), () => {
-    void copy(address).then((done) => {
-      if (done) copied = address;
-      redraw();
-    });
-  }), "code copy");
-  return [...(parts.length > 0 ? [] : [clone]), ...(data.at.kind === "gone" ? [] : [keepFocus(button("btn-neutral", `${t("gh.there")} ↗`, () => open(data.url)), "code there")])];
-}
-
-function inside(name: string, login: string, data: RepoCode, go: (to: Part[]) => void, redraw: () => void): HTMLElement[] {
+function inside(name: string, login: string, data: RepoCode, go: (to: Part[]) => void, open: (url: string) => void, redraw: () => void): HTMLElement[] {
   const { at } = data;
   if (at.kind === "gone") return [el("p", "gh-none", t(data.branch_count > 0 ? "gc.gone" : "gc.empty"))];
   if (at.kind === "file") return [file(data, at)];
-  const list = ghBox(data.commit ? commitLine(data.commit) : []);
+  const list = ghBox(data.commit ? [...commitLine(data.commit), ...(parts.length === 0 ? [commits(name, data, open)] : [])] : []);
   const known = new Map((lastsOf(name, login, data, at.entries, list, redraw) ?? []).map((one) => [one.name, one]));
   const rows = at.entries.map((one) => {
     const row = keepFocus(button("gh-run", "", () => go([...parts, one])), `code ${pathNow()}/${one.name}`);

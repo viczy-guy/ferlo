@@ -2,6 +2,8 @@
 //! pushed to last first; how a few of them stand; the open pull requests of
 //! one; and the ones you pinned. Only read.
 
+pub mod front;
+
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
@@ -207,13 +209,15 @@ pub fn read_pulls(json: &str) -> Option<RepoPulls> {
     })
 }
 
-/// The repository `url` is the page of, or of a folder, a file or a run in it.
+/// The repository `url` is the page of, or of a folder, a file or a run in
+/// it, or one of the pages its first page leads to.
 pub fn repo_of(url: &str) -> Option<&str> {
     let own = url
         .strip_prefix("https://github.com/")
         .filter(|name| is_repo_name(name));
     own.or_else(|| crate::code::repo_of(url))
         .or_else(|| crate::runs::repo_of(url))
+        .or_else(|| front::repo_of(url))
 }
 
 fn is_pin(pin: &Pin) -> bool {

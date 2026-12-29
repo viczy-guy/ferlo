@@ -1655,13 +1655,13 @@ review's ticket; 16 pt before "approved by" and at the end of a merge's
 top line. The island's page takes no image from the web (its CSP allows
 only its own and `data:`): beside the checks, never holding one up, the
 app downloads up to 3 of the photos it lacks at a time, from
-`https://avatars.githubusercontent.com/<login>?s=40` (which, unlike
+`https://avatars.githubusercontent.com/<login>?s=60` (which, unlike
 `github.com/<login>.png`, also has the photos of the accounts an enterprise
 manages; a robot's image comes from the address GitHub gives for its app, on
 that same host, #308), with the system's `curl`, the user's own curl settings left out
 (HTTPS only, at most 3 redirects, 10 s; no token; a file over 16 KiB is
 refused). It keeps them in `github-photos.json` in its data folder (the
-first 100 people in sight at most, the least recently tried leaving first)
+first 300 people in sight at most, the least recently tried leaving first)
 and hands them to the island as `data:` URLs, each a PNG, JPEG or GIF by
 its first bytes, all of them again whenever one arrives. A failed
 download is tried again after half an hour, a photo again after a week, the
@@ -1732,7 +1732,8 @@ island. It opens on **Repositories**, and stays where you left it; beside it,
 **Repositories** (29/12, #333) are the ones an account sees, its organizations'
 too: with more than one account, **Account** picks whose, and the last one
 picked is there the next time. The ones you pinned (☆, 30 at most, kept in the
-preferences) come first, then the others, the last changed on top. A line says
+preferences) come first, one that is not in the account's list by its name alone, then the
+others, the last changed on top. A line says
 its name, whether it is private or archived, how many of its pull requests ask
 for your review, what it is, its language, how many pull requests are open, how
 its Actions stand on its own branch's last commit, and when it was last pushed
@@ -1743,7 +1744,10 @@ for the 30 on screen, more with **Show 30 more**, and again after a minute.
 
 A click goes into one, on its **Code**; its "3 PRs" and its "Actions" go
 straight there. Inside, **Code**, **Pull requests** and **Actions** (below) are
-that repository's, and **‹ Repositories** or Esc goes back. Its pull requests
+that repository's, and **‹ Repositories** or Esc goes back. Beside them,
+**Issues ↗** (with how many are open), **Projects ↗**, **Wiki ↗**, **Security ↗**
+and **Insights ↗** open on GitHub, without the ones the repository turned off; an
+island too narrow for them leaves them to **Open on GitHub ↗**. Its pull requests
 are its last 50 open, whoever opened them, with the same three filters. One
 that is yours or asks for you opens as from your list; another opens only to be
 read: no comment, no review, no merge.
@@ -1866,13 +1870,28 @@ every 5 seconds while it goes, 30 once it ended: it may be run again).
 The notice of a failed action opens its run here, and the run
 says "I told you"; Esc goes back to the list, then to the repositories.
 
+**A repository's first page** (29/12, #335) is as GitHub's, only to be read: its
+owner's image, its name, private or public, and **☆ Pin**; how many branches and
+tags it has, and how many commits the branch in sight has, each a click away on
+GitHub; **Go to file**, which finds any file of that branch by pieces of its
+path, the ones with them in their own name first (50 rows; ↩ opens the first; its
+files, 50,000 at most, are asked for at the first letter and kept only while in
+memory); and the green **Code ▾**, with the address for HTTPS, SSH or GitHub CLI
+to copy: Ferlo clones nothing. Beside the folders: **About** (what it is, its
+topics, license, stars, who watches it, forks), its last release, who has the
+most commits (14 images; from 100 people on, "100+"), and its languages (8, and what
+the others take). It is read again every 10 minutes while in sight; a part GitHub
+does not give is left out. Settings, watching, starring, forking and adding a file
+are on GitHub, for they write to it; so are packages, which take one more
+permission.
+
 **The code of a repository** (29/12), only to be read: its own branch, or
-another (**⎇ main ▾**, the 50 latest); its last commit; the folders first, then
+another (**main ▾**, the 50 latest); its last commit; the folders first, then
 the files, each with the last commit that changed it (the first 60, which come
 after the list); under them the folder's README. A click opens a folder, or a
 file with its lines numbered and in colors; the path above goes back, and so
-does Esc, a folder at a time, then to the repositories. **Copy the address** is
-for `git clone`; **See on GitHub ↗** opens that page. A value that looks like a
+does Esc, a folder at a time, then to the repositories. **See on GitHub ↗** opens
+that page. A value that looks like a
 credential is covered, and seen on GitHub, as are a file that is no text or
 too big for GitHub to hand over whole, a line past 300 characters, the ones past
 3,000, and an entry past 1,000. A README's links and images are only their

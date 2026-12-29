@@ -387,6 +387,8 @@ pub fn run() {
             repos::github_repos,
             repos::github_repo_nows,
             repos::github_repo_pulls,
+            repos::github_about,
+            repos::github_files,
             repos::github_pin,
             review::github_review,
             review::github_reviewers,

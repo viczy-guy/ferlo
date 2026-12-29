@@ -368,6 +368,8 @@ export interface RepoCode {
   /** The branch's last; none in an empty repository. `oid`, its whole id. */
   commit?: PullCommit;
   oid: string;
+  /** How many the branch has. */
+  commits: number;
   at:
     | { kind: "folder"; entries: CodeEntry[]; more: number; readme?: NoteDoc }
     | { kind: "file"; size: number; hunks: HistoryHunk[]; more: number; there?: "binary" | "too_big" }
@@ -527,6 +529,32 @@ export interface RepoList {
   repos: RepoListed[];
   /** How many GitHub says there are. */
   total: number;
+}
+/** What a repository is, beside its folders (#335). */
+export interface RepoAbout {
+  about?: string;
+  private: boolean;
+  topics: string[];
+  license?: string;
+  stars: number;
+  watching: number;
+  forks: number;
+  /** The open ones; none when it keeps no issues. */
+  issues?: number;
+  projects: boolean;
+  wiki: boolean;
+  releases: number;
+  latest?: { name: string; at?: string };
+  /** `share`, in thousandths of its code; `others`, what the ones left out take. */
+  languages: { name: string; color?: string; share: number }[];
+  others: number;
+  /** Who has the most commits first; `more`, there are others past `total`. */
+  people?: { logins: string[]; total: number; more: boolean };
+}
+/** Every file of a branch; `cut`, it has more than these. */
+export interface RepoFiles {
+  paths: string[];
+  cut: boolean;
 }
 /** How one stands: its open pull requests, and its Actions on its own branch's last commit. */
 export interface RepoNow {
