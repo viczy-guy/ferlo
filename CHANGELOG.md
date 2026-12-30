@@ -8,8 +8,8 @@ follows [Semantic Versioning](https://semver.org).
 
 ### Added
 
-- **An installer for managed Macs:** a single `.pkg`, for Apple Silicon and
-  Intel, beside the `.dmg`. Like the `.dmg`, it is not signed with an Apple
+- **A `.pkg` for macOS:** a single installer, for Apple Silicon and Intel,
+  beside the `.dmg`. Like the `.dmg`, it is not signed with an Apple
   Developer ID. Get the next versions the same way: installed by it, Ferlo's
   own update may ask for an administrator's password.
 

@@ -135,7 +135,7 @@ shasum -a 256 -c SHA256SUMS.txt --ignore-missing
 | Platform | File |
 |---|---|
 | macOS (Apple Silicon / Intel) | `Ferlo_<version>_aarch64.dmg` / `_x64.dmg` |
-| macOS, through an MDM | `Ferlo_<version>_universal.pkg`, for both |
+| macOS, as a package | `Ferlo_<version>_universal.pkg`, for both |
 | Windows | `Ferlo_<version>_x64-setup.exe` or `.msi` |
 | Linux | `.AppImage`, `.deb` or `.rpm` |
 
@@ -148,8 +148,8 @@ System Settings → Privacy & Security → **Open Anyway**, or run:
 xattr -dr com.apple.quarantine /Applications/Ferlo.app
 ```
 
-The `.pkg` is not signed either: the MDM has to accept unsigned packages, or you
-sign it with your organization's certificate first.
+The `.pkg` is not signed either, and installing it asks for an administrator's
+password.
 
 Windows shows a similar SmartScreen notice (**More info → Run anyway**).
 
