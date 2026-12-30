@@ -148,6 +148,9 @@ System Settings → Privacy & Security → **Open Anyway**, or run:
 xattr -dr com.apple.quarantine /Applications/Ferlo.app
 ```
 
+The `.pkg` is not signed either: the MDM has to accept unsigned packages, or you
+sign it with your organization's certificate first.
+
 Windows shows a similar SmartScreen notice (**More info → Run anyway**).
 
 **Build the installers yourself:** `npm run bundle` (output in
