@@ -10,8 +10,9 @@ name: Release
 #   gh release upload test-channel latest.json --clobber
 # Running it by hand (workflow_dispatch) builds, signs and checks the same
 # files without creating the release: a dry run that publishes nothing.
-# Either way, the Linux and Windows packages are installed and started on
-# clean runners first, and a package that does not start stops the release.
+# Either way, the Linux and Windows packages and the macOS .pkg are installed
+# and started on clean runners first, and a package that does not start stops
+# the release.
 # So does an update that goes wrong: each package is also installed over the
 # last release's, the way the updater does it.
 #
@@ -125,6 +126,37 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # One installer for both kinds of Mac (#338), out of the apps built above.
+  pkg:
+    name: Bundle (.pkg)
+    needs: bundle
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: in
+          pattern: installers-*-apple-darwin
+          merge-multiple: true
+
+      - name: Join the two apps in one .pkg
+        run: |
+          version="$(node -p "require('./src-tauri/tauri.conf.json').version")"
+          mkdir out
+          scripts/mac-pkg.sh in/Ferlo_aarch64-apple-darwin.app.tar.gz \
+            in/Ferlo_x86_64-apple-darwin.app.tar.gz "out/Ferlo_${version}_universal.pkg"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pkg-universal
+          path: out/*
+          if-no-files-found: error
+          retention-days: 7
+
   # Nobody installs these packages by hand before a release, so the workflow
   # does: each one is installed on a clean runner, started, and asked for a
   # decision through the relay it ships (scripts/smoke-test.sh).
@@ -188,6 +220,31 @@ jobs:
         run: |
           powershell -Command '$p = Start-Process -Wait -PassThru msiexec -ArgumentList "/i", (Get-Item out\*.msi).FullName, "/qn", "/norestart"; exit $p.ExitCode'
           scripts/smoke-test.sh "$PROGRAMFILES/Ferlo/cortex-app.exe"
+
+  smoke-pkg:
+    name: Install and start (.pkg, ${{ matrix.os }})
+    needs: pkg
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pkg-universal
+          path: out
+
+      - name: Install and start
+        run: |
+          sudo installer -pkg out/*.pkg -target /
+          codesign --verify --deep --strict /Applications/Ferlo.app
+          scripts/smoke-test.sh /Applications/Ferlo.app/Contents/MacOS/cortex-app
 
   # An update must leave one install, with what the old one saved. The Windows
   # installers know an install by the product's name, which changed after 0.10
@@ -362,7 +419,7 @@ jobs:
 
   release-files:
     name: Release files
-    needs: [bundle, sign, smoke, update]
+    needs: [bundle, sign, smoke, smoke-pkg, update]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

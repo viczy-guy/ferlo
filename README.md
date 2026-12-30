@@ -135,6 +135,7 @@ shasum -a 256 -c SHA256SUMS.txt --ignore-missing
 | Platform | File |
 |---|---|
 | macOS (Apple Silicon / Intel) | `Ferlo_<version>_aarch64.dmg` / `_x64.dmg` |
+| macOS, through an MDM | `Ferlo_<version>_universal.pkg`, for both |
 | Windows | `Ferlo_<version>_x64-setup.exe` or `.msi` |
 | Linux | `.AppImage`, `.deb` or `.rpm` |
 

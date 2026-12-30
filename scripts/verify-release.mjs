@@ -33,6 +33,7 @@ const expected = [
   ...packages.map((name) => `${name}.sig`),
   `Ferlo_${version}_aarch64.dmg`,
   `Ferlo_${version}_x64.dmg`,
+  `Ferlo_${version}_universal.pkg`,
   `Ferlo_${version}_amd64.deb`,
   `Ferlo-${version}-1.x86_64.rpm`,
   "latest.json",
