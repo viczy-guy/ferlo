@@ -134,22 +134,20 @@ shasum -a 256 -c SHA256SUMS.txt --ignore-missing
 
 | Platform | File |
 |---|---|
-| macOS (Apple Silicon / Intel) | `Ferlo_<version>_aarch64.dmg` / `_x64.dmg` |
-| macOS, as a package | `Ferlo_<version>_universal.pkg`, for both |
+| macOS (Apple Silicon) | `Ferlo_<version>_aarch64.pkg` |
 | Windows | `Ferlo_<version>_x64-setup.exe` or `.msi` |
 | Linux | `.AppImage`, `.deb` or `.rpm` |
 
-**macOS: the first launch needs your approval.** Ferlo is not yet signed with
-an Apple Developer ID (see [ADR 0004](docs/adr/0004-updates.md)), so macOS
-blocks it once. After copying it to Applications, either open it, then go to
-System Settings → Privacy & Security → **Open Anyway**, or run:
+**macOS: the installer needs your approval.** Ferlo is not yet signed with an
+Apple Developer ID (see [ADR 0004](docs/adr/0004-updates.md)), so macOS blocks
+the installer once. Either open it, then go to System Settings → Privacy &
+Security → **Open Anyway**, or run this and open it:
 
 ```bash
-xattr -dr com.apple.quarantine /Applications/Ferlo.app
+xattr -d com.apple.quarantine ~/Downloads/Ferlo_*_aarch64.pkg
 ```
 
-The `.pkg` is not signed either, and installing it asks for an administrator's
-password.
+Installing asks for an administrator's password.
 
 Windows shows a similar SmartScreen notice (**More info → Run anyway**).
 

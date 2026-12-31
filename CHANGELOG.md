@@ -6,12 +6,16 @@ follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
-### Added
+### Changed
 
-- **A `.pkg` for macOS:** a single installer, for Apple Silicon and Intel,
-  beside the `.dmg`. Like the `.dmg`, it is not signed with an Apple
-  Developer ID. Get the next versions the same way: installed by it, Ferlo's
-  own update may ask for an administrator's password.
+- **On macOS, Ferlo now comes as a `.pkg`** instead of the `.dmg`. Installing
+  asks for an administrator's password, and so may the updates of a Ferlo installed
+  that way. A Ferlo you already have keeps updating as before.
+
+### Removed
+
+- **Macs with an Intel processor:** 0.15.0 is the last version for them. An
+  installed Ferlo goes on working, but its check for updates now fails.
 
 ## [0.15.0] - 2026-12-29
 
