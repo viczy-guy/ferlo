@@ -60,8 +60,14 @@ pub fn bring_settings() -> bool {
 
 /// Copied aside, then renamed: half a copy is never taken for the whole.
 fn bring(from: &Path, to: &Path) -> Result<(), String> {
-    if to.exists() || !from.is_dir() {
+    if to.exists() {
         return Ok(());
+    }
+    // Only a folder that is not there has nothing to bring.
+    match std::fs::metadata(from) {
+        Ok(_) => {}
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(err) => return Err(format!("{}: {err}", from.display())),
     }
     let half = to.with_file_name(format!("{}.tmp-{}", store::FOLDER, std::process::id()));
     // One already there is not this launch's to write in, nor to remove.

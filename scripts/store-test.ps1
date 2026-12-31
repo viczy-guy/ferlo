@@ -44,7 +44,7 @@ foreach ($i in 1..40) {
 }
 Check (Test-Path $relay) "the relay is where the agents, outside the package, find it: $relay"
 Check ($answer -like '*"behavior":"allow"*') "the app answers the relay, by a rule that came along: '$answer'"
-Check (((Get-FileHash "$github\prefs.json", "$github\rules.json").Hash -join) -eq ($before -join)) 'the other copy''s settings stay as they were'
+Check ((-join (Get-FileHash "$github\prefs.json", "$github\rules.json").Hash) -eq (-join $before)) 'the other copy''s settings stay as they were'
 Check ((Get-Content "$github\bin\cortex-hook.exe" -Raw) -eq 'the other relay') 'and so does its relay'
 
 # A security note only this copy has: the relay holds it by itself, from its own folder.

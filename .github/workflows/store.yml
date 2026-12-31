@@ -79,7 +79,7 @@ jobs:
         run: ./scripts/store-test.ps1 -Package FerloTest.msix
 
       - name: Pack the copy for the Store
-        if: vars.STORE_NAME != ''
+        if: github.event_name == 'workflow_dispatch' && vars.STORE_NAME != ''
         shell: powershell
         env:
           STORE_NAME: ${{ vars.STORE_NAME }}
@@ -94,7 +94,7 @@ jobs:
           Get-FileHash Ferlo_x64.msix -Algorithm SHA256 | Format-List
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: vars.STORE_NAME != ''
+        if: github.event_name == 'workflow_dispatch' && vars.STORE_NAME != ''
         with:
           name: store-package
           path: Ferlo_x64.msix
