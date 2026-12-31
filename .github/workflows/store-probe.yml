@@ -1,0 +1,24 @@
+name: Store probe
+# Temporary (#340): removed before the pull request is ready.
+on:
+  push:
+    branches: [340-loja-msix]
+    paths: ["probe/**", ".github/workflows/store-probe.yml"]
+permissions:
+  contents: read
+jobs:
+  probe:
+    name: Probe (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Where a packaged app's files land
+        shell: powershell
+        run: probe\probe.ps1
