@@ -10,7 +10,8 @@ follows [Semantic Versioning](https://semver.org).
 
 - **On macOS, Ferlo now comes as a `.pkg`** instead of the `.dmg`. Installing
   asks for an administrator's password, and so may the updates of a Ferlo installed
-  that way. A Ferlo you already have keeps updating as before.
+  that way. One already installed on Apple Silicon keeps updating
+  as before.
 
 ### Removed
 

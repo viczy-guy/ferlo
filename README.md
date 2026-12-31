@@ -141,10 +141,11 @@ shasum -a 256 -c SHA256SUMS.txt --ignore-missing
 **macOS: the installer needs your approval.** Ferlo is not yet signed with an
 Apple Developer ID (see [ADR 0004](docs/adr/0004-updates.md)), so macOS blocks
 the installer once. Either open it, then go to System Settings → Privacy &
-Security → **Open Anyway**, or run this and open it:
+Security → **Open Anyway**, or run this, with the version you
+downloaded, and open it:
 
 ```bash
-xattr -d com.apple.quarantine ~/Downloads/Ferlo_*_aarch64.pkg
+xattr -d com.apple.quarantine ~/Downloads/Ferlo_VERSION_aarch64.pkg
 ```
 
 Installing asks for an administrator's password.
@@ -153,6 +154,8 @@ Windows shows a similar SmartScreen notice (**More info → Run anyway**).
 
 **Build the installers yourself:** `npm run bundle` (output in
 `target/release/bundle/`). The relay is built and embedded automatically.
+On macOS this makes the app and a `.dmg`; a release makes its `.pkg` from the
+app, with `productbuild` (`.github/workflows/release.yml`).
 For a test build, `VITE_CORTEX_COMMIT=$(git rev-parse --short HEAD) npm run bundle`
 shows the commit in Settings → About.
 
