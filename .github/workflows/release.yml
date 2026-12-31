@@ -112,8 +112,12 @@ jobs:
           # The macOS updater swaps the whole app: a tarball of the bundle.
           if [ -d "$bundle/macos/Ferlo.app" ]; then
             version="$(node -p "require('./src-tauri/tauri.conf.json').version")"
-            productbuild --component "$bundle/macos/Ferlo.app" /Applications \
-              "out/Ferlo_${version}_aarch64.pkg"
+            productbuild --component "$bundle/macos/Ferlo.app" /Applications made.pkg
+            # Before macOS 27, `relocate` has the installer put Ferlo over any
+            # other copy it finds on the disk instead of in /Applications.
+            pkgutil --expand made.pkg made
+            perl -0pi -e 's#<relocate>.*?</relocate>#<relocate/>#s' made/*.pkg/PackageInfo
+            pkgutil --flatten made "out/Ferlo_${version}_aarch64.pkg"
             COPYFILE_DISABLE=1 tar -czf "out/Ferlo_${{ matrix.target }}.app.tar.gz" \
               -C "$bundle/macos" Ferlo.app
           fi
@@ -121,6 +125,7 @@ jobs:
           test -n "$(ls -A out)"
 
       # Here and not in `smoke`: each job on a Mac can wait an hour for one.
+      # The copy just built is still on the disk: this also proves `relocate` is off.
       - name: Install and start (.pkg)
         if: runner.os == 'macOS'
         run: |
