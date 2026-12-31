@@ -9,6 +9,7 @@ use ferlo_core::store;
 use windows::core::HSTRING;
 use windows::ApplicationModel::Activation::ActivationKind;
 use windows::ApplicationModel::{AppInstance, StartupTask, StartupTaskState};
+use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR, MB_OK};
 
 /// Must match the manifest's (`src-tauri/windows/store/AppxManifest.xml`).
 const TASK: &str = "FerloAtLogin";
@@ -38,59 +39,89 @@ pub fn data_dir() -> Result<PathBuf, String> {
 }
 
 /// On its first launch, what the copy from GitHub saved comes along. Copied:
-/// that copy stays as it is.
-pub fn bring_settings() {
+/// that copy stays as it is. False, once said, when it could not: going on
+/// would leave the user without their security notes, and never try again.
+pub fn bring_settings() -> bool {
     if !installed() {
-        return;
+        return true;
     }
     let (Some(local), Ok(to)) = (std::env::var_os("LOCALAPPDATA"), data_dir()) else {
-        return;
+        return true;
     };
-    if let Err(err) = bring(&PathBuf::from(local).join("Cortex"), &to) {
-        eprintln!("ferlo: the other copy's settings did not come along: {err}");
-    }
+    let Err(err) = bring(&PathBuf::from(local).join("Cortex"), &to) else {
+        return true;
+    };
+    let lang = crate::language::current(&crate::prefs::load());
+    let text = HSTRING::from(crate::language::settings_left_behind(lang, &err));
+    // SAFETY: both texts live until the box is closed.
+    unsafe { MessageBoxW(None, &text, &HSTRING::from("Ferlo"), MB_OK | MB_ICONERROR) };
+    false
 }
 
 /// Copied aside, then renamed: half a copy is never taken for the whole.
-fn bring(from: &Path, to: &Path) -> std::io::Result<()> {
+fn bring(from: &Path, to: &Path) -> Result<(), String> {
     if to.exists() || !from.is_dir() {
         return Ok(());
     }
     let half = to.with_file_name(format!("{}.tmp-{}", store::FOLDER, std::process::id()));
-    let done = copy(from, &half, store::comes_along).and_then(|()| std::fs::rename(&half, to));
+    // One already there is not this launch's to write in, nor to remove.
+    std::fs::create_dir(&half).map_err(|err| format!("{}: {err}", half.display()))?;
+    let done = copy(from, &half).and_then(|()| {
+        std::fs::rename(&half, to).map_err(|err| format!("{}: {err}", to.display()))
+    });
     if done.is_err() {
         let _ = std::fs::remove_dir_all(&half);
     }
     done
 }
 
-/// Files and folders; never through a link.
-fn copy(from: &Path, to: &Path, wanted: fn(&str) -> bool) -> std::io::Result<()> {
-    std::fs::create_dir(to)?;
-    for entry in std::fs::read_dir(from)? {
-        let entry = entry?;
-        let name = entry.file_name();
-        if !name.to_str().is_some_and(wanted) {
+/// Every file of the folder, or an error; of the folders in it (attachments),
+/// what can be read.
+fn copy(from: &Path, to: &Path) -> Result<(), String> {
+    let failed = |err| format!("{}: {err}", from.display());
+    for entry in std::fs::read_dir(from).map_err(failed)? {
+        let entry = entry.map_err(failed)?;
+        let (path, name) = (entry.path(), entry.file_name());
+        if !name.to_str().is_some_and(store::comes_along) {
             continue;
         }
-        let kind = entry.file_type()?;
+        let kind = entry.file_type().map_err(failed)?;
         if kind.is_dir() {
-            copy(&entry.path(), &to.join(&name), |_| true)?;
+            if let Err(err) = copy_folder(&path, &to.join(&name)) {
+                eprintln!("ferlo: {} did not come along: {err}", path.display());
+            }
         } else if kind.is_file() {
-            std::fs::copy(entry.path(), to.join(&name))?;
+            std::fs::copy(&path, to.join(&name))
+                .map_err(|err| format!("{}: {err}", path.display()))?;
         }
     }
     Ok(())
 }
 
-/// Windows answers in its own time: waited for off the main thread, whose
-/// windows' messages the answer may need.
-fn with_task<T: Send + 'static>(
-    ask: impl FnOnce(&StartupTask) -> windows::core::Result<T> + Send + 'static,
-) -> Result<T, String> {
-    std::thread::spawn(move || ask(&StartupTask::GetAsync(&HSTRING::from(TASK))?.join()?))
-        .join()
-        .map_err(|_| "startup task failed".to_string())?
+/// Never through a link.
+fn copy_folder(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir(to)?;
+    let mut done = Ok(());
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let (kind, to) = (entry.file_type()?, to.join(entry.file_name()));
+        let one = if kind.is_dir() {
+            copy_folder(&entry.path(), &to)
+        } else if kind.is_file() {
+            std::fs::copy(entry.path(), to).map(drop)
+        } else {
+            Ok(())
+        };
+        done = done.and(one);
+    }
+    done
+}
+
+/// Waits for Windows' answer: never on the main thread, whose windows'
+/// messages the answer may need.
+fn with_task<T>(ask: impl FnOnce(&StartupTask) -> windows::core::Result<T>) -> Result<T, String> {
+    StartupTask::GetAsync(&HSTRING::from(TASK))
+        .and_then(|found| ask(&found.join()?))
         .map_err(|err| format!("startup task failed: {err}"))
 }
 
@@ -152,6 +183,35 @@ mod tests {
         std::fs::write(to.join("prefs.json"), "changed since").unwrap();
         bring(&from, &to).unwrap();
         assert_eq!(read(to.join("prefs.json")), "changed since");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn notes_that_cannot_be_read_stop_the_copy_and_an_attachment_does_not() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let root = std::env::temp_dir().join(format!("ferlo-store-held-{}", std::process::id()));
+        let (from, to) = (root.join("Cortex"), root.join(store::FOLDER));
+        std::fs::create_dir_all(from.join("attachments")).unwrap();
+        let notes = from.join("ferlo-protection.json");
+        let attached = from.join("attachments").join("x.txt");
+        // Open and shared with nobody: no one else reads it.
+        let hold = |path: &Path| {
+            std::fs::write(path, "x").unwrap();
+            let mut open = std::fs::OpenOptions::new();
+            open.read(true).share_mode(0).open(path).unwrap()
+        };
+
+        let held = hold(&notes);
+        assert!(bring(&from, &to)
+            .unwrap_err()
+            .contains("ferlo-protection.json"));
+        assert_eq!(std::fs::read_dir(&root).unwrap().count(), 1, "nothing left");
+        drop(held);
+
+        let held = hold(&attached);
+        bring(&from, &to).unwrap();
+        assert!(to.join("ferlo-protection.json").is_file());
+        drop(held);
         let _ = std::fs::remove_dir_all(&root);
     }
 

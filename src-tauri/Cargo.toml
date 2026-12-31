@@ -32,7 +32,7 @@ tokio = { version = "1", features = ["net", "io-util", "time", "sync", "macros"]
 [target.'cfg(windows)'.dependencies]
 # Already in the tree through Tauri; needed directly for the Microsoft Store
 # copy's "open at login", a startup task of its package (#340, ADR 0010).
-windows = { version = "0.62.2", features = ["ApplicationModel_Activation"] }
+windows = { version = "0.62.2", features = ["ApplicationModel_Activation", "Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # The menu-bar item (#76). Only on macOS: on Linux a tray needs

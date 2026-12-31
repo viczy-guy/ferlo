@@ -87,7 +87,8 @@ jobs:
           STORE_PUBLISHER_NAME: ${{ vars.STORE_PUBLISHER_NAME }}
           STORE_TITLE: ${{ vars.STORE_TITLE }}
         run: |
-          node scripts/store-package.mjs $env:PROGRAMS store
+          node scripts/store-package.mjs $env:PROGRAMS store store
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           & "$env:KIT\makeappx.exe" pack /o /d store /p Ferlo_x64.msix
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Get-FileHash Ferlo_x64.msix -Algorithm SHA256 | Format-List

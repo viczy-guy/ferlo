@@ -16,10 +16,12 @@ pub fn folder_of(relay: &Path) -> Option<&Path> {
 }
 
 /// What comes along from the other copy's data folder, by its name there: all
-/// but its relay, an update waiting for a click, and the programs of an
-/// install up to 0.10, which lived in that same folder.
+/// but its relay, an update waiting for a click, what was allowed once (each
+/// relay would let it run) and the programs of an install up to 0.10, which
+/// lived in that same folder.
 pub fn comes_along(name: &str) -> bool {
-    !matches!(name, "bin" | "update-package") && !name.ends_with(".exe")
+    !matches!(name, "bin" | "update-package" | crate::protection::ONCE_DIR)
+        && !name.ends_with(".exe")
 }
 
 #[cfg(test)]
@@ -44,10 +46,21 @@ mod tests {
 
     #[test]
     fn what_was_saved_comes_along_and_programs_do_not() {
-        for saved in ["prefs.json", "rules.json", "attachments", "Tarefas.md"] {
+        for saved in [
+            "prefs.json",
+            "ferlo-protection.json",
+            "attachments",
+            "Tarefas.md",
+        ] {
             assert!(comes_along(saved), "{saved}");
         }
-        for left in ["bin", "update-package", "cortex-app.exe", "uninstall.exe"] {
+        for left in [
+            "bin",
+            "update-package",
+            "ferlo-protection-once",
+            "cortex-app.exe",
+            "uninstall.exe",
+        ] {
             assert!(!comes_along(left), "{left}");
         }
     }

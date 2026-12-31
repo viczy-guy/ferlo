@@ -99,12 +99,13 @@ pub fn on_launch() {
     }
 }
 
-#[tauri::command]
+// Both off the main thread: the Store's copy waits for Windows (#340).
+#[tauri::command(async)]
 pub fn autostart_status() -> AutostartStatus {
     status()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn autostart_set(enabled: bool) -> Result<AutostartStatus, String> {
     apply(enabled)?;
     crate::prefs::update(|p| p.launch_at_login = Some(enabled))?;

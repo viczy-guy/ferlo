@@ -47,6 +47,11 @@ Check ($answer -like '*"behavior":"allow"*') "the app answers the relay, by a ru
 Check (((Get-FileHash "$github\prefs.json", "$github\rules.json").Hash -join) -eq ($before -join)) 'the other copy''s settings stay as they were'
 Check ((Get-Content "$github\bin\cortex-hook.exe" -Raw) -eq 'the other relay') 'and so does its relay'
 
+# A security note only this copy has: the relay holds it by itself, from its own folder.
+[IO.File]::WriteAllText("$store\ferlo-protection.json", '{"version":1,"notes":[{"id":"base","name":"Base","why":"","rules":{"history":"block"},"files":[],"commands":[],"write":[],"instructions":"","applies":["todos"]}],"offered":true,"language":"en"}', $utf8)
+$held = "$('{"hook_event_name":"PreToolUse","session_id":"store","tool_name":"Bash","tool_input":{"command":"git push --force"}}' | & $relay)"
+Check ($held -like '*"permissionDecision":"deny"*') "the relay reads the security notes of this copy: '$held'"
+
 node scripts/store-page.mjs
 Check ($LASTEXITCODE -eq 0) 'the island''s page: open at login, and updates by the Store'
 

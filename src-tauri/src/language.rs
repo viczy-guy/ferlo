@@ -50,6 +50,17 @@ pub fn back_to_ferlo(lang: &str) -> String {
     format!("<!doctype html><html lang=\"{lang}\"><meta charset=\"utf-8\"><title>Ferlo</title><body style=\"margin:18vh auto;max-width:26em;padding:0 1em;font:17px/1.5 system-ui;text-align:center\"><h1>{title}</h1><p>{text}</p>")
 }
 
+/// Why the Store's copy did not open (#340).
+#[cfg(windows)]
+pub fn settings_left_behind(lang: &str, err: &str) -> String {
+    let text = if lang == "pt" {
+        "O Ferlo não conseguiu trazer seus ajustes e suas notas de segurança da outra cópia, por isso não abriu. Abra de novo para tentar outra vez."
+    } else {
+        "Ferlo could not bring your settings and security notes from the other copy, so it did not open. Open it again to retry."
+    };
+    format!("{text}\n\n{err}")
+}
+
 /// A tool, and the folder it runs in when there is one: "Bash in /work/app".
 fn called(tool: &str, word: &str, folder: &str) -> String {
     if folder.is_empty() {

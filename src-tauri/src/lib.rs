@@ -215,7 +215,9 @@ pub fn run() {
     macos::take_the_new_name();
     // After it too, and before anything is read: the other copy saves no more.
     #[cfg(windows)]
-    store::bring_settings();
+    if !store::bring_settings() {
+        return;
+    }
 
     let builder = tauri::Builder::default();
 
