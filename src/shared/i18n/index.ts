@@ -116,6 +116,8 @@ const FROM_RUST: Record<string, string> = {
   "relay path has no parent": "o caminho do relay não tem pasta",
   "cannot determine the home directory": "não foi possível achar a pasta de início",
   "This copy of Ferlo cannot open at login.": "Esta cópia do Ferlo não pode abrir ao iniciar a sessão.",
+  "Windows has Ferlo turned off at login. Turn it on in Windows' Settings, Apps, Startup.": "O Windows está com o Ferlo desligado ao iniciar a sessão. Ligue nas Configurações do Windows, em Aplicativos, Inicialização.",
+  "The Microsoft Store updates this copy of Ferlo.": "A Microsoft Store atualiza esta cópia do Ferlo.",
   "island window not found": "janela da ilha não encontrada",
   "opening screen not found": "tela de abertura não encontrada",
   "Unknown island position.": "Posição da ilha desconhecida.",

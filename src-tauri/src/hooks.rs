@@ -304,6 +304,9 @@ pub(crate) fn data_dir() -> Result<PathBuf, String> {
 
 #[cfg(windows)]
 pub(crate) fn data_dir() -> Result<PathBuf, String> {
+    if crate::store::installed() {
+        return crate::store::data_dir();
+    }
     match std::env::var_os("LOCALAPPDATA").filter(|d| !d.is_empty()) {
         Some(dir) => Ok(PathBuf::from(dir).join("Cortex")),
         None => Ok(home()?.join("AppData").join("Local").join("Cortex")),

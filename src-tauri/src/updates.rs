@@ -110,10 +110,21 @@ pub struct UpdateState {
     wake: Notify,
 }
 
+/// The Microsoft Store brings its copy's updates (#340).
+fn from_the_store() -> bool {
+    #[cfg(windows)]
+    return crate::store::installed();
+    #[cfg(not(windows))]
+    false
+}
+
 /// Only an installed app updates itself: not `tauri dev`, and not a `.deb` or
-/// `.rpm`, which belong to the package manager.
+/// `.rpm`, which belong to the package manager, nor the Store's copy.
 fn supported() -> bool {
     use tauri::utils::{config::BundleType, platform::bundle_type};
+    if from_the_store() {
+        return false;
+    }
     if cfg!(target_os = "macos") {
         // macOS binaries are not tagged with their bundle type: require an app bundle.
         std::env::current_exe().is_ok_and(|exe| {
@@ -143,7 +154,8 @@ impl UpdateState {
                     testing,
                     state,
                     version: None,
-                    message: None,
+                    message: from_the_store()
+                        .then(|| "The Microsoft Store updates this copy of Ferlo.".into()),
                     waiting: false,
                 },
                 ready: None,

@@ -414,6 +414,11 @@ mod endpoint {
 
     #[cfg(windows)]
     pub fn data_dir() -> Option<PathBuf> {
+        // The Microsoft Store's copy keeps its folder elsewhere (#340).
+        let relay = std::env::current_exe().ok();
+        if let Some(dir) = relay.as_deref().and_then(ferlo_core::store::folder_of) {
+            return Some(dir.to_path_buf());
+        }
         match std::env::var_os("LOCALAPPDATA").filter(|d| !d.is_empty()) {
             Some(dir) => Some(PathBuf::from(dir).join("Cortex")),
             None => Some(

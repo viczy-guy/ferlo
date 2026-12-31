@@ -38,6 +38,8 @@ mod rules;
 mod runs;
 mod server;
 mod state;
+#[cfg(windows)]
+mod store;
 mod suggestion;
 mod talk;
 mod tasks;
@@ -211,6 +213,9 @@ pub fn run() {
     // After that check: a folder is not renamed under a running copy.
     #[cfg(target_os = "macos")]
     macos::take_the_new_name();
+    // After it too, and before anything is read: the other copy saves no more.
+    #[cfg(windows)]
+    store::bring_settings();
 
     let builder = tauri::Builder::default();
 
@@ -579,7 +584,7 @@ pub fn run() {
                 }
             }
             let screen = ferlo_core::autostart::opening_screen(
-                std::env::args().any(|a| a == ferlo_core::autostart::AUTOSTART_ARG),
+                autostart::started_at_login(),
                 recovered_recently(),
                 ferlo_core::autostart::was_updated(
                     last_version.as_deref(),
