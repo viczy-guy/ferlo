@@ -29,6 +29,13 @@ $policy = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArgu
 New-Item -Force $policy | Out-Null
 Set-ItemProperty $policy 'cortex-app.exe' '--remote-debugging-port=9222'
 
+# The event's exact bytes, as an agent gives them: PowerShell 5's own pipe may
+# start them with a BOM, which is not JSON to the relay.
+function Tell([string]$json) {
+  [IO.File]::WriteAllText("$env:TEMP\ferlo-event.json", $json, $utf8)
+  "$(cmd /c "`"$relay`" < `"$env:TEMP\ferlo-event.json`"")"
+}
+
 Add-AppxPackage $Package
 $app = Get-AppxPackage | Where-Object InstallLocation -like '*Ferlo*'
 Start-Process "shell:AppsFolder\$($app.PackageFamilyName)!Ferlo"
@@ -37,7 +44,8 @@ $request = '{"hook_event_name":"PermissionRequest","session_id":"store","tool_na
 $answer = ''
 foreach ($i in 1..40) {
   if (Test-Path $relay) {
-    $answer = "$($request | & $relay)"
+    Tell '{"hook_event_name":"SessionStart","session_id":"store"}' | Out-Null
+    $answer = Tell $request
     if ($answer) { break }
   }
   Start-Sleep 1
@@ -49,7 +57,7 @@ Check ((Get-Content "$github\bin\cortex-hook.exe" -Raw) -eq 'the other relay') '
 
 # A security note only this copy has: the relay holds it by itself, from its own folder.
 [IO.File]::WriteAllText("$store\ferlo-protection.json", '{"version":1,"notes":[{"id":"base","name":"Base","why":"","rules":{"history":"block"},"files":[],"commands":[],"write":[],"instructions":"","applies":["todos"]}],"offered":true,"language":"en"}', $utf8)
-$held = "$('{"hook_event_name":"PreToolUse","session_id":"store","tool_name":"Bash","tool_input":{"command":"git push --force"}}' | & $relay)"
+$held = Tell '{"hook_event_name":"PreToolUse","session_id":"store","tool_name":"Bash","tool_input":{"command":"git push --force"}}'
 Check ($held -like '*"permissionDecision":"deny"*') "the relay reads the security notes of this copy: '$held'"
 
 node scripts/store-page.mjs
