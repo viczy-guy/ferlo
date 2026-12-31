@@ -12,6 +12,18 @@ follows [Semantic Versioning](https://semver.org).
   Store, and off at login until you turn it on. On its first launch it brings the
   settings of the Ferlo from GitHub, which stays as it is. Not in the Store yet.
 
+### Changed
+
+- **On macOS, Ferlo now comes as a `.pkg`** instead of the `.dmg`. Installing
+  asks for an administrator's password, and so may the updates of a Ferlo installed
+  that way. One already installed on Apple Silicon keeps updating
+  as before.
+
+### Removed
+
+- **Macs with an Intel processor:** 0.15.0 is the last version for them. An
+  installed Ferlo goes on working, but its check for updates now fails.
+
 ## [0.15.0] - 2026-12-29
 
 ### Added
