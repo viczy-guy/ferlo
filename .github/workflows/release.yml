@@ -10,8 +10,9 @@ name: Release
 #   gh release upload test-channel latest.json --clobber
 # Running it by hand (workflow_dispatch) builds, signs and checks the same
 # files without creating the release: a dry run that publishes nothing.
-# Either way, the Linux and Windows packages are installed and started on
-# clean runners first, and a package that does not start stops the release.
+# Either way, every package but the .rpm is installed and started first, the
+# Linux and Windows ones on clean runners, and one that does not start stops
+# the release.
 # So does an update that goes wrong: each package is also installed over the
 # last release's, the way the updater does it.
 #
@@ -42,8 +43,7 @@ jobs:
         include:
           - os: macos-latest
             target: aarch64-apple-darwin
-          - os: macos-latest
-            target: x86_64-apple-darwin
+            args: --bundles app # the .pkg is made of it below
           # The oldest supported Ubuntu: the binary links against its glibc and
           # so runs on every newer distribution.
           - os: ubuntu-22.04
@@ -98,7 +98,7 @@ jobs:
       - name: Bundle
         run: |
           npm ci
-          npm run bundle -- --target ${{ matrix.target }}
+          npm run bundle -- --target ${{ matrix.target }} ${{ matrix.args }}
 
       - name: Collect installers
         shell: bash
@@ -106,17 +106,32 @@ jobs:
           mkdir -p out
           bundle="target/${{ matrix.target }}/release/bundle"
           find "$bundle" -type f \
-            \( -name '*.dmg' -o -name '*.msi' -o -name '*-setup.exe' \
+            \( -name '*.msi' -o -name '*-setup.exe' \
                -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \) \
             -exec cp {} out/ \;
-          # The macOS updater swaps the whole app: a tarball of the bundle, named
-          # per target because both macOS targets build "Ferlo.app".
+          # The macOS updater swaps the whole app: a tarball of the bundle.
           if [ -d "$bundle/macos/Ferlo.app" ]; then
+            version="$(node -p "require('./src-tauri/tauri.conf.json').version")"
+            productbuild --component "$bundle/macos/Ferlo.app" /Applications made.pkg
+            # Before macOS 27, `relocate` has the installer put Ferlo over any
+            # other copy it finds on the disk instead of in /Applications.
+            pkgutil --expand made.pkg made
+            perl -0pi -e 's#<relocate>.*?</relocate>#<relocate/>#s' made/*.pkg/PackageInfo
+            pkgutil --flatten made "out/Ferlo_${version}_aarch64.pkg"
             COPYFILE_DISABLE=1 tar -czf "out/Ferlo_${{ matrix.target }}.app.tar.gz" \
               -C "$bundle/macos" Ferlo.app
           fi
           ls -l out
           test -n "$(ls -A out)"
+
+      # Here and not in `smoke`: each job on a Mac can wait an hour for one.
+      # The copy just built is still on the disk: this also proves `relocate` is off.
+      - name: Install and start (.pkg)
+        if: runner.os == 'macOS'
+        run: |
+          sudo installer -pkg out/*.pkg -target /
+          codesign --verify --deep --strict /Applications/Ferlo.app
+          scripts/smoke-test.sh /Applications/Ferlo.app/Contents/MacOS/cortex-app
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -390,15 +405,14 @@ jobs:
             jq -n --arg url "$base/$1" --rawfile sig "$1.sig" '{url: $url, signature: ($sig | rtrimstr("\n"))}'
           }
           mac_arm="$(entry 'Ferlo_aarch64-apple-darwin.app.tar.gz')"
-          mac_x64="$(entry 'Ferlo_x86_64-apple-darwin.app.tar.gz')"
           linux="$(entry '*.AppImage')"
           nsis="$(entry '*-setup.exe')"
           msi="$(entry '*.msi')"
           jq -n --arg version "$version" --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            --argjson mac_arm "$mac_arm" --argjson mac_x64 "$mac_x64" --argjson linux "$linux" \
+            --argjson mac_arm "$mac_arm" --argjson linux "$linux" \
             --argjson nsis "$nsis" --argjson msi "$msi" \
             '{version: $version, pub_date: $date, platforms: {
-               "darwin-aarch64": $mac_arm, "darwin-x86_64": $mac_x64,
+               "darwin-aarch64": $mac_arm,
                "linux-x86_64-appimage": $linux,
                "windows-x86_64-nsis": $nsis, "windows-x86_64-msi": $msi}}' > latest.json
           cat latest.json
