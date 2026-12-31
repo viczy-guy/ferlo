@@ -1516,6 +1516,11 @@ XDG autostart entry in `~/.config/autostart` on Linux. No dependency writes
 it. A dev build, or an app still on its disk image, never adds one. While on,
 each launch rewrites the entry if the app moved.
 
+The Microsoft Store's copy ([ADR 0010](adr/0010-microsoft-store.md)) is off until
+the user turns it on: a startup task of its package, which Windows' Settings →
+Apps → Startup shows too. Turned off there, only there it is turned on again,
+and Ferlo's switch says so.
+
 ## GitHub
 
 Opt-in in Settings, off by default. Ferlo reads up to 10 github.com accounts
