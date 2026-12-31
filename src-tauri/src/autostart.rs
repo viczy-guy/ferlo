@@ -35,7 +35,23 @@ fn entry_for_this_app() -> Option<String> {
     exe().and_then(|exe| platform::entry(&exe))
 }
 
+/// Whether the system started this copy, at login.
+pub fn started_at_login() -> bool {
+    #[cfg(windows)]
+    if crate::store::started_at_login() {
+        return true;
+    }
+    std::env::args().any(|a| a == ferlo_core::autostart::AUTOSTART_ARG)
+}
+
 pub fn status() -> AutostartStatus {
+    #[cfg(windows)]
+    if crate::store::installed() {
+        return AutostartStatus {
+            enabled: crate::store::opens_at_login(),
+            available: true,
+        };
+    }
     AutostartStatus {
         enabled: platform::is_enabled(),
         available: entry_for_this_app().is_some(),
@@ -44,6 +60,10 @@ pub fn status() -> AutostartStatus {
 
 /// Write or remove the entry.
 pub fn apply(enabled: bool) -> Result<(), String> {
+    #[cfg(windows)]
+    if crate::store::installed() {
+        return crate::store::set_open_at_login(enabled);
+    }
     if !enabled {
         return platform::remove();
     }
@@ -52,6 +72,11 @@ pub fn apply(enabled: bool) -> Result<(), String> {
 }
 
 pub fn on_launch() {
+    // The Store's copy opens at login only once the user turns it on (#340).
+    #[cfg(windows)]
+    if crate::store::installed() {
+        return;
+    }
     // Unreadable or invalid preferences are not a first launch: never turn
     // the entry on, nor save over the file, on their account.
     let Some(prefs) = crate::prefs::load_valid() else {
@@ -74,12 +99,13 @@ pub fn on_launch() {
     }
 }
 
-#[tauri::command]
+// Both off the main thread: the Store's copy waits for Windows (#340).
+#[tauri::command(async)]
 pub fn autostart_status() -> AutostartStatus {
     status()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn autostart_set(enabled: bool) -> Result<AutostartStatus, String> {
     apply(enabled)?;
     crate::prefs::update(|p| p.launch_at_login = Some(enabled))?;

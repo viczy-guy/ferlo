@@ -48,6 +48,7 @@ pub mod review;
 pub mod robots;
 pub mod runs;
 pub mod session;
+pub mod store;
 pub mod suggestion;
 pub mod talk;
 pub mod tasks;

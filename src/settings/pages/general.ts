@@ -18,7 +18,7 @@ let updatesUnread = false;
 
 export function updatesLabel({ state, version, message }: UpdateStatus): string {
   return {
-    unsupported: t("updates.unsupported"),
+    unsupported: message ? fromRust(message) : t("updates.unsupported"),
     off: t("common.off"),
     idle: t("updates.idle"),
     checking: t("common.checking"),

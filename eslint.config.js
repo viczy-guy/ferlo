@@ -14,6 +14,6 @@ export default tseslint.config(
   { rules: { "no-restricted-properties": ["error", ...markup] } },
   {
     files: ["scripts/**"],
-    languageOptions: { globals: { process: "readonly", console: "readonly", Buffer: "readonly" } },
+    languageOptions: { globals: { process: "readonly", console: "readonly", Buffer: "readonly", fetch: "readonly", setTimeout: "readonly", WebSocket: "readonly" } },
   },
 );

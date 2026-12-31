@@ -6,6 +6,12 @@ follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added
+
+- **Ferlo as a Microsoft Store package** (#340): signed by Microsoft, updated by the
+  Store, and off at login until you turn it on. On its first launch it brings the
+  settings of the Ferlo from GitHub, which stays as it is. Not in the Store yet.
+
 ### Changed
 
 - **On macOS, Ferlo now comes as a `.pkg`** instead of the `.dmg`. Installing

@@ -1,0 +1,102 @@
+name: Store package
+
+# The Microsoft Store's package of Ferlo (#340, ADR 0010): built, installed and
+# used on a clean Windows. Nothing is published: the maintainer sends the file
+# to Partner Center, and the Store signs it.
+#
+# Run by hand on a release's tag, it leaves the package to send as the artifact
+# `store-package`, once the repository's variables hold the identity Partner
+# Center gave (Product identity): STORE_NAME, STORE_PUBLISHER,
+# STORE_PUBLISHER_NAME and STORE_TITLE. They are no secret: every package shows them.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/store.yml"
+      - "scripts/store-*"
+      - "src-tauri/windows/store/**"
+      - "src-tauri/src/store.rs"
+      - "src-tauri/src/autostart.rs"
+      - "src-tauri/src/hooks.rs"
+      - "crates/ferlo-core/src/store.rs"
+      - "crates/cortex-hook/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  PROGRAMS: target/x86_64-pc-windows-msvc/release
+
+jobs:
+  package:
+    name: Store package (msix)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # No npm cache, as in release.yml: this package goes to users.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --target x86_64-pc-windows-msvc
+          rustup default stable
+
+      - name: Build the programs
+        run: |
+          npm ci
+          node scripts/store-package.mjs --check
+          npx --no-install tauri build --no-bundle --config src-tauri/tauri.bundle.conf.json --target x86_64-pc-windows-msvc
+
+      - name: Pack a test copy, signed for this machine only
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $kit = (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1).DirectoryName
+          "KIT=$kit" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          node scripts/store-package.mjs $env:PROGRAMS store-test
+          & "$kit\makeappx.exe" pack /o /d store-test /p FerloTest.msix
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $cert = New-SelfSignedCertificate -Type Custom -Subject 'CN=FerloTest' -KeyUsage DigitalSignature -CertStoreLocation Cert:\CurrentUser\My -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
+          Export-Certificate -Cert $cert -FilePath test.cer | Out-Null
+          Import-Certificate -FilePath test.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+          & "$kit\signtool.exe" sign /fd SHA256 /s My /sha1 $cert.Thumbprint FerloTest.msix
+          exit $LASTEXITCODE
+
+      - name: Install it over the copy from GitHub's settings, and use it
+        shell: powershell
+        run: ./scripts/store-test.ps1 -Package FerloTest.msix
+
+      - name: Pack the copy for the Store
+        if: github.event_name == 'workflow_dispatch' && vars.STORE_NAME != ''
+        shell: powershell
+        env:
+          STORE_NAME: ${{ vars.STORE_NAME }}
+          STORE_PUBLISHER: ${{ vars.STORE_PUBLISHER }}
+          STORE_PUBLISHER_NAME: ${{ vars.STORE_PUBLISHER_NAME }}
+          STORE_TITLE: ${{ vars.STORE_TITLE }}
+        run: |
+          node scripts/store-package.mjs $env:PROGRAMS store store
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & "$env:KIT\makeappx.exe" pack /o /d store /p Ferlo_x64.msix
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-FileHash Ferlo_x64.msix -Algorithm SHA256 | Format-List
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'workflow_dispatch' && vars.STORE_NAME != ''
+        with:
+          name: store-package
+          path: Ferlo_x64.msix
+          if-no-files-found: error
+          retention-days: 7
