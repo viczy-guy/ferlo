@@ -59,7 +59,6 @@ fn note(id: &str, rules: &[(Kind, Level)], applies: &[Target]) -> Note {
         files: Vec::new(),
         commands: Vec::new(),
         write: Vec::new(),
-        instructions: String::new(),
         applies: applies.to_vec(),
     }
 }
@@ -725,7 +724,6 @@ fn being_less_protected_is_told_apart_from_being_more() {
     assert!(mine.loosens(&base));
 
     let mut words = base.clone();
-    words.notes[0].instructions = "Never apply in production.".into();
     words.notes[0].name = "Mine".into();
     assert!(!base.loosens(&words) && !words.loosens(&base));
 }

@@ -1316,8 +1316,7 @@ copy of the relay in the app's data directory, refreshed on every launch.
 
 Security notes, in Agents › Security: each says, per kind of action, Livre
 (free), Perguntar (ask) or Bloquear (block), which files the agent never
-reads, which commands of yours it holds back, instructions kept with it, and
-who it applies to. The Base note is always on, for everyone; when two notes
+reads, which commands of yours it holds back, and who it applies to. The Base note is always on, for everyone; when two notes
 apply to the same agent, the strictest wins (Block > Ask > Free).
 
 - **Where.** `ferlo-protection.json` in the app's data directory, written by
@@ -1509,12 +1508,12 @@ stays as they wrote it.
 
 ## Launch at login
 
-On from the first launch, and from then on the user's choice in Settings
-stands. The entry runs the app with `--autostart`: a LaunchAgent in
+On from the first launch on macOS and Linux; on Windows, off until the user
+turns it on in Settings. From then on the user's choice stands. The entry runs the app with `--autostart`: a LaunchAgent in
 `~/Library/LaunchAgents` on macOS, the current user's `Run` key on Windows, an
 XDG autostart entry in `~/.config/autostart` on Linux. No dependency writes
 it. A dev build, or an app still on its disk image, never adds one. While on,
-each launch rewrites the entry if the app moved.
+each launch rewrites the entry if the app moved, and writes nothing otherwise.
 
 The Microsoft Store's copy ([ADR 0010](adr/0010-microsoft-store.md)) is off until
 the user turns it on: a startup task of its package, which Windows' Settings →
@@ -2123,10 +2122,8 @@ Unanswered, it stays in the status over Settings' cards, which leads to
 General, whose switch changes the answer.
 
 While on, Ferlo fetches the release manifest (`latest.json` of the latest
-published GitHub release) at launch and every minute while Ferlo is being
-tested (back to every 6 hours afterwards, #158; after a package that failed
-to download or verify, 6 hours), and sends nothing but that
-request. A newer version is downloaded in the background and verified against
+published GitHub release) at launch and every 6 hours (10 minutes after a check
+that got no answer), and sends nothing but that request. A newer version is downloaded in the background and verified against
 the minisign public key compiled into the app; the signature must also name the
 announced version, so a tampered manifest cannot downgrade to an older signed
 build. A package that fails verification is discarded and reported in Settings.

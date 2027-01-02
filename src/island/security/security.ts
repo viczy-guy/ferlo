@@ -19,7 +19,6 @@ const LEVELS: readonly SecLevel[] = ["free", "ask", "block"];
 /** As `ferlo_core::protection`'s caps. */
 const MAX_NAME = 60;
 const MAX_ENTRY = 200;
-const MAX_INSTRUCTIONS = 2000;
 /** What a block shows of its command. */
 const SHOWN = 160;
 type List = "files" | "commands" | "write";
@@ -333,7 +332,7 @@ function list(all: SecNote[], shown: SecNote): HTMLElement {
     const rules: SecNote["rules"] = {};
     for (const kind of SEC_KINDS) rules[kind] = "ask";
     void change((now) => {
-      now.notes.push({ id, name: t("sec.newName"), why: t("sec.newWhy"), rules, files: [], commands: [], write: [], instructions: "", applies: [] });
+      now.notes.push({ id, name: t("sec.newName"), why: t("sec.newWhy"), rules, files: [], commands: [], write: [], applies: [] });
     }).then(() => {
       if (notes?.notes.some((n) => n.id === id)) open = id;
       redraw();
@@ -387,7 +386,6 @@ function opened(note: SecNote, reviewer: () => void): HTMLElement {
   box.append(label(t("sec.when")), rules);
 
   box.append(label(t("sec.files")), entries(note, "files"));
-  box.append(label(t("sec.instructions")), instructions(note), el("p", "sec-hint", t("sec.instructions.soon")));
   box.append(label(t("sec.applies")), targets(note));
   box.append(label(t("sec.blocked")), held(note), el("p", "sec-hint", t("sec.strictest")));
   const rev = keepFocus(button("sec-note sec-rev", "", reviewer), "sec reviewer");
@@ -435,22 +433,6 @@ function nameField(note: SecNote): HTMLElement {
     const name = node.value.trim();
     if (name && name !== note.name) void change(editOpen((n) => { n.name = name; }));
     else fillField(`sec ${note.id} name`, note.name, note.name.length);
-  };
-  return node;
-}
-
-function instructions(note: SecNote): HTMLElement {
-  const node = textField(field(`sec ${note.id} instructions`), {
-    placeholder: t("sec.instructions.place"),
-    label: t("sec.instructions"),
-    max: MAX_INSTRUCTIONS,
-    value: note.instructions,
-    onInput: () => undefined,
-    onSubmit: () => node.blur(),
-    onEscape: () => node.blur(),
-  });
-  node.onchange = () => {
-    if (node.value !== note.instructions) void change(editOpen((n) => { n.instructions = node.value; }));
   };
   return node;
 }

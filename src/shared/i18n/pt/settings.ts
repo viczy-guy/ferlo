@@ -330,7 +330,7 @@ export const settings: typeof import("../en/settings").settings = {
   "updates.downloading": (version: string) => `Baixando o Ferlo ${version}…`,
   "updates.ready": (version: string) => `O Ferlo ${version} está pronto`,
   "updates.failed": "A verificação de atualização falhou",
-  "updates.note": "Com esta opção ligada, o Ferlo pergunta ao GitHub se há versão nova ao abrir e a cada minuto, e não envia mais nada. Uma atualização só é instalada se tiver a assinatura do Ferlo, e só quando você pedir: Atualizar e reiniciar, ou ↑ na ilha.",
+  "updates.note": "Com esta opção ligada, o Ferlo pergunta ao GitHub se há versão nova ao abrir e a cada 6 horas, e não envia mais nada. Uma atualização só é instalada se tiver a assinatura do Ferlo, e só quando você pedir: Atualizar e reiniciar, ou ↑ na ilha.",
   "updates.restart": "Atualizar e reiniciar",
   "updates.to": (version: string) => `Atualizar para a ${version}`,
   "updates.waiting": (n: number) => (n === 1 ? "Atualiza quando terminar" : "Atualiza quando terminarem"),

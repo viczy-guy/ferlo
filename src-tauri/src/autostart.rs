@@ -82,7 +82,7 @@ pub fn on_launch() {
     let Some(prefs) = crate::prefs::load_valid() else {
         return;
     };
-    match launch_action(prefs.launch_at_login, platform::is_enabled()) {
+    match launch_action(prefs.launch_at_login, platform::is_enabled(), cfg!(windows)) {
         LaunchAction::TurnOn => {
             if apply(true).is_ok() {
                 if let Err(err) = crate::prefs::update(|p| p.launch_at_login = Some(true)) {
@@ -215,14 +215,18 @@ mod platform {
     const VALUE: &str = "Cortex";
 
     pub fn is_enabled() -> bool {
-        registry::exists(RUN_KEY, VALUE)
+        registry::get(RUN_KEY, VALUE).is_some()
     }
 
     pub fn entry(exe: &str) -> Option<String> {
         ferlo_core::autostart::run_command(exe)
     }
 
+    /// Nothing is written when the entry is already right.
     pub fn write(command: &str) -> Result<(), String> {
+        if registry::get(RUN_KEY, VALUE).as_deref() == Some(command) {
+            return Ok(());
+        }
         registry::set(RUN_KEY, VALUE, command)
     }
 
@@ -306,20 +310,33 @@ mod platform {
             unsafe { RegDeleteKeyW(hkcu(), wide(subkey).as_ptr()) };
         }
 
-        pub fn exists(subkey: &str, value: &str) -> bool {
-            let mut size = 0u32;
-            // SAFETY: NUL-terminated buffers alive for the call; a null data
-            // pointer only asks for the size.
-            unsafe {
+        /// The value's text; `None` when there is none. One too long for an
+        /// entry of ours is there all the same, and reads as empty.
+        pub fn get(subkey: &str, value: &str) -> Option<String> {
+            const ERROR_MORE_DATA: i32 = 234;
+            let mut data = vec![0u16; 2048];
+            let mut size = (data.len() * 2) as u32;
+            // SAFETY: NUL-terminated buffers alive for the call; `size` is the
+            // data buffer's length in bytes, and on return what was written.
+            let code = unsafe {
                 RegGetValueW(
                     hkcu(),
                     wide(subkey).as_ptr(),
                     wide(value).as_ptr(),
                     RRF_RT_REG_SZ,
                     std::ptr::null_mut(),
-                    std::ptr::null_mut(),
+                    data.as_mut_ptr().cast(),
                     &mut size,
-                ) == 0
+                )
+            };
+            match code {
+                0 => {
+                    data.truncate(size as usize / 2);
+                    let text = String::from_utf16_lossy(&data);
+                    Some(text.trim_end_matches('\0').to_owned())
+                }
+                ERROR_MORE_DATA => Some(String::new()),
+                _ => None,
             }
         }
     }
@@ -332,11 +349,14 @@ mod tests {
     #[test]
     fn a_registry_value_is_set_found_and_removed() {
         let key = format!(r"Software\CortexTest{}", std::process::id());
-        assert!(!registry::exists(&key, "Cortex"));
-        registry::set(&key, "Cortex", r#""C:\x\Cortex.exe" --autostart"#).unwrap();
-        assert!(registry::exists(&key, "Cortex"));
+        let entry = r#""C:\x\Cortex.exe" --autostart"#;
+        assert_eq!(registry::get(&key, "Cortex"), None);
+        registry::set(&key, "Cortex", entry).unwrap();
+        assert_eq!(registry::get(&key, "Cortex").as_deref(), Some(entry));
+        registry::set(&key, "Cortex", &"x".repeat(5000)).unwrap();
+        assert_eq!(registry::get(&key, "Cortex").as_deref(), Some(""));
         registry::remove(&key, "Cortex").unwrap();
-        assert!(!registry::exists(&key, "Cortex"));
+        assert_eq!(registry::get(&key, "Cortex"), None);
         registry::remove(&key, "Cortex").unwrap();
         registry::delete_key(&key);
     }

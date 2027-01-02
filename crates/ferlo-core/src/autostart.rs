@@ -15,12 +15,18 @@ pub enum LaunchAction {
     Nothing,
 }
 
-/// On from the first launch (decided for 0.3.0); afterwards the user's
+/// On from the first launch (decided for 0.3.0), but on Windows, where an
+/// unsigned program that adds itself to login looks like a virus to its
+/// antivirus: there it waits for the user (`windows`). Afterwards the user's
 /// choice stands. An entry the system's own tool removed is not brought back:
 /// Settings then shows it off.
-pub fn launch_action(launch_at_login: Option<bool>, entry_exists: bool) -> LaunchAction {
+pub fn launch_action(
+    launch_at_login: Option<bool>,
+    entry_exists: bool,
+    windows: bool,
+) -> LaunchAction {
     match launch_at_login {
-        None => LaunchAction::TurnOn,
+        None if !windows => LaunchAction::TurnOn,
         Some(true) if entry_exists => LaunchAction::Refresh,
         _ => LaunchAction::Nothing,
     }
@@ -259,12 +265,21 @@ mod tests {
 
     #[test]
     fn the_first_launch_turns_it_on_and_then_the_users_choice_stands() {
-        assert_eq!(launch_action(None, false), LaunchAction::TurnOn);
-        assert_eq!(launch_action(None, true), LaunchAction::TurnOn);
-        assert_eq!(launch_action(Some(true), true), LaunchAction::Refresh);
-        assert_eq!(launch_action(Some(true), false), LaunchAction::Nothing);
-        assert_eq!(launch_action(Some(false), true), LaunchAction::Nothing);
-        assert_eq!(launch_action(Some(false), false), LaunchAction::Nothing);
+        assert_eq!(launch_action(None, false, false), LaunchAction::TurnOn);
+        assert_eq!(launch_action(None, true, false), LaunchAction::TurnOn);
+        for windows in [false, true] {
+            let then = |choice, exists| launch_action(Some(choice), exists, windows);
+            assert_eq!(then(true, true), LaunchAction::Refresh);
+            assert_eq!(then(true, false), LaunchAction::Nothing);
+            assert_eq!(then(false, true), LaunchAction::Nothing);
+            assert_eq!(then(false, false), LaunchAction::Nothing);
+        }
+    }
+
+    #[test]
+    fn on_windows_it_waits_for_the_user() {
+        assert_eq!(launch_action(None, false, true), LaunchAction::Nothing);
+        assert_eq!(launch_action(None, true, true), LaunchAction::Nothing);
     }
 
     #[test]

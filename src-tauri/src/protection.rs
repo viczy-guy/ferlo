@@ -283,7 +283,6 @@ mod tests {
             files: entries(),
             commands: entries(),
             write: Vec::new(),
-            instructions: String::new(),
             applies: vec![core::Target::All],
         }));
         let long = long.checked().unwrap();
