@@ -164,6 +164,8 @@ export const opensFound = (step: TalkStep): boolean => step.do === "open_note" |
 /** One turn: what you said and what Ferlo answered. */
 export interface Heard {
   me: string;
+  /** The part of `me` you wrote yourself: what you pasted is not yours to ask with. */
+  typed: string;
   /** What was attached to it (23/12). */
   files: Attached[];
   /** `null` while the model thinks. */
@@ -232,18 +234,18 @@ export function drop(turn: Heard): void {
 }
 
 /** Handled here: `true`; `false` only for the caller's old path, unused since work is asked first (21/12). */
-export async function hear(prompt: string, actions: TalkActions, aiOff = false, files: Attached[] = []): Promise<boolean> {
+export async function hear(prompt: string, actions: TalkActions, aiOff = false, files: Attached[] = [], typed = ""): Promise<boolean> {
   // The conversation it was said in, whichever is opened while it is read.
   const owner = state.chat;
-  return busy(owner, () => hearIn(owner, prompt, actions, aiOff, files));
+  return busy(owner, () => hearIn(owner, prompt, actions, aiOff, files, typed));
 }
 
-async function hearIn(owner: Talk, prompt: string, actions: TalkActions, aiOff: boolean, files: Attached[]): Promise<boolean> {
+async function hearIn(owner: Talk, prompt: string, actions: TalkActions, aiOff: boolean, files: Attached[], typed: string): Promise<boolean> {
   const before = owner.turns.slice(-HISTORY).map(turnOf);
   // With files, only the model can tell what is asked.
   const intent = files.length > 0 ? { kind: "question" as const } : await api.talkRead(prompt, nowHere(), before.length > 0).catch(() => null);
   const noAi = t("talk.noAi");
-  const now: Heard = { me: prompt, files, said: null, tag: noAi, work: false, task: null, owner };
+  const now: Heard = { me: prompt, typed, files, said: null, tag: noAi, work: false, task: null, owner };
   const set = (part: Partial<Heard>): void => {
     Object.assign(now, part);
   };

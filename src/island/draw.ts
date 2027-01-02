@@ -1,7 +1,6 @@
 import { api, type RequestsView, type Snapshot, type Watched } from "../shared/ipc";
 import { hears, playSound } from "../shared/sounds";
 import { onBeat } from "./beat";
-import { askComposing } from "./box/ask";
 import { agentsPage, guideIcon, guideOf, isTaken } from "./agents/agents";
 import { agentWords, cardsOutOfSight, pruneSelections } from "./cards/cards";
 import { byStart, sessionKey } from "./notch";
@@ -94,7 +93,7 @@ export const pointer = watchPress(root, window, render);
 
 export function render(): void {
   // A character being composed in the box or a notice's field: the island is drawn once it is done.
-  if (askComposing() || fieldComposing()) return;
+  if (fieldComposing()) return;
   // The sidebar's line being dragged: the island is drawn once it is let go.
   if (sideDragging()) return;
   // Nor under your click: the button you press would go before you let it go (#305).

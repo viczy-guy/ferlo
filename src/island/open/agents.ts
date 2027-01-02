@@ -1,13 +1,12 @@
 import { button, el } from "../../shared/dom";
 import { api, type PendingApproval, type SessionView } from "../../shared/ipc";
 import { t } from "../../shared/i18n";
-import { askBox, askHolds, asking as askOpen } from "../box/ask";
 import { isTaken, type Kit } from "../agents/agents";
 import { agentWords, approvalCard, questionCard, savedNote, stateLabel } from "../cards/cards";
 import { agentColor, agentIcon, agentKnown, agentName, byUrgency, sessionKey } from "../notch";
 import { botFrame, critter, type CritterState, critterState, guideKind } from "../critter/critter";
 import { noticeBox } from "../notices/boxes";
-import { askJira, MAX_ASK as MAX_JIRA_ASK, jiraBusy, jiraPuck, jiraWaits } from "../jira/jira";
+import { askJira, MAX_ASK as MAX_JIRA_ASK, jiraBusy, jiraWaits } from "../jira/jira";
 import { face } from "../jira/face";
 import { botRow } from "../jira/live";
 import { historyItems, historyOpen, historyShown, keepFocus } from "../history/history";
@@ -15,13 +14,13 @@ import { agentsList, talkBox } from "../agents/page";
 import { allItems, agentsView, type Live, openWaiting, viewSwitch } from "../history/list";
 import { dropField, fieldText, textField } from "../notices/field";
 import { settingsAt } from "../settings/settings";
-import { pendingRecords, pendingRow, requestsView } from "../conversations/conversations";
+import { pendingRecords, pendingRow } from "../conversations/conversations";
 import { notesBotOn } from "../notes/notes";
 import { isle, unseen, requestNotices } from "../state";
 import { toneOf } from "../mode";
 import { boxActions, jiraActions } from "../actions";
 import { render } from "../draw";
-import { cardFirst, justSession, acknowledgeSession, showBox, goToJira, pick, openConversation, openOn } from "../go";
+import { cardFirst, justSession, acknowledgeSession, goToJira, pick, openConversation, openOn } from "../go";
 import { isLit, toast } from "../toast";
 import { chatName, chatNumber } from "../closed/floats";
 import { sessionLabel } from "../closed/small";
@@ -69,7 +68,7 @@ export function agentItems(count: number, inChat: HTMLElement[]): HTMLElement[] 
   });
   const live = liveNow();
   // A conversation opened: its history, in place of the list ("‹ Agentes" goes back).
-  openWaiting(render, askOpen());
+  openWaiting(render);
   if (historyOpen()) {
     const items = historyItems(live, dismissReview, render);
     // After what it said, before your reply.
@@ -77,8 +76,8 @@ export function agentItems(count: number, inChat: HTMLElement[]): HTMLElement[] 
     return items;
   }
   const kit = agentsKit();
-  if (agentsView() === "all") return [...boxHeld(), talkBox(kit, null), viewSwitch(count, render), ...pending, ...allItems(live, render, just)];
-  const top = [...boxHeld(), talkBox(kit, null), viewSwitch(count, render), ...pending];
+  if (agentsView() === "all") return [talkBox(kit, null), viewSwitch(count, render), ...pending, ...allItems(live, render, just)];
+  const top = [talkBox(kit, null), viewSwitch(count, render), ...pending];
   // Failed, and its conversation is over: it has no row, only what it had to say.
   const here = new Set(isle.snapshot.sessions.map(sessionKey));
   top.push(...[...unseen.values()].filter((n) => n.tone === "red" && !here.has(n.key)).map((n) => noticeBox(n, boxActions, isLit(n.key))));
@@ -105,7 +104,6 @@ export function agentsKit(): Kit {
     // Its words change in place (#316): the click takes the session as it is then.
     seen: (session) => acknowledgeSession(isle.snapshot.sessions.find((s) => sessionKey(s) === sessionKey(session)) ?? session),
     folders: sessionFolders(),
-    box: showBox,
     jira: {
       face: (size) => botFrame(face(size, bot ? "thinks" : undefined), jiraLook(), size, seedOf("jira")),
       talk: () => guideLine("jira", t("talk.ask", t("tabs.jira")), t("talk.label", t("tabs.jira")), MAX_JIRA_ASK, () => void talkToJira()),
@@ -186,12 +184,6 @@ export function sessionCritter(session: SessionView, chat: number, color = agent
   return node;
 }
 
-/** The box, with the folders the agents at work are in to pick from. */
-function box(): HTMLElement {
-  return askBox(requestsView(), sessionFolders(), [jiraPuck(goToJira)]);
-}
-/** Agents' box only while it holds something (19/12): each guide has its own line. */
-const boxHeld = (): HTMLElement[] => (askHolds() ? [box()] : []);
 
 /** Stop on a request: one waiting leaves the queue; one running ends. */
 function stopRequest(id: string): void {

@@ -173,15 +173,6 @@ export const jiraCardId = (item: JiraItem): string => `jira ${item.id}`;
 /** What its line says: the same, nothing to draw again. */
 export const jiraKey = (item: JiraItem): string => `${jiraCardId(item)} ${item.state}`;
 
-/** Its face among who answers in Agents' box: its name with the pointer on it, its section on a click. */
-export function jiraPuck(go: () => void): HTMLButtonElement {
-  const node = button("ask-puck ask-bot", "", go);
-  node.dataset.who = "jira";
-  node.append(face(20, jiraBusy() ? "thinks" : undefined));
-  node.setAttribute("aria-label", t("tabs.jira"));
-  return node;
-}
-
 /** A change that waits, or an answer that came, as a line: the pill's, the peek's and Home's. */
 export function jiraLine(item: JiraItem): HTMLElement[] {
   const sign = el("span", "say-sign");

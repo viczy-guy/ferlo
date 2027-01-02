@@ -489,7 +489,7 @@ export const more = {
   "talk.inClean": "Open Cleanup",
   "talk.keepNote": "Keep the note",
   "talk.agentSent": "Sent to the agent.",
-  "talk.agentKept": "It stayed in the agent's box for you to send.",
+  "talk.agentKept": "It did not go: the agent's box says why.",
   "talk.agentAsk": "This is work for an agent. Shall I open a conversation with this?",
   "talk.making": "Doing it…",
   "talk.jiraOther": "The JiraBot is on another question right now. Shall I send yours as soon as it ends?",

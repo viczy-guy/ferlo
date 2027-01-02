@@ -67,7 +67,7 @@ export const talkActions: TalkActions = {
     openTask(id, taskActions);
     openOn("tasks");
   },
-  toAgent: (prompt, agent, files, typed) => toAgent(prompt, agent, undefined, files, typed),
+  toAgent: (prompt, agent, files, typed) => toAgent(prompt, agent, files, typed),
   jira: jiraActions,
   openBot: (conv) => {
     openBotChat(conv);

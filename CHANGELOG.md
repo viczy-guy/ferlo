@@ -14,6 +14,9 @@ follows [Semantic Versioning](https://semver.org).
 
 ### Changed
 
+- **A message that did not go stays where you wrote it, with why right under it:** a
+  folder to pick or to trust, an agent not found. It no longer jumps to another box.
+  The field to start a conversation grows with what you write.
 - **On macOS, Ferlo now comes as a `.pkg`** instead of the `.dmg`. Installing
   asks for an administrator's password, and so may the updates of a Ferlo installed
   that way. One already installed on Apple Silicon keeps updating

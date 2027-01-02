@@ -26,6 +26,11 @@ export function setTalkMenu(menu: TalkMenu | null): void {
   talkMenu = menu;
   rerender();
 }
+/** Something picked in its menu: why a message did not go was for what was picked before. */
+export function talkPicked(): void {
+  state.held.clear();
+  setTalkMenu(null);
+}
 
 /** The model one of your agents has of its own, in words (23/12); `null`, it goes with the box's pick. */
 export function ownModel(view: RequestsView | null, agent: RequestAgent, guide: Guide | undefined): string | null {
@@ -45,7 +50,6 @@ export function talkChips(view: RequestsView | null, sessionFolders: string[], a
   const folders = foldersOf(view, sessionFolders);
   seed(view, folders);
   const line = el("div", "talk-chips");
-  const close = (): void => setTalkMenu(null);
   const chip = (menu: TalkMenu, word: string, value: string, drop: () => HTMLElement): HTMLElement => {
     const wrap = el("span", "talk-pick");
     const press = button(`talk-chip${talkMenu === menu ? " on" : ""}`, word ? `${word}: ` : "", () => setTalkMenu(talkMenu === menu ? null : menu));
@@ -62,18 +66,18 @@ export function talkChips(view: RequestsView | null, sessionFolders: string[], a
   };
   if (who) line.append(chip("who", "", who.name, who.menu));
   const where = state.folder;
-  line.append(chip("folder", t("ask.folderWord"), where ? (where.split(/[\\/]/).filter(Boolean).at(-1) ?? where) : t("ask.folderPick"), () => folderMenu(folders, close)));
+  line.append(chip("folder", t("ask.folderWord"), where ? (where.split(/[\\/]/).filter(Boolean).at(-1) ?? where) : t("ask.folderPick"), () => folderMenu(folders, talkPicked)));
   const chosen = chosenModel(view, agent);
   const own = ownModel(view, agent, guide);
   if (own) line.append(ownChip(own));
-  else line.append(chip("model", t("ask.model.title"), modelName(chosen, false), () => modelMenu(view, agent, close)));
+  else line.append(chip("model", t("ask.model.title"), modelName(chosen, false), () => modelMenu(view, agent, talkPicked)));
   if (!own && chosen.efforts.length > 0) {
     const effort = effortFor(chosen, agent);
-    line.append(chip("effort", t("ask.effort"), effort ? effortName(effort) : t("ask.effort.default"), () => effortMenu(chosen, agent, close)));
+    line.append(chip("effort", t("ask.effort"), effort ? effortName(effort) : t("ask.effort.default"), () => effortMenu(chosen, agent, talkPicked)));
   }
   const mode = state.modes[agent];
   if (guide?.read_only) line.append(ownChip(t("ag.readOnly")));
-  else if (mode !== modesOf(view, agent)[0]) line.append(chip("mode", t("ask.mode.title"), t(`ask.mode.${mode}`), () => modeMenu(view, agent, close)));
+  else if (mode !== modesOf(view, agent)[0]) line.append(chip("mode", t("ask.mode.title"), t(`ask.mode.${mode}`), () => modeMenu(view, agent, talkPicked)));
   return line;
 }
 
@@ -131,16 +135,6 @@ export function option(menu: Menu, word: string, value: string, open: string | n
   return node;
 }
 
-export function toggleMenu(menu: Menu): void {
-  state.menu = state.menu === menu ? null : menu;
-  rerender();
-}
-
-export function closeMenu(): void {
-  state.menu = null;
-  rerender();
-}
-
 export const modeAbout = (agent: RequestAgent, mode: RequestMode): string =>
   agent === "codex" && mode !== "manual" ? t(`ask.mode.codex.${mode}.about`) : t(`ask.mode.${mode}.about`);
 
@@ -188,7 +182,7 @@ function modeGlyph(mode: RequestMode): SVGSVGElement {
   return svg;
 }
 
-export function folderMenu(folders: string[], done: () => void = closeMenu): HTMLElement {
+export function folderMenu(folders: string[], done: () => void): HTMLElement {
   const menu = el("div", "ask-menu");
   for (const folder of folders.slice(0, 8)) {
     const item = button(`ask-item${folder === state.folder ? " on" : ""}`, shortFolder(folder), () => {
@@ -204,8 +198,6 @@ export function folderMenu(folders: string[], done: () => void = closeMenu): HTM
       if (folder) state.folder = folder;
     }).catch(() => { /* Cancelled, or no picker: the folder stays. */ }).finally(() => {
       state.picking = false;
-      // The picker took the keyboard: the box takes it back, still open.
-      if (state.open) state.wantKeys = true;
       done();
     });
   }));

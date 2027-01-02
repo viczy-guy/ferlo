@@ -1,6 +1,8 @@
 import { api, type RequestAgent, type Attached } from "../../shared/ipc";
 import { fromRust, t } from "../../shared/i18n";
+import { ANY, waitInBox } from "../agents/page";
 import { askNow } from "../box/ask";
+import { emptied, typedIn } from "../box/typed";
 import { shownAccounts } from "../github/github";
 import { musicFacts } from "../music/music";
 import { isNewSection } from "../catalog/catalog";
@@ -82,35 +84,33 @@ export async function talk(): Promise<void> {
   talking = true;
   render();
   // A reminder, the music, a question: Ferlo's own, under the line; work is asked first (21/12), sent only on a click.
-  const handled = await hear(prompt, talkActions, isle.talkModel === "none", files).catch(() => false);
+  const handled = await hear(prompt, talkActions, isle.talkModel === "none", files, typedIn("talk", words)).catch(() => false);
   talking = false;
   if (handled) {
     attachSent("talk", files);
-    if (fieldText("talk").trim() === words) dropField("talk");
+    if (fieldText("talk").trim() === words) {
+      dropField("talk");
+      emptied("talk");
+    }
   }
   render();
 }
 
-/** Work for an agent: the box sends it, as it would. `field`, the line it came from. */
-/** `true` once it went to the agent. */
-export async function toAgent(prompt: string, agent?: RequestAgent, field?: string, files: Attached[] = [], typed = ""): Promise<boolean> {
+/** Work for an agent: `true` once it went; else it waits in Agents' box, with why. */
+export async function toAgent(prompt: string, agent: RequestAgent, files: Attached[] = [], typed = ""): Promise<boolean> {
   if (talking) return false;
   talking = true;
   const turn = ++isle.talkTurn;
   render();
-  const went = await askNow(prompt, requestsView(), sessionFolders(), agent, files, typed).finally(() => {
+  const went = await askNow(ANY, prompt, requestsView(), sessionFolders(), agent, files, typed).finally(() => {
     talking = false;
   });
-  // What you wrote meanwhile stays for the next one; so does what the box could not take.
-  if (field && went !== "kept" && fieldText(field).trim() === prompt) dropField(field);
+  if (!went) waitInBox({ agent, prompt, typed, files });
   // A click elsewhere meanwhile: the island stays folded and the keys where they went (ADR 0006); the box keeps it for later.
-  if (turn !== isle.talkTurn || went === "kept") {
-    render();
-    return went === "sent";
-  }
-  if (went === "sent") openOn("agents");
+  if (turn !== isle.talkTurn) render();
+  else if (went) openOn("agents");
   else showBox();
-  return went === "sent";
+  return went;
 }
 
 /** The folders the agents at work are in: the box offers them. */

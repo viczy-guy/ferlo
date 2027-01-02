@@ -1,14 +1,23 @@
-import { attached, attachError, attachFits, attachPut, attachReady, attachSent, withFiles } from "../attach/attach";
+import { attachError } from "../attach/attach";
+import { button, el } from "../../shared/dom";
 import { t } from "../../shared/i18n";
 import { api, type RequestAgent, type RequestsView, type Attached } from "../../shared/ipc";
 import { agentName } from "../notch";
-import { emptied, putIn, typedIn, wroteIt } from "./typed";
-import { closeAsk, foldersOf, MAX_PROMPT, openAsk, type Pending, rerender, seed, sent, state } from "./ask";
-import { BOX } from "./field";
-import { chosenModel, effortFor, ultracodeOn } from "./menus";
+import { wroteIt } from "./typed";
+import { foldersOf, seed, sent, state } from "./ask";
+import { choicesFor } from "./menus";
 
-/** What Rust answers when a request does not start, worded for you (the box's, or a reply's to `who`, #263); anything else is the CLI's own. */
-export function errorText(code: string, who: RequestAgent = state.who): string {
+/** What Rust answers for a folder Ferlo has not worked in yet (ADR 0006); the folder comes after it. */
+const UNTRUSTED = "untrusted:";
+
+/** A folder to trust before the message goes, asked where the message waits. */
+export interface Asked {
+  folder: string;
+  trusting: boolean;
+}
+
+/** What Rust answers when a request does not start, worded for you (a message to `who`); anything else is the CLI's own. */
+export function errorText(code: string, who: RequestAgent): string {
   switch (code) {
     case "missing-agent":
       return t("ask.err.missing", agentName(who));
@@ -26,6 +35,8 @@ export function errorText(code: string, who: RequestAgent = state.who): string {
       return t("ask.err.folderMoved");
     case "chat-busy":
       return t("ask.err.chatBusy");
+    case "box-full":
+      return t("ask.err.boxFull");
     case "queue-full":
       return t("ag.queueFull");
     default:
@@ -34,84 +45,78 @@ export function errorText(code: string, who: RequestAgent = state.who): string {
 }
 
 /**
- * Talk to the agent from the peek or under its guide (19/12): what you wrote goes alone, as the
- * box sends it, to its agent, in its folder, with its model ("sent"). Not
- * sent, the box holds it above what it had, open on why: no folder, a folder
- * to trust, an error ("boxed"); too long for the box with it, the peek keeps it ("kept").
+ * Starts a conversation with what you wrote in the field `key` (19/12), in
+ * the folder and with the choices picked. Not sent, it waits in that field,
+ * with why under it (`heldNode`).
  */
-export async function askNow(prompt: string, view: RequestsView | null, sessionFolders: string[], agent?: RequestAgent, files: Attached[] = [], typed = ""): Promise<"sent" | "boxed" | "kept"> {
-  state.lastView = view;
+export async function askNow(key: string, prompt: string, view: RequestsView | null, sessionFolders: string[], agent: RequestAgent, files: Attached[] = [], typed = ""): Promise<boolean> {
   seed(view, foldersOf(view, sessionFolders));
-  const who = agent ?? state.who;
-  const asked = state.trust;
-  if (state.folder && (await send(pendingOf(prompt, typed, state.folder, who, files)))) return "sent";
-  // The box holds another agent's words, or would be too long with them: the line keeps it.
-  const kept = state.draft.trim() ? `${prompt}\n\n${state.draft}` : prompt;
-  if (kept.length > MAX_PROMPT || !attachFits(BOX, files) || (who !== state.who && (state.draft.trim() || attached(BOX).length > 0))) return "kept";
-  const why = state.folder ? state.error : "no-folder";
-  // Only this one's folder to trust: one asked before was for other words.
-  const trust = state.trust === asked ? null : state.trust;
-  // Under a guide in Agents: that guide answers it, in the box.
-  state.who = who;
-  if (agent) state.chosen = true;
-  openAsk();
-  state.draft = kept;
-  putIn(BOX, prompt, typed);
-  if (state.area) state.area.value = kept;
-  state.focus = { start: prompt.length, end: prompt.length };
-  state.error = why;
-  state.trust = trust;
-  attachPut(BOX, files);
-  return "boxed";
-}
-
-/** Your Enter: the request goes, or the box says why not. */
-export async function submit(): Promise<void> {
-  if (state.sending) return;
-  const prompt = withFiles(BOX, state.draft);
-  if (!prompt || !attachReady(BOX, () => void submit())) return;
+  state.held.delete(key);
   if (!state.folder) {
-    state.error = "no-folder";
-    rerender();
-    return;
+    hold(key, agent, "no-folder");
+    return false;
   }
-  await send(pendingOf(prompt, typedIn(BOX, state.draft), state.folder, state.who, attached(BOX)));
-}
-
-/** A request with the box's choices: its agent, model, mode and effort. */
-function pendingOf(prompt: string, typed: string, folder: string, agent: RequestAgent, files: Attached[]): Pending {
-  const model = chosenModel(state.lastView, agent);
-  return { agent, model: model.id, mode: state.modes[agent], effort: effortFor(model, agent), ultracode: ultracodeOn(state.lastView, agent), folder, prompt, typed, resume: null, files };
-}
-
-/** One request, exactly as it was sent; true once it went. */
-export async function send(pending: Pending): Promise<boolean> {
-  if (state.sending) return false;
-  state.sending = true;
-  state.error = null;
-  rerender();
   try {
-    const id = await api.requestsStart(pending);
-    wroteIt(id, pending.typed);
-    attachSent(BOX, pending.files);
-    // What you wrote since, if anything, stays; so does what was there before a message from the peek put above it.
-    const kept = state.draft.trim() === pending.prompt ? "" : state.draft.startsWith(`${pending.prompt}\n\n`) ? state.draft.slice(pending.prompt.length + 2) : null;
-    if (kept !== null) {
-      state.draft = kept;
-      if (!kept) emptied(BOX);
-      if (state.area) state.area.value = kept;
-    }
-    state.sending = false;
-    closeAsk();
+    const id = await api.requestsStart({ agent, ...choicesFor(view, agent), folder: state.folder, prompt, typed, resume: null, files });
+    wroteIt(id, typed, files);
     sent(id);
-    rerender();
     return true;
-  } catch (error) {
-    state.sending = false;
-    const code = typeof error === "string" ? error : String(error);
-    if (code.startsWith("untrusted:")) state.trust = { ...pending, folder: code.slice("untrusted:".length) };
-    else state.error = code;
+  } catch (failure) {
+    hold(key, agent, typeof failure === "string" ? failure : String(failure));
+    return false;
   }
-  rerender();
-  return false;
+}
+
+/** The message in the field `key` did not go: `why`, a code of Rust's or words. */
+export function hold(key: string, agent: RequestAgent, why: string): void {
+  const asks = why.startsWith(UNTRUSTED) ? { folder: why.slice(UNTRUSTED.length), trusting: false } : null;
+  state.held.set(key, { agent, why: asks ? null : why, asks });
+}
+
+/** Writing in the field again: why it did not go is over (true: it was shown). A folder to trust still waits. */
+export function heldOver(key: string): boolean {
+  return state.held.get(key)?.asks === null && state.held.delete(key);
+}
+
+/** Your "Trust and send" is on its way: what it sends changes no more. */
+export const trusting = (key: string): boolean => state.held.get(key)?.asks?.trusting === true;
+
+/** Under the field `key`, why its message did not go, or its folder to trust: `go` sends it again once trusted. */
+export function heldNode(key: string, go: () => void, redraw: () => void): HTMLElement[] {
+  const held = state.held.get(key);
+  if (!held) return [];
+  if (!held.asks) return [el("div", "ask-error", errorText(held.why ?? "", held.agent))];
+  return [trustBox(held.asks, (answer) => {
+    // Another message since: this answer is for nothing now.
+    if (state.held.get(key) !== held) return;
+    state.held.delete(key);
+    if (answer === "trusted") go();
+    else if (answer !== "no") hold(key, held.agent, answer);
+  }, redraw)];
+}
+
+/** "Trust this folder?": once per folder, and it says what trusting means. `answer`: "trusted", "no", or why it could not. */
+export function trustBox(asked: Asked, answer: (said: string) => void, redraw: () => void): HTMLElement {
+  const box = el("div", "ask-trust");
+  box.append(el("b", undefined, t("ask.trust.title")), el("code", "ask-path", asked.folder), el("p", undefined, t("ask.trust.text")));
+  const actions = el("div", "actions");
+  const yes = button("btn-allow", t("ask.trust.yes"), () => {
+    if (asked.trusting) return;
+    asked.trusting = true;
+    redraw();
+    api.requestsTrust(asked.folder).then(
+      (resolved) => answer(resolved === asked.folder ? "trusted" : "invalid"),
+      (error: unknown) => answer(error === "folder-changed" ? "folder-moved" : "invalid"),
+    ).finally(() => {
+      asked.trusting = false;
+      redraw();
+    });
+  });
+  yes.disabled = asked.trusting;
+  actions.append(yes, button("btn-neutral", t("ask.trust.no"), () => {
+    answer("no");
+    redraw();
+  }));
+  box.append(actions);
+  return box;
 }

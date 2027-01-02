@@ -2,7 +2,6 @@ import { button, el } from "../../shared/dom";
 import { MASCOT_SIZE, NOTICE_SWITCH, type Watched } from "../../shared/ipc";
 import { t } from "../../shared/i18n";
 import { atlantisAbout, atlantisCard } from "../atlantis/atlantis";
-import { askDrawn } from "../box/ask";
 import { agentsBox, agentsFolded, foldAgents, isTaken, pageItems } from "../agents/agents";
 import { cardLine } from "../cards/cards";
 import { shownAccounts } from "../github/github";
@@ -149,7 +148,6 @@ export function drawOpen(shown: Section, waiting: Waiting): void {
     for (const card of root.querySelectorAll<HTMLElement>(".atl-card")) if (card.dataset.url === isle.focus) card.scrollIntoView({ block: "nearest" });
   }
   setClock(!isle.away && root.querySelector("[data-since]") !== null);
-  askDrawn();
   fieldsDrawn();
   historyDrawn();
   // Answer from Home: once its history shows the reply box, the keys go there, after the history's own "‹ All".

@@ -130,7 +130,7 @@ export function newChat(): void {
 /** A conversation as kept: its turns in words. */
 function talkOf(kept: TalkChat): Talk {
   const talk: Talk = { id: kept.id, turns: [], sent: "", saved: "", gone: false, busy: 0 };
-  talk.turns = kept.turns.map((turn) => ({ me: turn.me, files: turn.files ?? [], said: turn.said, tag: "", work: false, task: null, did: turn.did, owner: talk }));
+  talk.turns = kept.turns.map((turn) => ({ me: turn.me, typed: "", files: turn.files ?? [], said: turn.said, tag: "", work: false, task: null, did: turn.did, owner: talk }));
   talk.sent = talk.saved = JSON.stringify(talk.turns.map(turnOf));
   return talk;
 }

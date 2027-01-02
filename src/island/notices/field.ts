@@ -33,6 +33,8 @@ interface Field {
 }
 
 const fields = new Map<string, Field>();
+/** Put in a field not drawn yet: it begins with it. */
+const early = new Map<string, string>();
 let composing = false;
 let redraw = (): void => undefined;
 
@@ -50,7 +52,7 @@ export function setFieldHooks(rerender: () => void): void {
 export const fieldComposing = (): boolean => composing;
 
 /** What is written in the field for `key`. */
-export const fieldText = (key: string): string => fields.get(key)?.node.value ?? "";
+export const fieldText = (key: string): string => fields.get(key)?.node.value ?? early.get(key) ?? "";
 
 /** The field for `key`, as it was left; `focus` puts the keys in it once drawn (your click opened it). */
 export function textField(key: string, options: FieldOptions, focus = false): HTMLTextAreaElement | HTMLInputElement {
@@ -64,7 +66,7 @@ export function textField(key: string, options: FieldOptions, focus = false): HT
       node.className = "box-field";
       node.rows = 3;
     }
-    node.value = options.value ?? "";
+    node.value = early.get(key) ?? options.value ?? "";
     // Either one, to its events: an element.
     const events: HTMLElement = node;
     const made: Field = { node, options, caret: null };
@@ -111,6 +113,7 @@ export function textField(key: string, options: FieldOptions, focus = false): HT
     });
     fields.set(key, made);
     field = made;
+    early.delete(key);
   }
   field.options = options;
   field.node.placeholder = options.placeholder;
@@ -128,8 +131,16 @@ export function fillField(key: string, text: string, caret: number): void {
   field.caret = { start: caret, end: caret };
 }
 
+/** The field's text, drawn already or not; the keys stay where they are. */
+export function putField(key: string, text: string): void {
+  const field = fields.get(key);
+  if (field) field.node.value = text;
+  else early.set(key, text);
+}
+
 /** Sent, or the box went for good: what was written goes. */
 export function dropField(key: string): void {
+  early.delete(key);
   const field = fields.get(key);
   if (!field) return;
   fields.delete(key);

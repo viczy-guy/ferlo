@@ -127,8 +127,8 @@ export function openListed(conversation: Named | null): void {
 }
 
 /** Before All draws: the history a notice waits for opens once listed; one a reading since did not find is let go, and All shows. Gone on meanwhile (another history, the box): it waits no more. */
-export function openWaiting(redraw: () => void, boxOpen: boolean): void {
-  if (waiting && (boxOpen || historyOpen())) waiting = null;
+export function openWaiting(redraw: () => void): void {
+  if (waiting && historyOpen()) waiting = null;
   if (!waiting || !listed) return;
   const { agent, id, at } = waiting;
   const found = listed.find((c) => c.agent === agent && c.id === id);

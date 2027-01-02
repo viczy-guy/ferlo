@@ -12,7 +12,7 @@ import { attached, attaches, attachReady, attachSent, withFiles } from "../attac
 import { button, el } from "../../shared/dom";
 import { t } from "../../shared/i18n";
 import { api, type ConversationListed, type Guide, type RequestAgent, type RequestChat, type RequestsView, type SessionView, type Attached } from "../../shared/ipc";
-import { choicesFor, errorText, type Menu, replyOptions, reviewerBadge, shortFolder, useMode } from "../box/ask";
+import { type Asked, choicesFor, errorText, type Menu, replyOptions, reviewerBadge, shortFolder, trustBox, useMode } from "../box/ask";
 import { guideOn } from "../agents/agents";
 import { chatOf, chatRecords, failureText, fixText, requestsView, reviewBlock } from "../conversations/conversations";
 import { emptied, putIn, typedIn, wroteIt } from "../box/typed";
@@ -47,8 +47,8 @@ const queues = new Map<string, { chat: string; session: string; waiting: Queued[
 let mention: { key: string; files: string[] | null } | null = null;
 /** Your helpers' names, for "@" (21/12): read once, when it first opens. */
 let helpers: string[] | null = null;
-/** A folder to trust before the message goes, by the reply's key: asked here, as the box asks. */
-let trust: { key: string; folder: string; trusting: boolean } | null = null;
+/** A folder to trust before the message goes, by the reply's key. */
+let trust: (Asked & { key: string }) | null = null;
 /** One begun elsewhere, its first message from here sent: its request, by "agent id", until the log names its conversation. */
 const begun = new Map<string, string>();
 /** Written while one begun elsewhere runs there: each goes once it stopped, by the reply's key. */
@@ -278,51 +278,30 @@ function composer(where: Where, conversation: ConversationListed, say: Say, keep
   field.append(text, tools);
   node.append(field, ...options.menus);
   if (mention?.key === key) node.append(mentionMenu(folder, agent, key, redraw));
-  if (trust?.key === key) node.append(trustBox(trust, go, redraw));
+  const asked = trust;
+  if (asked?.key === key) node.append(trustBox(asked, (said) => trustSaid(asked, said, go, redraw), redraw));
   const error = errors.get(key);
   if (error) node.append(el("div", "ask-error", errorText(error, agent)));
   if (say.hint) node.append(say.hint);
   return node;
 }
 
-/** "Confiar nesta pasta?", as the box asks (ADR 0006): a folder Ferlo has not worked in yet. */
-function trustBox(asked: NonNullable<typeof trust>, go: () => void, redraw: () => void): HTMLElement {
-  const box = el("div", "ask-trust");
-  box.append(el("b", undefined, t("ask.trust.title")), el("code", "ask-path", asked.folder), el("p", undefined, t("ask.trust.text")));
-  const actions = el("div", "actions");
-  const yes = button("btn-allow", t("ask.trust.yes"), () => {
-    if (asked.trusting) return;
-    asked.trusting = true;
-    redraw();
-    api.requestsTrust(asked.folder).then((resolved) => {
-      if (trust !== asked) return;
-      trust = null;
-      if (resolved !== asked.folder) errors.set(asked.key, "invalid");
-      else {
-        // What waited for this folder goes too: the field is empty then, the line goes.
-        const waiting = outside.get(asked.key);
-        if (waiting && waiting.waiting.length > 0) {
-          waiting.stuck = false;
-          waiting.triedAt = 0;
-          outsideQueuesGo(lastSessions, redraw);
-        } else go();
-      }
-    }, (error: unknown) => {
-      if (trust !== asked) return;
-      trust = null;
-      errors.set(asked.key, error === "folder-changed" ? "folder-moved" : "invalid");
-    }).finally(() => {
-      asked.trusting = false;
-      redraw();
-    });
-  });
-  yes.disabled = asked.trusting;
-  actions.append(yes, button("btn-neutral", t("ask.trust.no"), () => {
-    trust = null;
-    redraw();
-  }));
-  box.append(actions);
-  return box;
+/** Its folder's answer: trusted, the message goes. */
+function trustSaid(asked: NonNullable<typeof trust>, said: string, go: () => void, redraw: () => void): void {
+  if (trust !== asked) return;
+  trust = null;
+  if (said === "no") return;
+  if (said !== "trusted") {
+    errors.set(asked.key, said);
+    return;
+  }
+  // What waited for this folder goes too: the field is empty then, the line goes.
+  const waiting = outside.get(asked.key);
+  if (waiting && waiting.waiting.length > 0) {
+    waiting.stuck = false;
+    waiting.triedAt = 0;
+    outsideQueuesGo(lastSessions, redraw);
+  } else go();
 }
 
 /**
@@ -519,7 +498,7 @@ async function start(agent: RequestAgent, folder: string, key: string, session: 
   began();
   try {
     const id = await api.requestsStart({ agent, ...choices, folder, prompt, typed, resume: session, files });
-    wroteIt(id, typed);
+    wroteIt(id, typed, files);
     return `req ${id}`;
   } catch (failure) {
     return typeof failure === "string" ? failure : String(failure);

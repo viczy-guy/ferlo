@@ -8,23 +8,23 @@
 
 import { button, el, shape } from "../../shared/dom";
 import { t } from "../../shared/i18n";
-import { api, type ConversationListed, type RequestAgent, type SessionView } from "../../shared/ipc";
-import { askChoice, askNow, pickedSay, setTalkMenu, talkChips } from "../box/ask";
+import { api, type Attached, type ConversationListed, type RequestAgent, type SessionView } from "../../shared/ipc";
+import { askChoice, askNow, heldNode, heldOver, hold, MAX_PROMPT, pickedSay, state as picks, talkChips, talkPicked, trusting } from "../box/ask";
 import { emptied, putIn, typedIn } from "../box/typed";
 import { requestsView } from "../conversations/conversations";
 import { type CritterState, guideState } from "../critter/critter";
 import { waited } from "../github/reviews";
-import { attached, attachError, attaches, attachReady, attachSent, withFiles } from "../attach/attach";
+import { attached, attachError, attaches, attachFits, attachPut, attachReady, attachSent, withFiles } from "../attach/attach";
 import { keepFocus } from "../history/history";
 import { listedOf } from "../history/list";
 import { agentName, sessionKey } from "../notch";
-import { dropField, fieldText, fillField, textField } from "../notices/field";
+import { dropField, fieldText, fillField, putField, textField } from "../notices/field";
 import { openBotChat } from "../notes/notes";
 import { securityCount, shieldGlyph } from "../security/security";
 import { guideIcon, guideIds, guideLead, guideOf, type Kit, myGuides, openPage } from "./agents";
 
-/** As the box's (`MAX_PROMPT_CHARS` in ferlo-core). */
-const MAX_PROMPT = 20_000;
+/** The field of the box over the lists. */
+export const ANY = "talk any";
 /** Lines shown per guide before "mostrar mais". */
 const SHOWN = 3;
 
@@ -47,24 +47,55 @@ function talkable(): { id: string; name: string }[] {
 const agentOf = (id: string): RequestAgent => myGuides().find((g) => g.id === id)?.base ?? (id === "codex" ? "codex" : "claude-code");
 const nameOf = (id: string): string => myGuides().find((g) => g.id === id)?.name ?? agentName(id);
 
+/** Who the box over the lists talks to: the one picked, else the last that answered. */
+const whoNow = (folders: string[]): string => (who && talkable().some((g) => g.id === who) ? who : askChoice(requestsView(), folders).who);
+
+/**
+ * A message that did not go from elsewhere (Ferlo's chat, a notice) waits in
+ * the box over the lists, above what you wrote there, with why. False when
+ * they do not fit together, or what is there is for another agent or folder:
+ * the box stays as it was and says so.
+ */
+export function waitInBox(message: { agent: RequestAgent; prompt: string; typed: string; files: Attached[]; folder?: string; why?: string }): boolean {
+  const { agent, prompt, files } = message;
+  const had = fieldText(ANY);
+  // Already there (a second click): left as it is.
+  const kept = had.includes(prompt) ? had : had.trim() ? `${prompt}\n\n${had}` : prompt;
+  const other = (had.trim() !== "" || attached(ANY).length > 0) && (whoNow([]) !== agent || (message.folder ?? picks.folder) !== picks.folder);
+  if (other || kept.length > MAX_PROMPT || !attachFits(ANY, files)) {
+    hold(ANY, agent, "box-full");
+    return false;
+  }
+  who = agent;
+  if (message.folder) picks.folder = message.folder;
+  putField(ANY, kept);
+  putIn(ANY, prompt, message.typed);
+  attachPut(ANY, files);
+  if (message.why) hold(ANY, agent, message.why);
+  return true;
+}
+
 /** The box to start a conversation (19/12): on the lists with who answers (`fixed` null), on a guide's page with that guide. */
 export function talkBox(kit: Kit, fixed: string | null): HTMLElement {
   const view = requestsView();
-  const id = fixed ?? (who && talkable().some((g) => g.id === who) ? who : askChoice(view, kit.folders).who);
+  const id = fixed ?? whoNow(kit.folders);
   const name = nameOf(id);
-  const key = `talk ${fixed ?? "any"}`;
+  const key = fixed ? `talk ${fixed}` : ANY;
   const node = el("div", "ag-talk");
-  const go = (): void => void send(kit, key, id);
+  const go = (): void => void send(kit, key, fixed);
   const field = textField(key, {
     placeholder: t("talk.placeholder", name),
     label: t("talk.label", name),
     max: MAX_PROMPT,
-    line: true,
-    onInput: () => undefined,
+    enterSends: true,
+    onInput: () => {
+      if (heldOver(key)) kit.redraw();
+    },
     onSubmit: go,
     onEscape: () => field.blur(),
   });
-  field.readOnly = talking;
+  if (field instanceof HTMLTextAreaElement) field.rows = 1;
+  field.readOnly = talking || trusting(key);
   const box = el("div", "ag-talk-field");
   const files = attaches(field, key, (path) => {
     fillField(key, `${fieldText(key).trimEnd()} ${path}`.trim(), MAX_PROMPT);
@@ -74,7 +105,7 @@ export function talkBox(kit: Kit, fixed: string | null): HTMLElement {
   const whoChip = fixed ? null : { name, menu: () => whoMenu() };
   const row = el("div", "ag-talk-row");
   row.append(talkChips(view, kit.folders, agentOf(id), whoChip, myGuides().find((g) => g.id === id)), el("span", "ag-talk-hint", t("ag.talkHint")));
-  node.append(...files.strip, box, row);
+  node.append(...files.strip, box, ...heldNode(key, go, kit.redraw), row);
   return node;
 }
 
@@ -84,7 +115,7 @@ function whoMenu(): HTMLElement {
   for (const guide of talkable()) {
     const item = button(`ask-item${guide.id === now ? " on" : ""}`, guide.name, () => {
       who = guide.id;
-      setTalkMenu(null);
+      talkPicked();
     });
     item.setAttribute("aria-pressed", String(guide.id === now));
     menu.append(item);
@@ -92,32 +123,27 @@ function whoMenu(): HTMLElement {
   return menu;
 }
 
-/** What you wrote goes to the guide, in the box's folder and with its model; the conversation opens at once (main's hook). */
-async function send(kit: Kit, key: string, id: string): Promise<void> {
+/** What you wrote goes to the guide, in the folder and with the model picked; the conversation opens at once (main's hook). Not sent, it stays, with why under it. */
+async function send(kit: Kit, key: string, fixed: string | null): Promise<void> {
   const words = fieldText(key).trim();
   const prompt = withFiles(key, words);
-  if (!prompt || talking || !attachReady(key, () => void send(kit, key, id))) return;
+  if (!prompt || talking || !attachReady(key, () => void send(kit, key, fixed))) return;
+  const id = fixed ?? whoNow(kit.folders);
   const files = attached(key);
   talking = true;
   kit.redraw();
   const mine = myGuides().find((g) => g.id === id);
   // One of yours: its name and instructions open the message (20/12).
-  const went = await askNow(mine ? `${guideLead(mine)}${prompt}` : prompt, requestsView(), kit.folders, agentOf(id), files, typedIn(key, words)).finally(() => {
+  const went = await askNow(key, mine ? `${guideLead(mine)}${prompt}` : prompt, requestsView(), kit.folders, agentOf(id), files, typedIn(key, words)).finally(() => {
     talking = false;
   });
-  // What you wrote meanwhile stays for the next one; so does what the box could not take.
-  if (went !== "kept") {
+  // What you wrote meanwhile stays for the next one.
+  if (went) {
     attachSent(key, files);
     if (fieldText(key).trim() === words) {
       dropField(key);
       emptied(key);
     }
-  }
-  // Not sent (a folder to pick or to trust, an error): the box says why, over the list.
-  if (went === "boxed") {
-    openPage(null);
-    kit.box();
-    return;
   }
   kit.redraw();
 }

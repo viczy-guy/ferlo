@@ -40,8 +40,6 @@ export interface Kit {
   seen: (session: SessionView) => void;
   /** The folders the agents at work are in, for the talk box to offer. */
   folders: string[];
-  /** The box, over the list: a message it could not send says why there. */
-  box: () => void;
   jira: { face: (size: number) => HTMLElement; talk: () => HTMLElement; now: () => HTMLElement | null; open: () => void; runs: number; waits: number };
   /** What a conversation's critter shows: done or failed only until read. */
   look: (session: SessionView) => CritterState;

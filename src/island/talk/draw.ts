@@ -329,8 +329,8 @@ function saidNode(now: Heard, actions: TalkActions): HTMLElement {
   if (now.work) {
     const me = now.me;
     foot.append(
-      button("btn-neutral", t("talk.inCodex"), () => actions.toAgent(me, "codex", now.files, me)),
-      button("btn-allow", t("talk.inClaude"), () => actions.toAgent(me, "claude-code", now.files, me)),
+      button("btn-neutral", t("talk.inCodex"), () => actions.toAgent(me, "codex", now.files, now.typed)),
+      button("btn-allow", t("talk.inClaude"), () => actions.toAgent(me, "claude-code", now.files, now.typed)),
     );
   }
   const body = does?.kind === "task" ? [taskCard(does)]

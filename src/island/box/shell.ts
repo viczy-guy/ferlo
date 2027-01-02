@@ -41,16 +41,6 @@ export function shellOpened(): void {
   wantKeys = true;
 }
 
-/** A click on the terminal's own icon or button: the click that starts your shell, unless one runs. */
-export function openShell(): void {
-  if (!shellLive()) {
-    // A shell of your own now: the conversation it asked about is no longer.
-    waiting = null;
-    startTerminal(hooks.redraw);
-  }
-  hooks.open();
-}
-
 /**
  * "Continue" in a conversation's history (#262): the agent goes on with it
  * there. While a shell runs, the Terminal opens asking whether to end it:
