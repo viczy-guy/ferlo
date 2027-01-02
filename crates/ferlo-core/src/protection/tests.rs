@@ -1350,8 +1350,21 @@ fn a_blocked_command_is_logged_with_its_credential_masked() {
     assert!(!cut);
 }
 
+/// In folders of the system the tests run on: PowerShell is mostly Windows'.
 fn pwsh(line: &str) -> Vec<Kind> {
-    kinds_of("PowerShell", json!({ "command": line }))
+    let (project, home) = if cfg!(windows) {
+        (r"C:\work\app", r"C:\Users\me")
+    } else {
+        (PROJECT, HOME)
+    };
+    let call = Call {
+        tool: "PowerShell",
+        input: &json!({ "command": line }),
+        cwd: Some(project),
+        project: Some(project),
+    };
+    let found = shell::look(&call, Some(Path::new(home)));
+    found.kinds.into_iter().collect()
 }
 
 #[test]
