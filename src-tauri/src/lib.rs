@@ -519,6 +519,8 @@ pub fn run() {
             notes::bot::obsbot_undelete,
             notes::bot::obsbot_organize,
             notes::bot::obsbot_allow,
+            notes::bot::obsbot_accept,
+            notes::bot::obsbot_undo,
             notes::notes_pick_vault,
             notes::notes_forget_vault,
             notes::notes_set_obsidian,

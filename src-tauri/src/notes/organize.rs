@@ -8,6 +8,8 @@
 use std::path::{Path, PathBuf};
 
 use ferlo_core::notes::moves::{self, MoveAsk};
+use ferlo_core::notes::ops::Step;
+use ferlo_core::notes::undo::Undo;
 use ferlo_core::notes::{self as core, tags};
 use tauri::AppHandle;
 
@@ -117,11 +119,15 @@ pub(super) fn write_tags(app: &AppHandle, root: &Path, tagged: &[Tagged]) -> Res
         let mut done = Done::default();
         for one in tagged {
             match tag_one(&root, &hidden, &one.at.path, &one.tags, &one.stamp) {
-                Ok(()) => done.done += 1,
+                Ok(undo) => {
+                    done.done += 1;
+                    done.back.extend(undo);
+                }
                 Err(_) => done.left.push(one.at.clone()),
             }
         }
-        refresh(index)?;
+        // Done and told, whatever reading the vault again says.
+        let _ = refresh(index);
         Ok(done)
     })
 }
@@ -132,14 +138,21 @@ fn tag_one(
     path: &str,
     tags: &[String],
     stamp: &str,
-) -> Result<(), String> {
+) -> Result<Option<Undo>, String> {
     let file = real(root, hidden, path, false)?;
     let was = String::from_utf8(read_note(&file)?).map_err(|_| INVALID.to_owned())?;
     if core::stamp(was.as_bytes()) != stamp {
         return Err(CHANGED.into());
     }
     let text = tags::with_tags(&was, tags).ok_or(INVALID)?;
-    write_over(&file, &text, stamp)
+    write_over(&file, &text, stamp)?;
+    let step = Step::Over {
+        path: path.to_owned(),
+        stamp: stamp.to_owned(),
+        text,
+        diff: Vec::new(),
+    };
+    Ok(Undo::of(path, &[(&step, was)]))
 }
 
 /// The notes moved into `to`, made when missing; one that cannot (a note of
@@ -159,11 +172,14 @@ pub(super) fn move_notes(
         let mut done = Done::default();
         for note in notes {
             match move_one(&root, &hidden, &note.path, to) {
-                Ok(()) => done.done += 1,
+                Ok(undo) => {
+                    done.done += 1;
+                    done.back.extend(undo);
+                }
                 Err(_) => done.left.push(note.clone()),
             }
         }
-        refresh(index)?;
+        let _ = refresh(index);
         Ok(done)
     })
 }
@@ -190,11 +206,16 @@ pub(super) fn make_folder(root: &Path, hidden: &[String], folder: &str) -> Resul
     Ok(())
 }
 
-fn move_one(root: &Path, hidden: &[String], path: &str, to: &str) -> Result<(), String> {
+fn move_one(root: &Path, hidden: &[String], path: &str, to: &str) -> Result<Option<Undo>, String> {
     let from = real(root, hidden, path, false)?;
     let name = path.rsplit('/').next().unwrap_or(path);
-    let into = real(root, hidden, &format!("{to}/{name}"), true)?;
-    move_file(&from, &into)
+    let to = format!("{to}/{name}");
+    move_file(&from, &real(root, hidden, &to, true)?)?;
+    let step = Step::Rename {
+        path: path.to_owned(),
+        to,
+    };
+    Ok(Undo::of(path, &[(&step, String::new())]))
 }
 
 /// `from` renamed to `to` in one step the system refuses when a file is

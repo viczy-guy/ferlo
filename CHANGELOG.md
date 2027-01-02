@@ -11,6 +11,9 @@ follows [Semantic Versioning](https://semver.org).
 - **Ferlo as a Microsoft Store package** (#340): signed by Microsoft, updated by the
   Store, and off at login until you turn it on. On its first launch it brings the
   settings of the Ferlo from GitHub, which stays as it is. Not in the Store yet.
+- **Undo what the ObsidianBot changed:** under each change you allowed, **Undo** puts
+  the notes back as they were, even after Ferlo closes. A note you wrote in since
+  stays as it is, and Ferlo says which.
 
 ### Changed
 

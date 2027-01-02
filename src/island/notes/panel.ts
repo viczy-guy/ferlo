@@ -47,12 +47,12 @@ export function notePanel(actions: NoteActions): HTMLElement | null {
   if (state.problem) body.push(el("p", "ask-error", state.problem));
   if (change) {
     bar.append(el("span", "note-bar-words", t("obsbot.proposes")), button("btn-allow", t("obsbot.accept"), () => {
-      if (state.working) return;
-      state.working = true;
       const id = state.proposal;
+      if (state.working || id === null) return;
+      state.working = true;
       const from = state.vaultPath;
-      void api.notesSave(note.path, change.text, change.stamp).then((now) => {
-        if (id !== null) settled.add(id);
+      void api.obsbotAccept(id).then((now) => {
+        settled.add(id);
         if (state.vaultPath === from && state.open?.path === note.path) state.open = now;
         actions.toast(t("obsbot.accepted", note.title));
         void loadNotes();

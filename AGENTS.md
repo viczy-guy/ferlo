@@ -66,7 +66,8 @@ permissions and answer questions. Read `docs/SPEC.md` before changing behavior.
   moves, merges, splits and links notes and makes folders the same way,
   never over a file nor a note's text that changed since it was read,
   never the text of a note with a credential, and moves a note to delete
-  to the system's Trash.
+  to the system's Trash; its Desfazer (the user's decision of 02/01) takes
+  back what it did the same way, never over a file nor a text changed since.
   In a conversation's folder (the user's decisions of 25/12; ADR 0006, 15
   and 16), two more, only on the user's order and never an agent's: **Edit**
   (`src-tauri/src/project.rs`) saves the text file on screen by temp file +

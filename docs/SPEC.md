@@ -1082,6 +1082,16 @@ Ferlo's, the JiraBot's and the ObsidianBot's conversations (23/12).
 - **Not kept:** what waits for your Allow. After a restart that question
   says it was closed before you answered; ask it again. A vault or a folder
   hidden in Settings deletes the ObsidianBot's at once: they may quote it.
+- **What the ObsidianBot changed can be undone** (#346,
+  `ferlo_core::notes::undo`): under what you allowed, **Undo** puts the notes
+  back, after a restart too. Each goes back only in the same vault, while its
+  text is still what the bot left (one only moved goes back with what you
+  wrote since), and never over a file; the others stay, are named, and can be
+  tried again. A note it made goes to the system's Trash, a
+  folder it made stays. The text from before is kept in the conversation's
+  file, on this computer, and goes with the conversation; 2 MB in all, the
+  newest first. A note with a credential is never kept: one
+  the bot deleted comes back from the system's Trash.
 - **Attached** (`ferlo_core::attach`, `src-tauri/src/attach.rs`): pictures,
   PDFs and text, pasted, dropped on the chat or picked with **+**, in these
   chats and in Claude Code's and Codex's. 5 in a message, 10 MB each, 20 MB

@@ -53,23 +53,99 @@ pub(super) fn allow(app: &AppHandle, id: u64, paths: &[String]) -> Result<(), St
             Some(slot) if slot.is_none() => *slot = Some(Done::default()),
             _ => return Err(INVALID.into()),
         }
+        item.writing = true;
         work
     };
-    let done = match &work {
+    let mut done = match &work {
         Work::Tags(root, tagged) => super::organize::write_tags(app, root, tagged),
         Work::Move(root, notes, to) => super::organize::move_notes(app, root, notes, to),
         Work::Ops(root, ops) => super::ops::apply(app, root, ops),
     };
     {
         let mut inner = state.lock();
-        if let Some(slot) = inner
+        if let Some(item) = inner.items.iter_mut().find(|i| i.id == id) {
+            item.writing = false;
+            if let Ok(done) = &mut done {
+                let (Work::Tags(root, _) | Work::Move(root, ..) | Work::Ops(root, _)) = &work;
+                item.back = TakeBack::new(root, std::mem::take(&mut done.back));
+            }
+            if let Some(slot) = item.done() {
+                // Not done at all: Permitir can be clicked again.
+                *slot = done.as_ref().ok().cloned();
+            }
+        }
+        inner.fit();
+    }
+    emit(app);
+    done.map(|_| ())
+}
+
+pub(super) fn accept(app: &AppHandle, id: u64) -> Result<super::super::NoteView, String> {
+    let state = app.state::<BotState>();
+    let change = {
+        let mut inner = state.lock();
+        let item = inner
             .items
             .iter_mut()
-            .find(|i| i.id == id)
-            .and_then(BotItem::done)
-        {
-            // Not done at all: Permitir can be clicked again.
-            *slot = done.as_ref().ok().cloned();
+            .find(|i| i.id == id && !i.writing)
+            .ok_or(INVALID)?;
+        let change = item.change.clone().ok_or(INVALID)?;
+        item.writing = true;
+        change
+    };
+    let path = change.at.path;
+    let step = ferlo_core::notes::ops::Step::Over {
+        path: path.clone(),
+        stamp: change.stamp,
+        text: change.text,
+        diff: Vec::new(),
+    };
+    let done = super::ops::accept(app, &change.root, &path, step);
+    {
+        let mut inner = state.lock();
+        if let Some(item) = inner.items.iter_mut().find(|i| i.id == id) {
+            item.writing = false;
+            if let Ok((_, undo)) = &done {
+                item.change = None;
+                item.before = Some(Before::Done(1));
+                item.back = TakeBack::new(&change.root, undo.iter().cloned().collect());
+            }
+        }
+        inner.fit();
+    }
+    emit(app);
+    done.and_then(|(note, _)| note)
+}
+
+pub(super) fn take_back(app: &AppHandle, id: u64) -> Result<(), String> {
+    let state = app.state::<BotState>();
+    // Taken here, so a second click takes nothing back twice.
+    let back = state
+        .lock()
+        .items
+        .iter_mut()
+        .find(|i| i.id == id)
+        .filter(|i| !i.writing && !i.back.undos.is_empty())
+        .map(|i| {
+            i.writing = true;
+            std::mem::take(&mut i.back)
+        })
+        .ok_or(INVALID)?;
+    let root = std::path::Path::new(&back.root);
+    let done = super::ops::take_back(app, root, &back.undos);
+    if let Some(item) = state.lock().items.iter_mut().find(|i| i.id == id) {
+        item.writing = false;
+        match &done {
+            Ok(done) => {
+                // The ones left can be tried again.
+                item.back = TakeBack::new(root, done.back.clone());
+                let before = item.undone.take().map_or(0, |u| u.done);
+                item.undone = Some(Done {
+                    done: before + done.done,
+                    ..done.clone()
+                });
+            }
+            Err(_) => item.back = back.clone(),
         }
     }
     emit(app);
@@ -207,6 +283,7 @@ pub(super) fn answer(
     let change = read.change.and_then(|text| {
         let (at, was, stamp) = focus?;
         Some(Proposal {
+            root: gathered.root.clone(),
             at: at.clone(),
             stamp: stamp.clone(),
             diff: core::diff(was, &text),

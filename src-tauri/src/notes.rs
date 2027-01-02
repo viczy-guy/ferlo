@@ -551,6 +551,8 @@ pub(crate) struct Gathered {
     pub skipped: Vec<Ref>,
     /// The open note, and what it was when read.
     pub focus: Option<(Ref, String, String)>,
+    /// The vault they are in.
+    pub root: PathBuf,
     /// The vault's notes, as the bot is told them (23/12).
     pub index: String,
 }
@@ -586,6 +588,7 @@ pub(crate) fn gather(
                 notes: vec![(note.at.clone(), note.text.clone())],
                 skipped: Vec::new(),
                 focus: Some((note.at, note.text, note.stamp)),
+                root: index.root.clone().ok_or(NO_VAULT)?,
                 index: listed(index),
             });
         }
@@ -606,6 +609,7 @@ pub(crate) fn gather(
             notes: Vec::new(),
             skipped: Vec::new(),
             focus: None,
+            root: index.root.clone().unwrap_or_default(),
             index: listed(index),
         };
         let paths: Vec<&str> = index.notes.iter().map(|e| e.path.as_str()).collect();
