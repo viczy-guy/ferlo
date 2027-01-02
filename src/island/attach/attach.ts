@@ -65,8 +65,8 @@ export function attachSent(key: string, files: readonly Attached[]): void {
   draft.error = null;
 }
 
-/** Whether `files` fit in the message under `key` with what it has. */
-export const attachFits = (key: string, files: readonly Attached[]): boolean => attached(key).length + files.length <= MAX_FILES;
+/** Whether `files` fit in the message under `key` with what it has; one already there counts once. */
+export const attachFits = (key: string, files: readonly Attached[]): boolean => new Set([...attached(key), ...files].map((file) => file.id)).size <= MAX_FILES;
 
 /** `files` in the message under `key`, as they are: it could not go from where it was. */
 export function attachPut(key: string, files: readonly Attached[]): void {
