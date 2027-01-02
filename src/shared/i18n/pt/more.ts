@@ -489,7 +489,7 @@ export const more: typeof import("../en/more").more = {
   "talk.inClean": "Abrir a Limpeza",
   "talk.keepNote": "Guardar a nota",
   "talk.agentSent": "Mandei para o agente.",
-  "talk.agentKept": "Ficou na caixa do agente para você mandar.",
+  "talk.agentKept": "Não foi: a caixa do agente diz por quê.",
   "talk.agentAsk": "Isso é trabalho para um agente. Abro uma conversa com isto?",
   "talk.making": "Fazendo…",
   "talk.jiraOther": "O JiraBot está em outra pergunta agora. Mando a sua assim que ele terminar?",

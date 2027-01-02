@@ -1,5 +1,5 @@
 import { api } from "../../shared/ipc";
-import { asking as askOpen, holdKeys } from "../box/ask";
+import { holdKeys } from "../box/ask";
 import { musicWingKey } from "../music/music";
 import { floatShown } from "../out/float";
 import { isle, HIDE_DELAY_MS, root, smallNow } from "../state";
@@ -137,9 +137,9 @@ export function overDrawn([x, y]: [number, number]): boolean {
 /** You write in the peek: it stays though the pointer leaves, until the keys go elsewhere. */
 export const talkHeld = (): boolean => document.hasFocus() && document.activeElement instanceof Element && document.activeElement.closest(".peek-talk") !== null;
 
-/** A click on the island keeps it open until a click outside, and takes the keys (#255); the box, open, keeps them. True when it took them. */
+/** A click on the island keeps it open until a click outside, and takes the keys (#255). True when it took them. */
 export function pinByClick(): boolean {
-  if (isle.folded !== null || askOpen()) return false;
+  if (isle.folded !== null) return false;
   setPinned(true);
   isle.pinnedByItself = false;
   holdKeys("click", true);

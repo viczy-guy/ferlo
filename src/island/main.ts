@@ -14,7 +14,7 @@ import { applyLook } from "../shared/look";
 import { playSound, setSoundPrefs } from "../shared/sounds";
 import "./atlantis/atlantis";
 import { onBeat } from "./beat";
-import { asking as askOpen, closeAsk, setAskHooks, setTalkMenu, talkMenuOpen } from "./box/ask";
+import { setAskHooks, setTalkMenu, talkMenuOpen } from "./box/ask";
 import "./box/typed";
 import { openPage, readGuides, setAgentsPrefs } from "./agents/agents";
 import { armCard, cardKey } from "./cards/cards";
@@ -103,7 +103,7 @@ import { isle, requestNotices, seenNotices, requestSpoken, onTest, OPEN_SIZE, un
 import { toneOf, cardIds, modeNow } from "./mode";
 import { taskActions, noteActions, jiraActions } from "./actions";
 import { render, drawnMode, revealed, reveal, setClass, restSoon, drawnView, besidesSteps, stepsInPlace, homeStepsInPlace, guideFacesInPlace } from "./draw";
-import { openOn, foldNow, pinned, tourOn, foldAway, ferloBack, pick, openIsland, setPinned, openPull, goToJira, openConversation, showBox, listJustSent } from "./go";
+import { openOn, foldNow, pinned, tourOn, foldAway, ferloBack, pick, openIsland, setPinned, openPull, goToJira, openConversation, listJustSent } from "./go";
 import { toast } from "./toast";
 import { cameAway, quiet } from "./notices/stand";
 import { reviewsAsked, repliesRead } from "./github/now";
@@ -480,10 +480,9 @@ async function start(): Promise<void> {
   // Esc folds an island a click kept open (#255); the box has its own.
   document.addEventListener("keydown", (event) => {
     if (event.defaultPrevented) return;
-    // ↵ and esc answer the card a click went to (#256), before esc folds the island;
-    // the box, open, keeps its keys.
+    // ↵ and esc answer the card a click went to (#256), before esc folds the island.
     const inView = root.querySelector<HTMLElement>(".permission")?.dataset.card ?? null;
-    if (!askOpen() && cardKey(event, inView)) return;
+    if (cardKey(event, inView)) return;
     if (isle.view === "notices" && pinned && homeKey(event, root)) {
       event.preventDefault();
       return;
@@ -541,15 +540,6 @@ async function start(): Promise<void> {
     if ((isle.view === "cleanup" && cleanupEscape()) || (isle.view === "catalog" && catalogEscape())) {
       render();
       return;
-    }
-    // Then the box open over the list (#263), what you wrote kept; out of sight (another tab), it closes with the island.
-    if (askOpen()) {
-      const inSight = root.querySelector(".ask") !== null;
-      closeAsk();
-      if (inSight) {
-        render();
-        return;
-      }
     }
     foldNow();
     render();
@@ -650,7 +640,7 @@ async function start(): Promise<void> {
     openPage(null);
     // Its conversation opens at once (21/12), before its agent lists it.
     openRequest(id);
-  }, showBox);
+  });
   setReplyToast(toast);
   void readGuides(render);
   await listen<RequestsView>(REQUESTS_EVENT, ({ payload }) => {

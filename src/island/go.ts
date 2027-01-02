@@ -1,7 +1,8 @@
 import { api, type DayEntry, type CleanupWarning, type GithubNotice, type PullRequest, type SessionView, type TaskLink } from "../shared/ipc";
 import { t } from "../shared/i18n";
 import { tick } from "./atlantis/atlantis";
-import { askPicking, closeAsk, holdKeys, retryInBox } from "./box/ask";
+import { waitInBox } from "./agents/page";
+import { askPicking, holdKeys } from "./box/ask";
 import { wroteOf } from "./box/typed";
 import { openPage } from "./agents/agents";
 import { armCard } from "./cards/cards";
@@ -223,7 +224,7 @@ export function closeTalk(): void {
 export function setPinned(on: boolean): void {
   if (pinned === on) return;
   pinned = on;
-  // A click's keys go with the pin; the box or a field keep theirs.
+  // A click's keys go with the pin; a field keeps its own.
   if (!on) {
     isle.pinnedByItself = false;
     holdKeys("click", false);
@@ -344,8 +345,6 @@ export function openConversation(agent: string, session: string | null): void {
   openListed(known && session ? { agent: known, id: session } : null);
   openPage(null);
   if (historyOpen()) closeHistory(false);
-  // The box gives way, what you wrote kept: the history is what you asked for.
-  closeAsk();
   openOn("agents");
 }
 
@@ -381,11 +380,11 @@ export function actOn(notice: ViewNotice): void {
     }
     // Its conversation's history, with its reply (#263): a reply that failed before it ran has no session of its own, its conversation has.
     const id = notice.key.replace(/^request(-wait|-review)?:/, "");
-    // Failed before its agent started a conversation: no history; your message goes back in the box, with why.
+    // Failed before its agent started a conversation: no history; your message goes back in the box, with why. No room there: its notice stays.
     const alone = failedAlone.get(id);
     if (alone) {
-      failedAlone.delete(id);
-      retryInBox(alone.agent, alone.folder, alone.prompt, wroteOf(id), failureText(alone));
+      if (waitInBox({ agent: alone.agent, folder: alone.folder, prompt: alone.prompt, typed: wroteOf(id), files: [], why: failureText(alone) })) failedAlone.delete(id);
+      else requestNotices.set(notice.key, notice);
       showBox();
       return;
     }
@@ -476,9 +475,10 @@ export function followLink({ kind, to }: TaskLink): void {
 }
 
 
-/** The box open over Agents' list (#263), not over a conversation's history. */
+/** Agents' list, with its box: not a conversation's history nor a guide's page. */
 export function showBox(): void {
   isle.justSent = null;
+  openPage(null);
   if (historyOpen()) closeHistory(false);
   openOn("agents");
 }
@@ -500,7 +500,6 @@ export function foldAway(): void {
   isle.talkTurn++;
   if (talkHeld() && document.activeElement instanceof HTMLElement) document.activeElement.blur();
   if (isle.hovered && !pointerIn) setHovered(false);
-  closeAsk();
   isle.justSent = null;
   if (isle.snapshot.approvals.length === 0 && !pinned) return;
   foldCards();
@@ -512,7 +511,6 @@ export function foldAway(): void {
 export function minimize(): void {
   // What was just sent to an agent does not open it again by itself (ADR 0006).
   isle.talkTurn++;
-  closeAsk();
   foldCards();
   minimized = true;
   foldNow(true);

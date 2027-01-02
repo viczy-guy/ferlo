@@ -24,6 +24,8 @@ let talkMenu: TalkMenu | null = null;
 export const talkMenuOpen = (): TalkMenu | null => talkMenu;
 export function setTalkMenu(menu: TalkMenu | null): void {
   talkMenu = menu;
+  // Why the last message did not go was for what was picked then.
+  state.held = null;
   rerender();
 }
 
@@ -131,16 +133,6 @@ export function option(menu: Menu, word: string, value: string, open: string | n
   return node;
 }
 
-export function toggleMenu(menu: Menu): void {
-  state.menu = state.menu === menu ? null : menu;
-  rerender();
-}
-
-export function closeMenu(): void {
-  state.menu = null;
-  rerender();
-}
-
 export const modeAbout = (agent: RequestAgent, mode: RequestMode): string =>
   agent === "codex" && mode !== "manual" ? t(`ask.mode.codex.${mode}.about`) : t(`ask.mode.${mode}.about`);
 
@@ -188,7 +180,7 @@ function modeGlyph(mode: RequestMode): SVGSVGElement {
   return svg;
 }
 
-export function folderMenu(folders: string[], done: () => void = closeMenu): HTMLElement {
+export function folderMenu(folders: string[], done: () => void): HTMLElement {
   const menu = el("div", "ask-menu");
   for (const folder of folders.slice(0, 8)) {
     const item = button(`ask-item${folder === state.folder ? " on" : ""}`, shortFolder(folder), () => {
@@ -204,8 +196,6 @@ export function folderMenu(folders: string[], done: () => void = closeMenu): HTM
       if (folder) state.folder = folder;
     }).catch(() => { /* Cancelled, or no picker: the folder stays. */ }).finally(() => {
       state.picking = false;
-      // The picker took the keyboard: the box takes it back, still open.
-      if (state.open) state.wantKeys = true;
       done();
     });
   }));

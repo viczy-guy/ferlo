@@ -725,9 +725,7 @@ Ferlo reads them on Claude Code's events only (no `cortex_agent`, or
   manager: a folder only, as the system resolves it; on macOS one with an
   extension, or an app's own layout, which may be a package such as an app
   or an installer, is shown selected in the folder it is in, never opened),
-  **Copy the command**, **+ New in this folder** (under every history: back
-  to the list with the box open, with this conversation's agent and folder,
-  #263), and **Continue**: the island's terminal starts the agent
+  **Copy the command**, and **Continue**: the island's terminal starts the agent
   itself, `claude --resume <id>` or `codex resume <id>`, in the
   conversation's folder. The id goes only when it cannot pass for an option
   (a letter or a digit first), the folder only when it is absolute and
@@ -792,7 +790,7 @@ Ferlo reads them on Claude Code's events only (no `cortex_agent`, or
   counts, pressed and let go past its buttons with the primary button, ↵
   allows it and esc denies it, until a click goes elsewhere (one on its
   buttons, or of another button, too); a key held down, a focused
-  button's, or one while the box is open is not the card's, and
+  button's, or one typed in a field is not the card's, and
   Always has no key. "Rule saved" shows a moment after an Always, once the
   rule is kept and written down, and a screen reader says it.
 - An `Edit` card shows the exact change and a `Write` card the whole new
@@ -842,24 +840,21 @@ invalid question among them. Anything else is left to the terminal.
 
 ## Asking from the island (#86, ADR 0006)
 
-- **The box** (#263) is at the top of the Agents tab, in Now and in All,
-  with the list under it. Closed, it is one line: **+ New conversation**,
-  what you wrote ("Draft: …") or "What do you need?", and who answers and
-  where. A click on it, or on the mascot (a nudge anywhere else on the
-  island stays a nudge), opens it on the Agents tab, over the list (not over
-  a conversation's history); the island grows by 160 points while it is open,
-  so the list stays in sight. Open: "New conversation" and **Close**; **With**
-  who answers, by name (Claude Code, the Codex, the terminal), in their
-  colors, the one answering now with a ring of it; a CLI Ferlo did not find
-  is greyed with "install". After the terminal, each bot of Ferlo (JiraBot)
-  by its face alone, its name with the pointer on it; a click leads to its
-  section, the keys where you ask. What you write goes in one field in that color,
-  its icon at the start; under it **Folder ▾**, **Model ▾** and **Mode ▾**,
-  each with what is picked, and the experimental reviewer's switch. Enter
-  sends; **Close** or Esc closes it and keeps what you wrote (Esc elsewhere
-  in the island closes it too, before the island). The box takes the
-  keyboard only after a click inside it; a click outside gives it back, and
-  closes it, keeping what you wrote.
+- **The box** is at the top of the Agents tab, in Now and in All, with the
+  list under it, and on each guide's page for that guide alone: one field,
+  that grows with what you write up to five lines, and under it a chip each
+  for who answers, the folder, the model and its effort; the mode shows once
+  it is not the agent's first. Enter sends, ⇧↩ breaks the line. It takes the
+  keyboard only after a click in it; a click outside gives it back, and what
+  you wrote stays.
+- **Not sent**, what you wrote stays in its field, with why right under it: no
+  folder picked, the agent not found, too many at once, or "Trust this
+  folder?" with **Trust and send**. Writing again, or picking something else,
+  takes the reason away. What Ferlo's chat could not send, and a message that
+  failed before its agent started a conversation, wait the same way in the box
+  over the lists, above what you wrote there; when they do not fit
+  together, or what is there is for another agent, the box stays as it was and
+  says so, and the notice stays too.
 - **Mode** (#219, ADR 0006), a menu with what each one does, as in the
   agents' own menus. Claude Code: **Manual** (the default: every action a
   card), **Edit automatically** (it edits the folder's files without asking;
@@ -886,9 +881,9 @@ invalid question among them. Anything else is left to the terminal.
 - **Folder:** the last one used, the folders of recent sessions, and
   "Choose…", the system's folder picker. A folder never used from the island
   asks "Trust this folder?" before the request goes.
-- **After Enter** the box closes and the island stays on the list, the new
-  conversation outlined in Now and in All (All reads it again until its
-  agent has written it) until the box opens again or the island folds.
+- **After Enter** the new conversation opens; on the list it is outlined, in
+  Now and in All (All reads it again until its agent has written it), until
+  the island folds.
   Until it has a conversation (waiting its turn, or starting) it is a row
   at the top of Now and All: its folder, "waiting its turn" or "working",
   your message, and **Stop**. The request is a session like any other: the
@@ -897,8 +892,7 @@ invalid question among them. Anything else is left to the terminal.
   it is a "no", with an amber notice. When the agent finishes, a green
   notice says so, with the conversation's name; a click opens its history,
   with its reply (#263). One that failed before starting a conversation:
-  the click puts your message back in the box, above what you wrote, with
-  why.
+  the click puts your message back in the box, with why.
 - **Conversations** (#225): each message from the box starts a new
   conversation (#263); one the island started goes on under its history in
   All (*Every conversation* above), in its own folder. Ferlo keeps the 10
@@ -913,7 +907,7 @@ invalid question among them. Anything else is left to the terminal.
   that changed files, a second read-only run lists what it found, as a card
   with **Ask to fix**, **Ignore** and **Copy**. Its settings (name, color, what
   it looks at, how strict, which model, one instruction of up to 300
-  characters) are in Settings → Reviewer. Switched on in the box, it says over
+  characters) are in Settings → Reviewer. Switched on under a reply, it says over
   the field that it only reads and what it looks at (or that it is as it
   came), and what it misses to run (Claude Code not found); **Adjust…** opens
   Settings at its block.
