@@ -215,33 +215,74 @@ pub fn sends(call: &Call<'_>, place: &Place) -> bool {
         .contains(&Kind::Push)
 }
 
-/// Programs, and the words of theirs, that delete: no kind of action says it
-/// of them where the notes do not hold them (`rm` in the project is free).
-const DELETES: &[(&str, &[&str])] = &[
-    ("rm", &[]),
-    ("rmdir", &[]),
-    ("unlink", &[]),
-    ("find", &["-delete"]),
-    ("gh", &["delete", "delete-asset"]),
-    ("docker", &["rm", "rmi", "prune"]),
-    ("podman", &["rm", "rmi", "prune"]),
-];
+/// A program that deletes where no kind of action says so: `rm` in the
+/// project is free for the notes, and a container is none of their kinds.
+fn deletes(program: &str, words: &[String]) -> bool {
+    // Options that take a value, which would pass for the verb.
+    let valued = [
+        "-R",
+        "--repo",
+        "-H",
+        "--host",
+        "-c",
+        "--context",
+        "--config",
+        "-l",
+        "--log-level",
+        "-f",
+        "--file",
+        "-p",
+        "--project-name",
+        "-C",
+        "--git-dir",
+        "--work-tree",
+    ];
+    let mut plain: Vec<&str> = Vec::new();
+    let mut value = false;
+    for word in words {
+        if std::mem::take(&mut value) {
+            continue;
+        }
+        value = valued.contains(&word.as_str());
+        if !word.starts_with('-') {
+            plain.push(word);
+        }
+    }
+    let verb = plain.first().copied().unwrap_or_default();
+    let then = plain.get(1).copied().unwrap_or_default();
+    let has = |word: &str| words.iter().any(|w| w.eq_ignore_ascii_case(word));
+    match program {
+        "rm" | "rmdir" | "unlink" => true,
+        "find" => has("-delete"),
+        "git" => verb == "rm" && !has("--cached"),
+        "gh" if verb == "api" => ["DELETE", "-XDELETE", "--method=DELETE"]
+            .into_iter()
+            .any(has),
+        "gh" => then.starts_with("delete"),
+        "docker" | "podman" => match verb {
+            "rm" | "rmi" => true,
+            "compose" => then == "rm" || (then == "down" && (has("-v") || has("--volumes"))),
+            "run" | "exec" | "logs" | "start" | "stop" | "build" | "pull" | "push" | "inspect" => {
+                false
+            }
+            _ => ["rm", "remove", "prune"].contains(&then),
+        },
+        _ => false,
+    }
+}
 
-/// Whether the call deletes, rewrites Git's history or changes production,
-/// whatever the notes say of it (#89): "Always" never covers it.
+/// Whether the call deletes, rewrites the history GitHub has or changes
+/// production, whatever the notes say of it (#89): "Always" never covers it.
 pub fn destroys(call: &Call<'_>) -> bool {
     let found = shell::look(call, None);
     [Kind::Delete, Kind::History, Kind::Production]
         .iter()
         .any(|kind| found.kinds.contains(kind))
-        || found.commands.iter().any(|command| {
-            command.split_first().is_some_and(|(program, words)| {
-                DELETES.iter().any(|(name, verbs)| {
-                    program == name
-                        && (verbs.is_empty() || words.iter().any(|w| verbs.contains(&w.as_str())))
-                })
-            })
-        })
+        || found
+            .commands
+            .iter()
+            .filter_map(|command| command.split_first())
+            .any(|(program, words)| deletes(program, words))
 }
 
 /// A path picked in the system's window, as a note lists it: `~` for the

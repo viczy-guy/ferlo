@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::diff::{self, DiffLine};
-use crate::event::{HookEvent, QUESTION_TOOL};
+use crate::event::{AgentId, HookEvent, QUESTION_TOOL};
 use crate::protection;
 use crate::session::SessionKey;
 
@@ -177,6 +177,10 @@ pub fn rules_from_json(text: &str) -> Vec<AlwaysRule> {
         let (Some(agent), Some(folder)) = (scope("agent"), scope("folder")) else {
             continue;
         };
+        // One without the other is neither today's rule nor one from before.
+        if agent.is_some() != folder.is_some() {
+            continue;
+        }
         let rule = AlwaysRule {
             tool_name: tool_name.into(),
             pattern: pattern.into(),
@@ -330,19 +334,25 @@ impl ApprovalQueue {
             .or_else(|| ev.cwd.clone())
             .filter(|f| !f.is_empty());
         let destructive = questions.is_empty() && destroys(ev, &tool_name);
+        // An agent whose name is not one goes by the default's: not its rules.
+        let named = ev.claude_code || ev.agent != AgentId::default_agent();
         // What the protection says to ask about, and what destroys (#89), is
         // asked every time: no rule for it.
-        let always_rule =
-            if questions.is_empty() && !unsandboxed && !destructive && ev.protection.is_none() {
-                pattern_for(&tool_name, &detail).map(|pattern| AlwaysRule {
-                    tool_name: tool_name.clone(),
-                    pattern,
-                    agent: Some(ev.agent.as_str().to_owned()),
-                    folder: folder.clone(),
-                })
-            } else {
-                None
-            };
+        let always_rule = if questions.is_empty()
+            && !unsandboxed
+            && !destructive
+            && named
+            && ev.protection.is_none()
+        {
+            pattern_for(&tool_name, &detail).map(|pattern| AlwaysRule {
+                tool_name: tool_name.clone(),
+                pattern,
+                agent: Some(ev.agent.as_str().to_owned()),
+                folder: folder.clone(),
+            })
+        } else {
+            None
+        };
         if always_rule
             .as_ref()
             .is_some_and(|asked| self.rules.iter().any(|r| r.covers(asked)))
@@ -999,8 +1009,17 @@ mod tests {
             ("git status", "git reset --hard HEAD~3"),
             ("kubectl get pods", "kubectl delete ns prod"),
             ("gh repo view", "gh repo delete me/app --yes"),
+            ("gh repo view", "gh -R me/app issue delete 3 --yes"),
+            ("gh repo view", "gh api -X DELETE repos/me/app"),
             ("docker ps", "docker system prune -af"),
+            ("docker ps", "docker --context prod volume remove data"),
+            ("docker ps", "docker compose -f a.yml down -v"),
             ("find . -name x", "find . -name x -delete"),
+            ("git status", "git rm -r src"),
+            (
+                "kubectl get pods",
+                "kubectl --request-timeout 30s delete ns prod",
+            ),
         ] {
             let Registered::Card(card) = always_then(given, asked) else {
                 panic!("Always on {given:?} allowed {asked:?}");
@@ -1015,10 +1034,18 @@ mod tests {
             assert!(card.destructive && card.always_rule.is_none(), "{cmd}");
         }
         // What only reads stays covered, and its card plain.
-        assert!(matches!(
-            always_then("terraform plan", "terraform validate"),
-            Registered::AutoAllow
-        ));
+        for (given, asked) in [
+            ("terraform plan", "terraform validate"),
+            ("gh pr view 1", "gh issue list --search delete"),
+            ("docker ps", "docker logs rm"),
+            ("docker ps", "docker run --rm alpine echo prune"),
+            ("git status", "git rm --cached .env.example"),
+        ] {
+            assert!(
+                matches!(always_then(given, asked), Registered::AutoAllow),
+                "{asked}"
+            );
+        }
         let Registered::Card(card) = q_register(&bash_event("terraform plan")) else {
             panic!("must show a card");
         };
@@ -1048,6 +1075,8 @@ mod tests {
         for (agent, cwd) in [
             ("claude-code", Some("/w/other")),
             ("my-agent", Some("/w/app")),
+            // Not a name: it goes by Claude Code's, but has none of its rules.
+            ("Bad Name", Some("/w/app")),
             ("claude-code", None),
         ] {
             assert!(is_card(&q.register(&ask(agent, cwd), "r3".into(), 2)));
@@ -1073,7 +1102,13 @@ mod tests {
             0
         )));
         // A scope that cannot be read is no rule, never one for everything.
-        for scope in [r#""folder":7"#, r#""agent":[]"#, r#""folder":null"#] {
+        for scope in [
+            r#""folder":7"#,
+            r#""agent":[]"#,
+            r#""folder":null"#,
+            r#""agent":"codex""#,
+            r#""folder":"/w""#,
+        ] {
             let stored = format!(
                 r#"{{"version":2,"rules":[{{"tool_name":"Bash","pattern":"git",{scope}}}]}}"#
             );

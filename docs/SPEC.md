@@ -815,7 +815,8 @@ Ferlo reads them on Claude Code's events only (no `cortex_agent`, or
     `git push --force`, `git reset --hard`, `terraform` / `terragrunt` / `tofu`
     `apply` and `destroy`, `kubectl delete`, `docker … prune`, `gh … delete`
     and the others the security notes read as such (`protection::destroys`),
-    in any part of the line. Its card is red, says so, rings as a failure
+    in any part of the line. What Git can still bring back on this computer
+    (`rebase`, `commit --amend`, `branch -d`) is not among them. Its card is red, says so, rings as a failure
     does, and offers no Always. A command over 8 KB gets no rule either: it
     may not have been read whole.
   - Shell commands generalize to their program: Always on `cargo test` allows

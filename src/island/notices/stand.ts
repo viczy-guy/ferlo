@@ -181,15 +181,15 @@ export function updateTone(): void {
   for (const key of seen.keys()) if (!live.has(key)) seen.delete(key);
   for (const key of previousStates.keys()) if (!live.has(key)) previousStates.delete(key);
   const cards = new Set(cardIds());
-  const fresh = isle.snapshot.approvals.filter((card) => !rungCards.has(card.request_id));
-  const newCard = fresh.length > 0;
+  const newCard = [...cards].some((id) => !rungCards.has(id));
+  const cardRing = topTone(isle.snapshot.approvals.filter((card) => !rungCards.has(card.request_id)).map(cardTone));
   for (const id of rungCards) if (!cards.has(id)) rungCards.delete(id);
   for (const id of cards) rungCards.add(id);
   spoken.push(...requestSpoken.splice(0));
   const came = [...spoken, ...freshGithubNotices()].sort((a, b) => rank(b.tone) - rank(a.tone));
   for (const view of came) happened(view);
   keepDone(seenNotices);
-  let ring: Tone = topTone(fresh.map(cardTone));
+  let ring: Tone = newCard ? topTone(["amber", cardRing]) : "gray";
   if (isle.away) {
     // Nobody is looking (#157): what came waits on Home, without a sound or a phrase.
     isle.cardWhileAway ||= newCard;
@@ -238,7 +238,7 @@ export function updateTone(): void {
 /** The island's color (#258): amber and red while they stand, the others while their phrase speaks. */
 export function colorNow(stand: ViewNotice[]): Tone {
   const urgent = (t: Tone): Tone => (rank(t) >= rank("amber") ? t : "gray");
-  return topTone([...(jiraAsking() ? ["amber" as const] : []), ...reminderTones(), ...cleanupWarned().map((): Tone => "amber"), ...isle.snapshot.sessions.map((s) => urgent(toneOf(s))), ...stand.map((n) => urgent(n.tone)), phraseNow(stand)?.tone ?? "gray"]);
+  return topTone([...isle.snapshot.approvals.map(cardTone), ...(jiraAsking() ? ["amber" as const] : []), ...reminderTones(), ...cleanupWarned().map((): Tone => "amber"), ...isle.snapshot.sessions.map((s) => urgent(toneOf(s))), ...stand.map((n) => urgent(n.tone)), phraseNow(stand)?.tone ?? "gray"]);
 }
 
 /** What a notice's line shows: who, their photo as it is now (#90), what and where. */
