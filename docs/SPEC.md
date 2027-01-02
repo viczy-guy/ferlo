@@ -1340,7 +1340,7 @@ apply to the same agent, the strictest wins (Block > Ask > Free).
   blocked; production, deleting for good, installing programs and writing
   outside the project asked; GitHub free.
 - **The relay decides, alone.** On Claude Code's `PreToolUse`, `cortex-hook`
-  reads the notes and the call (Bash command, Read/Edit/Write path, Grep and
+  reads the notes and the call (Bash or PowerShell command, Read/Edit/Write path, Grep and
   Glob path and pattern, with the session's folder) and prints, before it
   sends anything, `permissionDecision: "deny"` with a short reason in the
   notes' language, or `"ask"` (the agent's own permission prompt). Free
@@ -1359,6 +1359,15 @@ apply to the same agent, the strictest wins (Block > Ask > Free).
   work budget (nested `find -exec`, long folders), paid before anything is
   built: past it the rest is not read, and what was found stands. Looking
   for where a `$(…)` ends takes a few passes over its line at most.
+- **PowerShell** (#319), from its own tool or as `powershell -Command "…"`,
+  is read into the same kinds: `\` separates folders, the backtick escapes,
+  `(…)`, `$(…)` and `{…}` are read on their own, and the cmdlets that delete,
+  write, read, download or install count by their full and short names
+  (`Remove-Item`, `ri`, `del`), their arguments by name. `Env:` and the
+  temporary folder are free; the registry is outside the project. What nobody
+  can read there (`-EncodedCommand`, `iex $x`, `& $x`, blocks nested past 32)
+  is asked about, never blocked, while a note holds something back. `cmd /c`
+  is read as such a line.
 - **Ferlo guards itself.** Once any note holds something back, the notes file,
   the log, the one-time exceptions, the relay's copy and the socket are
   always blocked for agents, and so is deleting or moving a folder that holds
@@ -1372,7 +1381,7 @@ apply to the same agent, the strictest wins (Block > Ask > Free).
   relay's own mark (one in the payload is dropped).
 - **Allow once** a blocked call: the system asks first, showing the tool,
   the folder and the whole command or path (a search's pattern and path);
-  then only that exact call (its whole input but Bash's description, in the
+  then only that exact call (its whole input but a shell's description, in the
   same folder: a digest the relay wrote in the log), in
   that conversation, for 10 minutes, once (a file the relay removes as it
   lets the call through; one that would last longer is ignored). Never for

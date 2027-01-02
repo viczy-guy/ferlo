@@ -138,11 +138,14 @@ impl Once {
 
 /// The whole call an exception stands for: its input, keys in order, and
 /// the folder it runs in. Written by the relay into the log, compared by it.
-/// Bash's `description` is only shown, and an agent words it again when it
+/// A shell's `description` is only shown, and an agent words it again when it
 /// tries once more: it is not part of the call. Any other tool's is.
 pub fn digest(tool: &str, input: &Value, cwd: Option<&str>) -> String {
     let mut input = input.clone();
-    if let Some(fields) = input.as_object_mut().filter(|_| tool == "Bash") {
+    if let Some(fields) = input
+        .as_object_mut()
+        .filter(|_| matches!(tool, "Bash" | "PowerShell"))
+    {
         fields.remove("description");
     }
     input.sort_all_objects();

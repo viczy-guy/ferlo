@@ -12,6 +12,11 @@ follows [Semantic Versioning](https://semver.org).
   Store, and off at login until you turn it on. On its first launch it brings the
   settings of the Ferlo from GitHub, which stays as it is. Not in the Store yet.
 
+- **Security notes read PowerShell too** (#319), which Claude Code may use on
+  Windows: a note that holds a file, a command or a kind of action holds it
+  there as well. A command it cannot read (encoded, or made as it runs) is asked
+  about.
+
 ### Changed
 
 - **"Always" holds only for that agent, in that folder** (#88). A rule you already

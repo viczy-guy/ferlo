@@ -119,6 +119,10 @@ impl Note {
         self.is_base() || self.applies.contains(&Target::All) || self.applies.contains(&target)
     }
 
+    pub(super) fn holds_something(&self) -> bool {
+        self.rules.values().any(|l| *l > Level::Free) || !self.files.is_empty()
+    }
+
     /// Every place written outside the project is in one of the folders it
     /// may still write in; one that cannot be told is not.
     pub(super) fn may_write(&self, places: &[Option<PathBuf>], home: Option<&Path>) -> bool {
@@ -319,10 +323,9 @@ impl Protection {
 
     /// Something is not free: then Ferlo's own files are guarded too.
     pub fn in_use(&self) -> bool {
-        self.notes.iter().any(|n| {
-            (n.is_base() || !n.applies.is_empty())
-                && (n.rules.values().any(|l| *l > Level::Free) || !n.files.is_empty())
-        })
+        self.notes
+            .iter()
+            .any(|n| (n.is_base() || !n.applies.is_empty()) && n.holds_something())
     }
 
     /// Some agent or bot would be less protected with `after`: a kind looser,
