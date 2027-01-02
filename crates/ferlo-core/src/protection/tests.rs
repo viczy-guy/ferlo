@@ -1367,6 +1367,10 @@ fn powershell_is_read_into_the_same_kinds() {
         ("Write-Host \"$(Get-Content .env)\"", Kind::Secrets),
         ("Get-C`ontent .env", Kind::Secrets),
         ("Get-ChildItem Env:", Kind::Secrets),
+        ("Get-Content \"$(Get-Location)\\.env\"", Kind::Secrets),
+        ("Get-Content (Join-Path $PWD '.env')", Kind::Secrets),
+        ("pushd src; popd; ri ..\\backup -Recurse", Kind::Delete),
+        ("Remove-Item ~/x -WhatIf:$false", Kind::Delete),
         ("bash -c 'cat .env'", Kind::Secrets),
         ("Remove-Item -Recurse -Force $HOME\\Downloads", Kind::Delete),
         ("ri ..\\..\\other -r -fo", Kind::Delete),
@@ -1404,6 +1408,12 @@ fn powershell_is_read_into_the_same_kinds() {
         ("'x' > ~/x.txt", Kind::Outside),
         ("Copy-Item a.txt -Destination ../b", Kind::Outside),
         ("Move-Item a.txt ../b", Kind::Outside),
+        ("Copy-Item -Path a.txt ..\\a.txt", Kind::Outside),
+        ("Compress-Archive -Path dist ../dist.zip", Kind::Outside),
+        (
+            "Start-Process git -ArgumentList status -RedirectStandardOutput ../s.log",
+            Kind::Outside,
+        ),
         ("New-Item -ItemType Directory -Path ../b", Kind::Outside),
         ("iwr https://x -OutFile ~/x.zip", Kind::Outside),
         ("Set-ItemProperty HKCU:\\X -Name a -Value b", Kind::Outside),
@@ -1426,6 +1436,9 @@ fn what_powershell_does_in_the_project_is_free() {
         "Remove-Item -Recurse \"$env:TEMP\\build\"; rm $env:TMP\\x",
         "Set-Content -Path notes.md -Value \"see $HOME and .env\"",
         "Add-Content .gitignore '.env'",
+        "Add-Content -Path .gitignore '.env'",
+        "Remove-Item ../backup -Recurse -WhatIf",
+        "pushd src; ri ..\\dist; popd; ri dist",
         "npm test 2>&1 | Out-File -Encoding utf8 out.log",
         "npm test 2>$null",
         "npm test *> $null",
@@ -1547,6 +1560,7 @@ fn a_huge_powershell_line_costs_little() {
         "a,".repeat(100_000),
         "Remove-Item x;".repeat(20_000),
         "powershell -c ".repeat(20_000),
+        format!("{} {}", "A".repeat(100_000), "{} ".repeat(30_000)),
     ] {
         pwsh(&line);
     }

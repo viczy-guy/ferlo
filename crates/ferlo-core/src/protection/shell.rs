@@ -53,6 +53,7 @@ pub(super) fn look(call: &Call<'_>, home: Option<&Path>) -> Found {
         found: Found::default(),
         fetch: false,
         shell: false,
+        pushed: Vec::new(),
         work: MAX_WORK,
     };
     let cwd = call.cwd.map(PathBuf::from);
@@ -234,6 +235,8 @@ struct Look<'a> {
     /// A download (`curl`, `wget`) and a shell in the same call: `curl … | sh`.
     fetch: bool,
     shell: bool,
+    /// The folders `Push-Location` left, for `Pop-Location`.
+    pushed: Vec<Option<PathBuf>>,
     /// What is left of [`MAX_WORK`].
     work: usize,
 }

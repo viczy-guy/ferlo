@@ -90,7 +90,7 @@ impl Line {
         self.now
             .words
             .first()
-            .is_some_and(|w| words.contains(&w.to_lowercase().as_str()))
+            .is_some_and(|w| words.iter().any(|s| w.eq_ignore_ascii_case(s)))
     }
 }
 
@@ -320,6 +320,7 @@ fn cmdlet(name: &str) -> &str {
         "epcsv" => "export-csv",
         "cd" | "chdir" | "sl" => "set-location",
         "pushd" => "push-location",
+        "popd" => "pop-location",
         "iwr" | "curl" | "wget" => "invoke-webrequest",
         "irm" => "invoke-restmethod",
         "iex" => "invoke-expression",
@@ -419,6 +420,21 @@ impl Params {
             _ => named,
         }
     }
+
+    /// What is first by place, once the path is given by name, is the next argument.
+    fn after_path(&self) -> usize {
+        let named = |(name, _): &(String, Vec<String>)| {
+            PATH.iter().any(|n| n.starts_with(name.as_str())) || "source".starts_with(name.as_str())
+        };
+        usize::from(!self.named.iter().any(named))
+    }
+
+    /// `-WhatIf`: it only says what it would do.
+    fn pretends(&self) -> bool {
+        self.named.iter().any(|(name, values)| {
+            name.len() > 1 && "whatif".starts_with(name.as_str()) && values != &["$false"]
+        })
+    }
 }
 
 /// Where a cmdlet writes or deletes: `None` for what is the session's own
@@ -515,7 +531,7 @@ impl Look<'_> {
         let exe = program.to_lowercase().ends_with(".exe");
         let known = if exe { &name } else { cmdlet(&name) };
         let params = Params::of(args);
-        let first = Some(0);
+        let (first, second) = (Some(0), Some(params.after_path()));
         // What it takes away, and where it writes.
         let (taken, written) = match known {
             "remove-item" | "remove-itemproperty" | "clear-item" => {
@@ -532,33 +548,37 @@ impl Look<'_> {
             | "export-csv" | "export-clixml" | "start-transcript" => {
                 (Vec::new(), params.get(PATH, first))
             }
-            "copy-item" => (Vec::new(), params.get(&["destination"], Some(1))),
+            "copy-item" => (Vec::new(), params.get(&["destination"], second)),
             "move-item" => (
                 params.get(PATH, first),
-                params.get(&["destination"], Some(1)),
+                params.get(&["destination"], second),
             ),
             "rename-item" => (params.get(PATH, first), params.get(PATH, first)),
             "compress-archive" | "expand-archive" => {
-                (Vec::new(), params.get(&["destinationpath"], Some(1)))
+                (Vec::new(), params.get(&["destinationpath"], second))
             }
             "invoke-webrequest" | "invoke-restmethod" => {
                 (Vec::new(), params.get(&["outfile"], None))
             }
-            "start-bitstransfer" => (Vec::new(), params.get(&["destination"], Some(1))),
+            "start-bitstransfer" => (Vec::new(), params.get(&["destination"], second)),
             _ => {
                 return self.other(known, words, &params, cwd, depth, fed_by_download);
             }
         };
         for (at, one) in params.free.iter().enumerate() {
             // `Add-Content .gitignore .env`: the text written names no file.
-            if at == 0 || !matches!(known, "set-content" | "add-content") {
-                one.iter().for_each(|word| self.path(word, cwd));
+            if at < params.after_path() || !matches!(known, "set-content" | "add-content") {
+                one.iter().for_each(|word| self.file(word, cwd));
             }
         }
         for (name, values) in &params.named {
             if !["value", "inputobject"].iter().any(|t| t.starts_with(name)) {
-                values.iter().for_each(|word| self.path(word, cwd));
+                values.iter().for_each(|word| self.file(word, cwd));
             }
+        }
+        self.says(known, args);
+        if params.pretends() {
+            return false;
         }
         for word in taken.iter().filter_map(|word| target(word)) {
             if known != "move-item" && known != "rename-item" && self.leaves(word, cwd) {
@@ -569,7 +589,6 @@ impl Look<'_> {
         for word in written.iter().filter_map(|word| target(word)) {
             self.write(word, cwd);
         }
-        self.says(known, args);
         if name != known {
             // `rm`, `cp`, `curl`: on macOS and Linux, the system's own program.
             let mut own = plain(words);
@@ -601,7 +620,16 @@ impl Look<'_> {
                 self.says(known, &words[1..]);
                 return false;
             }
+            "pop-location" => {
+                if let Some(before) = self.pushed.pop() {
+                    *cwd = before;
+                }
+                return false;
+            }
             "set-location" | "push-location" => {
+                if known == "push-location" {
+                    self.pushed.push(cwd.clone());
+                }
                 *cwd = match params.get(PATH, Some(0)).first() {
                     None => self.home.map(Path::to_path_buf),
                     Some(to) => {
@@ -624,6 +652,11 @@ impl Look<'_> {
                 }
             }
             "start-process" => {
+                for out in params.get(&["redirectstandardoutput", "redirectstandarderror"], None) {
+                    if let Some(out) = target(&out) {
+                        self.write(out, cwd);
+                    }
+                }
                 let mut run = params.get(&["filepath"], Some(0));
                 run.truncate(1);
                 // An address is opened, not run.
@@ -667,12 +700,25 @@ impl Look<'_> {
         // `a,b` and `-Path:x`, which a program's words never are.
         for word in words {
             let value = word.strip_prefix('-').and_then(|w| w.split_once(':'));
-            if word.contains(COMMA) || value.is_some() {
+            if word.contains(COMMA) || word.contains(PART) || value.is_some() {
                 let word = value.map_or(word.as_str(), |(_, value)| value);
-                word.split(COMMA).for_each(|one| self.path(one, cwd));
+                word.split(COMMA).for_each(|one| self.file(one, cwd));
             }
         }
         self.words(&plain(words), &mut cwd.clone(), depth, fed_by_download)
+    }
+
+    /// [`Self::path`], of one a `$(…)` starts too: its place cannot be told, its name can.
+    fn file(&mut self, word: &str, cwd: &Option<PathBuf>) {
+        if !word.contains(PART) || word.contains('\n') {
+            return self.path(word, cwd);
+        }
+        if secret(word) {
+            self.kind(Kind::Secrets);
+        }
+        if self.spend(word.len()) {
+            self.found.paths.push((word.to_owned(), None));
+        }
     }
 
     /// Kept among the commands by its full name: a note on `Remove-Item` holds `ri` too.
