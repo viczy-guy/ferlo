@@ -806,6 +806,19 @@ Ferlo reads them on Claude Code's events only (no `cortex_agent`, or
   multi-question card; "Answer in terminal" hands it back sooner.
 - "Always" stores a rule applied by Ferlo, never written into the agent's own
   settings. The card states what the rule covers before the click.
+  - A rule holds for the agent and the folder it was given for (#88): the
+    project's, else where the agent stands; a request that tells no folder
+    offers no Always. One from before 1.0 names neither and goes on holding
+    for any, as it was given; Settings says so beside it.
+  - What deletes, rewrites Git's history or changes production is asked every
+    time (#89), whatever rule would cover it: `rm`, `rmdir`, `find -delete`,
+    `git push --force`, `git reset --hard`, `terraform` / `terragrunt` / `tofu`
+    `apply` and `destroy`, `kubectl delete`, `docker … prune`, `gh … delete`
+    and the others the security notes read as such (`protection::destroys`),
+    in any part of the line. What Git can still bring back on this computer
+    (`rebase`, `commit --amend`, `branch -d`) is not among them. Its card is red, says so, rings as a failure
+    does, and offers no Always. A command over 8 KB gets no rule either: it
+    may not have been read whole.
   - Shell commands generalize to their program: Always on `cargo test` allows
     every `cargo …`. Only a single plain command can create or match a rule —
     a line with chaining, pipes, redirection, substitution (`; & | < > $ ( )`

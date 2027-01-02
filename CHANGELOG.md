@@ -14,6 +14,11 @@ follows [Semantic Versioning](https://semver.org).
 
 ### Changed
 
+- **"Always" holds only for that agent, in that folder** (#88). A rule you already
+  had goes on holding for any, and Settings says so beside it.
+- **What deletes or changes production always asks** (#89): `rm`, `git push --force`,
+  `terraform apply` and the like get a red card with no "Always", and its own sound.
+  Until now, Always on `terraform plan` also allowed `terraform apply`.
 - **On macOS, Ferlo now comes as a `.pkg`** instead of the `.dmg`. Installing
   asks for an administrator's password, and so may the updates of a Ferlo installed
   that way. One already installed on Apple Silicon keeps updating

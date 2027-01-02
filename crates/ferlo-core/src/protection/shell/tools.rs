@@ -232,6 +232,21 @@ impl Look<'_> {
             "--as-group",
             "-l",
             "--selector",
+            "--request-timeout",
+            "--cache-dir",
+            "--certificate-authority",
+            "--client-certificate",
+            "--client-key",
+            "--tls-server-name",
+            "--username",
+            "--password",
+            "--as-uid",
+            "--kuberc",
+            "--profile",
+            "--profile-output",
+            "-v",
+            "--v",
+            "--vmodule",
         ];
         let mut at = 0;
         while let Some(arg) = args.get(at) {

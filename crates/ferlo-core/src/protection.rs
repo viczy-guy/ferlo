@@ -215,6 +215,95 @@ pub fn sends(call: &Call<'_>, place: &Place) -> bool {
         .contains(&Kind::Push)
 }
 
+/// A program that deletes where no kind of action says so: `rm` in the
+/// project is free for the notes, and a container is none of their kinds.
+fn deletes(program: &str, words: &[String]) -> bool {
+    // Options that take a value, which would pass for the verb.
+    let valued = [
+        "-R",
+        "--repo",
+        "-H",
+        "--host",
+        "-c",
+        "--context",
+        "--config",
+        "-l",
+        "--log-level",
+        "-f",
+        "--file",
+        "-p",
+        "--project-name",
+        "-C",
+        "--git-dir",
+        "--work-tree",
+    ];
+    let mut plain: Vec<&str> = Vec::new();
+    let mut value = false;
+    for word in words {
+        if std::mem::take(&mut value) {
+            continue;
+        }
+        // Git's `-p` is `--paginate`, and takes none.
+        value = valued.contains(&word.as_str()) && !(program == "git" && word == "-p");
+        if !word.starts_with('-') {
+            plain.push(word);
+        }
+    }
+    let verb = plain.first().copied().unwrap_or_default();
+    let then = plain.get(1).copied().unwrap_or_default();
+    let has = |word: &str| words.iter().any(|w| w.eq_ignore_ascii_case(word));
+    // Anywhere in the line: an option of compose's not known here may hide the verb.
+    let compose =
+        || plain.contains(&"rm") || (plain.contains(&"down") && (has("-v") || has("--volumes")));
+    match program {
+        "rm" | "rmdir" | "unlink" => true,
+        "find" => has("-delete"),
+        "rsync" => words
+            .iter()
+            .any(|w| w.starts_with("--del") || w == "--remove-source-files"),
+        "git" => match verb {
+            "rm" => !has("--cached"),
+            // Files given back as they were: what was not committed is gone.
+            "checkout" => {
+                let branch = ["-b", "-B", "-t", "--track", "--orphan"]
+                    .into_iter()
+                    .any(has);
+                has("--") || plain.contains(&".") || (plain.len() > 2 && !branch)
+            }
+            "switch" => ["-f", "--force", "--discard-changes"].into_iter().any(has),
+            _ => false,
+        },
+        "gh" if verb == "api" => ["DELETE", "-XDELETE", "-X=DELETE", "--method=DELETE"]
+            .into_iter()
+            .any(has),
+        "gh" => then.starts_with("delete") || then.ends_with("-delete"),
+        "docker-compose" | "podman-compose" => compose(),
+        "docker" | "podman" => match verb {
+            "rm" | "rmi" => true,
+            "compose" => compose(),
+            "run" | "exec" | "logs" | "start" | "stop" | "build" | "pull" | "push" | "inspect" => {
+                false
+            }
+            _ => ["rm", "remove", "prune"].contains(&then),
+        },
+        _ => false,
+    }
+}
+
+/// Whether the call deletes, rewrites the history GitHub has or changes
+/// production, whatever the notes say of it (#89): "Always" never covers it.
+pub fn destroys(call: &Call<'_>) -> bool {
+    let found = shell::look(call, None);
+    [Kind::Delete, Kind::History, Kind::Production]
+        .iter()
+        .any(|kind| found.kinds.contains(kind))
+        || found
+            .commands
+            .iter()
+            .filter_map(|command| command.split_first())
+            .any(|(program, words)| deletes(program, words))
+}
+
 /// A path picked in the system's window, as a note lists it: `~` for the
 /// home, and a folder ending in `/` (what is inside goes with it).
 pub fn picked(path: &Path, home: Option<&Path>, folder: bool) -> String {

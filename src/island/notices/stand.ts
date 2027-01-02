@@ -1,7 +1,7 @@
 import { api, type GithubNotice, NOTICE_SWITCH } from "../../shared/ipc";
 import { t } from "../../shared/i18n";
 import { hears, playSound } from "../../shared/sounds";
-import { cardLine } from "../cards/cards";
+import { cardLine, cardTone } from "../cards/cards";
 import { askCame } from "../github/ask";
 import { heldReplies, letGo } from "../github/reply";
 import { photoKey } from "../github/faces";
@@ -182,13 +182,14 @@ export function updateTone(): void {
   for (const key of previousStates.keys()) if (!live.has(key)) previousStates.delete(key);
   const cards = new Set(cardIds());
   const newCard = [...cards].some((id) => !rungCards.has(id));
+  const cardRing = topTone(isle.snapshot.approvals.filter((card) => !rungCards.has(card.request_id)).map(cardTone));
   for (const id of rungCards) if (!cards.has(id)) rungCards.delete(id);
   for (const id of cards) rungCards.add(id);
   spoken.push(...requestSpoken.splice(0));
   const came = [...spoken, ...freshGithubNotices()].sort((a, b) => rank(b.tone) - rank(a.tone));
   for (const view of came) happened(view);
   keepDone(seenNotices);
-  let ring: Tone = newCard ? "amber" : "gray";
+  let ring: Tone = newCard ? topTone(["amber", cardRing]) : "gray";
   if (isle.away) {
     // Nobody is looking (#157): what came waits on Home, without a sound or a phrase.
     isle.cardWhileAway ||= newCard;
@@ -237,7 +238,7 @@ export function updateTone(): void {
 /** The island's color (#258): amber and red while they stand, the others while their phrase speaks. */
 export function colorNow(stand: ViewNotice[]): Tone {
   const urgent = (t: Tone): Tone => (rank(t) >= rank("amber") ? t : "gray");
-  return topTone([...(jiraAsking() ? ["amber" as const] : []), ...reminderTones(), ...cleanupWarned().map((): Tone => "amber"), ...isle.snapshot.sessions.map((s) => urgent(toneOf(s))), ...stand.map((n) => urgent(n.tone)), phraseNow(stand)?.tone ?? "gray"]);
+  return topTone([...isle.snapshot.approvals.map(cardTone), ...(jiraAsking() ? ["amber" as const] : []), ...reminderTones(), ...cleanupWarned().map((): Tone => "amber"), ...isle.snapshot.sessions.map((s) => urgent(toneOf(s))), ...stand.map((n) => urgent(n.tone)), phraseNow(stand)?.tone ?? "gray"]);
 }
 
 /** What a notice's line shows: who, their photo as it is now (#90), what and where. */
@@ -267,7 +268,7 @@ export function waitingNow(stand: ViewNotice[]): Waiting {
   const needs = needsOf(stand);
   return {
     lines: [
-      ...cards.map((card): Line => ({ key: card.request_id, tone: "amber", parts: () => cardLine(card), act: t("needs.answer"), go: () => goToCards(card.request_id) })),
+      ...cards.map((card): Line => ({ key: card.request_id, tone: cardTone(card), parts: () => cardLine(card), act: t("needs.answer"), go: () => goToCards(card.request_id) })),
       ...(jira ? [{
         key: jiraCardId(jira),
         tone: jiraTone,
@@ -297,7 +298,7 @@ export function waitingNow(stand: ViewNotice[]): Waiting {
       })),
       ...needs.map((need): Line => ({ key: need.key, tone: need.tone, parts: (whole) => noticeLine(need.lead, pullByUrl, whole), act: act(need.lead), go: () => goTo(need.lead), done: () => markDone(need) })),
     ],
-    tone: topTone([...cards.map((): Tone => "amber"), ...(jira ? [jiraTone] as const : []), ...reminders.map((task) => TONE[task.priority]), ...warned.map((): Tone => "amber"), ...needs.map((n) => n.tone)]),
+    tone: topTone([...cards.map(cardTone), ...(jira ? [jiraTone] as const : []), ...reminders.map((task) => TONE[task.priority]), ...warned.map((): Tone => "amber"), ...needs.map((n) => n.tone)]),
     key: [...cards.map((c) => c.request_id), ...(jira ? [jiraKey(jira)] : []), ...reminders.map(reminderKey), ...warned.map((one) => `${one.about} ${one.small}`), ...needs.map((n) => lineKey(n.lead))].join(),
     needs,
   };

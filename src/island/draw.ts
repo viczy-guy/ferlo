@@ -157,7 +157,7 @@ export function render(): void {
 
 /** Closed, with no agent at work, nothing waiting for you, no Atlantis run and the mouse far, the island rests in a while. */
 export function restSoon(anew = false): void {
-  restWhen(drawnMode === "folded" && !isle.away && !pointerIn && !mouseNear() && isle.tone !== "amber" && atlantisRuns === 0 && atWorkNow() === 0 && jiraBusy() === null && !botBusy() && !readingNow(), anew);
+  restWhen(drawnMode === "folded" && !isle.away && !pointerIn && !mouseNear() && isle.tone !== "amber" && cardIds().length === 0 && atlantisRuns === 0 && atWorkNow() === 0 && jiraBusy() === null && !botBusy() && !readingNow(), anew);
 }
 
 /** How it was last drawn: another way, its content comes in softly. */

@@ -78,6 +78,14 @@ export function detailBox(approval: PendingApproval): HTMLElement | null {
   return detail;
 }
 
+/** What a card names as a risk, each a fact Rust found (#256, #89). */
+export const risksOf = (approval: PendingApproval): string[] =>
+  [approval.destructive && t("card.destructive"), approval.outside_project && t("card.outsideProject"), approval.outside_sandbox && t("card.outsideSandbox")]
+    .filter((risk): risk is string => Boolean(risk));
+
+/** Its color, and its sound's: red for what destroys (#89). */
+export const cardTone = (approval: PendingApproval): "amber" | "red" => (approval.destructive ? "red" : "amber");
+
 /** A card as a line: who wants what, and where. */
 export function cardLine(approval: PendingApproval): HTMLElement[] {
   const wants = WANTS.get(approval.tool_name);
@@ -90,7 +98,7 @@ export function cardLine(approval: PendingApproval): HTMLElement[] {
 /** `name`, its conversation's: several may work in one folder. */
 export function approvalCard(approval: PendingApproval, mascot: Mascot, rerender: () => void, name = ""): HTMLElement {
   const id = approval.request_id;
-  const card = el("div", "card approval permission");
+  const card = el("div", approval.destructive ? "card approval permission permission--red" : "card approval permission");
   card.dataset.card = id;
   notePresses(card, id);
   lightUp(card, id);
@@ -128,10 +136,10 @@ export function approvalCard(approval: PendingApproval, mascot: Mascot, rerender
     }
   }
 
-  const risks = [approval.outside_project && t("card.outsideProject"), approval.outside_sandbox && t("card.outsideSandbox")];
-  if (risks.some(Boolean)) {
+  const risks = risksOf(approval);
+  if (risks.length > 0) {
     const row = el("div", "card-risks");
-    for (const risk of risks) if (risk) row.append(el("span", "card-risk", risk));
+    row.append(...risks.map((risk) => el("span", "card-risk", risk)));
     card.append(row);
   }
 

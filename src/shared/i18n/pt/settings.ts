@@ -322,8 +322,10 @@ export const settings: typeof import("../en/settings").settings = {
   "rules.remove": "Remover",
   "rules.removeAll": "Remover todas",
   "rules.confirm": (n: number) => (n === 1 ? "Clique de novo para remover a regra" : `Clique de novo para remover as ${n} regras`),
-  "rules.every": (pattern: string) => `Todo comando "${pattern}", sem perguntar`,
+  "rules.every": (pattern: string) => `Todo comando "${pattern}", sem perguntar; o que apaga, reescreve o histórico do Git ou mexe em produção continua perguntando`,
   "rules.exact": (tool: string, pattern: string) => `${tool} exatamente em ${pattern}, sem perguntar`,
+  "rules.where": (agent: string, folder: string) => `só o ${agent}, em ${folder}`,
+  "rules.anywhere": "qualquer agente, em qualquer pasta (regra antiga)",
 
   "updates.unsupported": "Não disponível neste pacote: atualize pelo gerenciador de pacotes.",
   "updates.idle": "Ligado · em dia",
@@ -414,6 +416,7 @@ export const settings: typeof import("../en/settings").settings = {
   "card.inChatOf": "na conversa de",
   "card.outsideProject": "fora da pasta do projeto",
   "card.outsideSandbox": "fora do sandbox",
+  "card.destructive": "apaga, reescreve o histórico do Git ou mexe em produção: sempre pergunta",
   "card.ruleSaved": "Regra salva",
   "card.moreLines": (n: number) =>
     n === 1 ? "mais 1 linha não mostrada — responda no terminal para vê-la" : `mais ${n} linhas não mostradas — responda no terminal para vê-las`,
