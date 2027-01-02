@@ -2122,8 +2122,8 @@ Unanswered, it stays in the status over Settings' cards, which leads to
 General, whose switch changes the answer.
 
 While on, Ferlo fetches the release manifest (`latest.json` of the latest
-published GitHub release) at launch and every 6 hours, and sends nothing but
-that request. A newer version is downloaded in the background and verified against
+published GitHub release) at launch and every 6 hours (10 minutes after a check
+that got no answer), and sends nothing but that request. A newer version is downloaded in the background and verified against
 the minisign public key compiled into the app; the signature must also name the
 announced version, so a tampered manifest cannot downgrade to an older signed
 build. A package that fails verification is discarded and reported in Settings.

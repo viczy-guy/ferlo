@@ -27,6 +27,9 @@ pub const GONE: &str = "gone";
 /// Installed, the update screen's car speeds off before Ferlo restarts (#265).
 const CAR_LEAVES: Duration = Duration::from_millis(1250);
 const CHECK_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
+/// A check that did not reach GitHub (at login, before the Wi-Fi) is tried
+/// again sooner; a package that failed is not, to not download it over and over.
+const CHECK_AFTER_NO_ANSWER: Duration = Duration::from_secs(10 * 60);
 /// A check that hangs (a connection dropped mid-request) would stop every
 /// later check until a restart: the plugin's request has no time limit.
 const CHECK_TIMEOUT: Duration = Duration::from_secs(60);
@@ -519,6 +522,7 @@ pub async fn checker(app: AppHandle) {
     // A package left by an earlier run is never installed: it is found again.
     forget_package();
     loop {
+        let mut wait = CHECK_EVERY;
         let due = {
             let mut inner = state.lock();
             let due = inner.status.enabled == Some(true)
@@ -541,6 +545,10 @@ pub async fn checker(app: AppHandle) {
             let result = fetch(&app, revision, testing).await;
             let mut inner = state.lock();
             if inner.revision == revision {
+                // `fetch` reports "downloading" once a newer version was found.
+                if result.is_err() && inner.status.state != "downloading" {
+                    wait = CHECK_AFTER_NO_ANSWER;
+                }
                 let unchanged = quiet && matches!(result, Ok(None));
                 match result {
                     Ok(Some((update, path))) => {
@@ -564,7 +572,7 @@ pub async fn checker(app: AppHandle) {
                 let _ = std::fs::remove_file(path);
             }
         }
-        let _ = tokio::time::timeout(CHECK_EVERY, state.wake.notified()).await;
+        let _ = tokio::time::timeout(wait, state.wake.notified()).await;
     }
 }
 
