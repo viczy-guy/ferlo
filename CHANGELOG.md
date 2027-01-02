@@ -26,7 +26,8 @@ follows [Semantic Versioning](https://semver.org).
 ### Fixed
 
 - **`CORTEX_SOCKET` in a folder that is not Ferlo's**, such as `/tmp` (#205): Ferlo
-  listens there, and no longer changes that folder's permissions.
+  listens there, and no longer changes that folder's permissions. A folder where
+  other users could replace the socket is refused.
 
 ### Removed
 

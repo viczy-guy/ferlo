@@ -281,20 +281,43 @@ fn file_gone(path: &str, bound: u64) -> bool {
 
 /// The socket's folder, closed to others when it is Ferlo's own (`ours`) or
 /// made here. One the user chose with `CORTEX_SOCKET` and that was already
-/// there keeps its permissions (#205): the socket itself is `0600`.
+/// there keeps its permissions (#205): the socket itself is `0600`. Refused
+/// when others could put their own socket in its place: they write in the
+/// folder, and it does not keep each file to its owner (`/tmp` does).
 #[cfg(unix)]
 fn private_folder(dir: &std::path::Path, ours: bool) -> std::io::Result<()> {
     use std::os::unix::fs::PermissionsExt;
     if dir.is_dir() && !ours {
+        let mode = std::fs::metadata(dir)?.permissions().mode();
+        if mode & 0o022 != 0 && mode & 0o1000 == 0 {
+            return Err(std::io::Error::other(
+                "others write in the folder of CORTEX_SOCKET: give it one of its own",
+            ));
+        }
         return Ok(());
     }
     std::fs::create_dir_all(dir)?;
     std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
 }
 
+/// The socket just bound at `path`, closed to others; whoever connected
+/// before that, in a folder others reach, is let go unheard.
+#[cfg(unix)]
+fn only_this_user(
+    listener: std::os::unix::net::UnixListener,
+    path: &str,
+) -> std::io::Result<std::os::unix::net::UnixListener> {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
+    listener.set_nonblocking(true)?;
+    while listener.accept().is_ok() {}
+    Ok(listener)
+}
+
 #[cfg(unix)]
 pub async fn serve(app: AppHandle, again: bool) -> std::io::Result<()> {
-    use std::os::unix::fs::{FileTypeExt, MetadataExt, PermissionsExt};
+    use std::os::unix::fs::{FileTypeExt, MetadataExt};
+    use std::os::unix::net::UnixListener as Bound;
     use tokio::net::UnixListener;
 
     let path = endpoint_path();
@@ -304,7 +327,7 @@ pub async fn serve(app: AppHandle, again: bool) -> std::io::Result<()> {
     private_folder(dir, path == default_endpoint())?;
     // `bind` fails on an existing file: either another copy listens there,
     // or it is a socket left by a crash, which is removed and claimed.
-    let listener = match UnixListener::bind(&path) {
+    let listener = match Bound::bind(&path) {
         Ok(listener) => listener,
         // Served again (decision 51): whatever holds the path stays; the next try waits for it to be free.
         Err(e) if again => return Err(e),
@@ -319,7 +342,7 @@ pub async fn serve(app: AppHandle, again: bool) -> std::io::Result<()> {
                 ));
             }
             let _ = std::fs::remove_file(&path);
-            UnixListener::bind(&path)?
+            Bound::bind(&path)?
         }
         Err(e) => return Err(e),
     };
@@ -331,7 +354,7 @@ pub async fn serve(app: AppHandle, again: bool) -> std::io::Result<()> {
         ));
     }
     let ino = made.ino();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
+    let listener = UnixListener::from_std(only_this_user(listener, &path)?)?;
     bound(&app);
 
     let look = Duration::from_millis(ferlo_core::link::LOOK_EVERY_MS);
@@ -611,6 +634,28 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
+    fn who_connected_before_the_socket_was_closed_to_others_is_not_heard() {
+        use std::os::unix::fs::PermissionsExt;
+        use std::os::unix::net::{UnixListener, UnixStream};
+        let path = std::env::temp_dir().join(format!("ferlo-early-{}.sock", std::process::id()));
+        let path = path.to_str().unwrap();
+        let _ = std::fs::remove_file(path);
+        let listener = UnixListener::bind(path).unwrap();
+        let _early = [
+            UnixStream::connect(path).unwrap(),
+            UnixStream::connect(path).unwrap(),
+        ];
+        let listener = only_this_user(listener, path).unwrap();
+        let mode = std::fs::metadata(path).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+        assert!(listener.accept().is_err(), "nobody waits");
+        let _late = UnixStream::connect(path).unwrap();
+        assert!(listener.accept().is_ok());
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[cfg(unix)]
+    #[test]
     fn a_folder_the_user_chose_keeps_its_permissions_and_ferlos_is_closed() {
         use std::os::unix::fs::PermissionsExt;
         let root = std::env::temp_dir().join(format!("ferlo-folder-{}", std::process::id()));
@@ -621,6 +666,12 @@ mod tests {
         std::fs::set_permissions(&root, open).unwrap();
         private_folder(&root, false).unwrap();
         assert_eq!(mode(&root) & 0o777, 0o755);
+        // Others write in it: only where each file stays its owner's, as in `/tmp`.
+        for (bits, taken) in [(0o777, false), (0o770, false), (0o1777, true)] {
+            std::fs::set_permissions(&root, std::fs::Permissions::from_mode(bits)).unwrap();
+            assert_eq!(private_folder(&root, false).is_ok(), taken, "{bits:o}");
+            assert_eq!(mode(&root) & 0o7777, bits);
+        }
         // Made here, or Ferlo's own: nobody else gets in.
         private_folder(&root.join("new"), false).unwrap();
         assert_eq!(mode(&root.join("new")) & 0o777, 0o700);
