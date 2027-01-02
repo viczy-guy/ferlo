@@ -243,7 +243,8 @@ fn deletes(program: &str, words: &[String]) -> bool {
         if std::mem::take(&mut value) {
             continue;
         }
-        value = valued.contains(&word.as_str());
+        // Git's `-p` is `--paginate`, and takes none.
+        value = valued.contains(&word.as_str()) && !(program == "git" && word == "-p");
         if !word.starts_with('-') {
             plain.push(word);
         }
@@ -251,17 +252,35 @@ fn deletes(program: &str, words: &[String]) -> bool {
     let verb = plain.first().copied().unwrap_or_default();
     let then = plain.get(1).copied().unwrap_or_default();
     let has = |word: &str| words.iter().any(|w| w.eq_ignore_ascii_case(word));
+    // Anywhere in the line: an option of compose's not known here may hide the verb.
+    let compose =
+        || plain.contains(&"rm") || (plain.contains(&"down") && (has("-v") || has("--volumes")));
     match program {
         "rm" | "rmdir" | "unlink" => true,
         "find" => has("-delete"),
-        "git" => verb == "rm" && !has("--cached"),
-        "gh" if verb == "api" => ["DELETE", "-XDELETE", "--method=DELETE"]
+        "rsync" => words
+            .iter()
+            .any(|w| w.starts_with("--del") || w == "--remove-source-files"),
+        "git" => match verb {
+            "rm" => !has("--cached"),
+            // Files given back as they were: what was not committed is gone.
+            "checkout" => {
+                let branch = ["-b", "-B", "-t", "--track", "--orphan"]
+                    .into_iter()
+                    .any(has);
+                has("--") || plain.contains(&".") || (plain.len() > 2 && !branch)
+            }
+            "switch" => ["-f", "--force", "--discard-changes"].into_iter().any(has),
+            _ => false,
+        },
+        "gh" if verb == "api" => ["DELETE", "-XDELETE", "-X=DELETE", "--method=DELETE"]
             .into_iter()
             .any(has),
-        "gh" => then.starts_with("delete"),
+        "gh" => then.starts_with("delete") || then.ends_with("-delete"),
+        "docker-compose" | "podman-compose" => compose(),
         "docker" | "podman" => match verb {
             "rm" | "rmi" => true,
-            "compose" => then == "rm" || (then == "down" && (has("-v") || has("--volumes"))),
+            "compose" => compose(),
             "run" | "exec" | "logs" | "start" | "stop" | "build" | "pull" | "push" | "inspect" => {
                 false
             }
