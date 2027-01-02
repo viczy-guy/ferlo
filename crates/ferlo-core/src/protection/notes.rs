@@ -99,9 +99,6 @@ pub struct Note {
     /// writing there is not [`Kind::Outside`] for this note.
     #[serde(default)]
     pub write: Vec<String>,
-    /// Advice that goes along with what is asked: kept, not enforced.
-    #[serde(default)]
-    pub instructions: String,
     #[serde(default)]
     pub applies: Vec<Target>,
 }
@@ -143,7 +140,6 @@ impl Note {
             files: Vec::new(),
             commands: Vec::new(),
             write: Vec::new(),
-            instructions: String::new(),
             applies: vec![Target::All],
         }
     }
@@ -160,7 +156,6 @@ impl Note {
         let sizes_ok = !self.name.is_empty()
             && self.name.chars().count() <= MAX_NAME
             && self.why.chars().count() <= MAX_WHY
-            && self.instructions.chars().count() <= MAX_INSTRUCTIONS
             && !self.name.chars().any(char::is_control);
         if !id_ok || !sizes_ok {
             return None;

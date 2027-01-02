@@ -13,7 +13,6 @@ export interface SecNote {
   commands: string[];
   /** Folders outside the project it may still write in, `~/…` or absolute. */
   write: string[];
-  instructions: string;
   applies: SecTarget[];
 }
 export interface Protection {

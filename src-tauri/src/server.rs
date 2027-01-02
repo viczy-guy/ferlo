@@ -279,6 +279,19 @@ fn file_gone(path: &str, bound: u64) -> bool {
 // ---------------------------------------------------------------------------
 // Unix: a socket file reachable only by this user.
 
+/// The socket's folder, closed to others when it is Ferlo's own (`ours`) or
+/// made here. One the user chose with `CORTEX_SOCKET` and that was already
+/// there keeps its permissions (#205): the socket itself is `0600`.
+#[cfg(unix)]
+fn private_folder(dir: &std::path::Path, ours: bool) -> std::io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    if dir.is_dir() && !ours {
+        return Ok(());
+    }
+    std::fs::create_dir_all(dir)?;
+    std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
+}
+
 #[cfg(unix)]
 pub async fn serve(app: AppHandle, again: bool) -> std::io::Result<()> {
     use std::os::unix::fs::{FileTypeExt, MetadataExt, PermissionsExt};
@@ -288,8 +301,7 @@ pub async fn serve(app: AppHandle, again: bool) -> std::io::Result<()> {
     let dir = std::path::Path::new(&path)
         .parent()
         .ok_or_else(|| std::io::Error::other("endpoint has no parent directory"))?;
-    std::fs::create_dir_all(dir)?;
-    std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))?;
+    private_folder(dir, path == default_endpoint())?;
     // `bind` fails on an existing file: either another copy listens there,
     // or it is a socket left by a crash, which is removed and claimed.
     let listener = match UnixListener::bind(&path) {
@@ -595,6 +607,26 @@ mod tests {
         assert!(left, "a file left behind by a crash");
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_the_user_chose_keeps_its_permissions_and_ferlos_is_closed() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = std::env::temp_dir().join(format!("ferlo-folder-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let mode = |dir: &std::path::Path| std::fs::metadata(dir).unwrap().permissions().mode();
+        let open = std::fs::Permissions::from_mode(0o755);
+        std::fs::set_permissions(&root, open).unwrap();
+        private_folder(&root, false).unwrap();
+        assert_eq!(mode(&root) & 0o777, 0o755);
+        // Made here, or Ferlo's own: nobody else gets in.
+        private_folder(&root.join("new"), false).unwrap();
+        assert_eq!(mode(&root.join("new")) & 0o777, 0o700);
+        private_folder(&root, true).unwrap();
+        assert_eq!(mode(&root) & 0o777, 0o700);
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[cfg(windows)]

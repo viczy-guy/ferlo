@@ -26,12 +26,7 @@ pub const CARDS: &str = "cards";
 pub const GONE: &str = "gone";
 /// Installed, the update screen's car speeds off before Ferlo restarts (#265).
 const CAR_LEAVES: Duration = Duration::from_millis(1250);
-// shortcut: every minute while the maintainer tests releases (24/11/2026);
-// back to 6 hours when the testing phase ends (#158).
-const CHECK_EVERY: Duration = Duration::from_secs(60);
-/// A package that failed to download or verify waits the old pace: a broken
-/// release must not be downloaded every minute (82 MB for the AppImage).
-const CHECK_AFTER_BAD_PACKAGE: Duration = Duration::from_secs(6 * 60 * 60);
+const CHECK_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
 /// A check that hangs (a connection dropped mid-request) would stop every
 /// later check until a restart: the plugin's request has no time limit.
 const CHECK_TIMEOUT: Duration = Duration::from_secs(60);
@@ -524,14 +519,13 @@ pub async fn checker(app: AppHandle) {
     // A package left by an earlier run is never installed: it is found again.
     forget_package();
     loop {
-        let mut bad_package = false;
         let due = {
             let mut inner = state.lock();
             let due = inner.status.enabled == Some(true)
                 && !inner.installing
                 && matches!(inner.status.state, "idle" | "error");
-            // From "up to date" the check is quiet: every minute, Settings
-            // would blink "Checking…".
+            // From "up to date" the check is quiet: Settings would blink
+            // "Checking…" on its own.
             let quiet = inner.status.state == "idle";
             if due {
                 inner.status.state = "checking";
@@ -547,8 +541,6 @@ pub async fn checker(app: AppHandle) {
             let result = fetch(&app, revision, testing).await;
             let mut inner = state.lock();
             if inner.revision == revision {
-                // `fetch` reports "downloading" once a newer version was found.
-                bad_package = result.is_err() && inner.status.state == "downloading";
                 let unchanged = quiet && matches!(result, Ok(None));
                 match result {
                     Ok(Some((update, path))) => {
@@ -572,12 +564,7 @@ pub async fn checker(app: AppHandle) {
                 let _ = std::fs::remove_file(path);
             }
         }
-        let wait = if bad_package {
-            CHECK_AFTER_BAD_PACKAGE
-        } else {
-            CHECK_EVERY
-        };
-        let _ = tokio::time::timeout(wait, state.wake.notified()).await;
+        let _ = tokio::time::timeout(CHECK_EVERY, state.wake.notified()).await;
     }
 }
 

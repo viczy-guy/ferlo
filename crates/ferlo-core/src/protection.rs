@@ -1,7 +1,6 @@
 //! Protection (the plan's 14, decisions 42 and 43): security notes, each a
-//! choice per kind of action (free, ask, block), the files never read, the
-//! user's own commands and the instructions that go along, applied to the
-//! agents and the bots. The relay decides with [`verdict`] before a tool
+//! choice per kind of action (free, ask, block), the files never read and the
+//! user's own commands, applied to the agents and the bots. The relay decides with [`verdict`] before a tool
 //! runs, with Ferlo open or not; nothing here reads a file, a clock or the
 //! environment: Ferlo's folder, the home and the time are arguments.
 //!
@@ -56,7 +55,6 @@ const MAX_WHY: usize = 200;
 /// Files never read, and commands of yours, per note.
 const MAX_ENTRIES: usize = 32;
 const MAX_ENTRY: usize = 200;
-const MAX_INSTRUCTIONS: usize = 2_000;
 const MAX_SESSION: usize = 128;
 const MAX_CWD: usize = 1_000;
 const MAX_TOOL: usize = 64;

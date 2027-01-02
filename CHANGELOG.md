@@ -14,13 +14,25 @@ follows [Semantic Versioning](https://semver.org).
 
 ### Changed
 
+- **Ferlo checks for updates every 6 hours**, and at launch (#158): every minute was
+  for its testing phase.
+- **On Windows, a new install opens at login only once you turn it on**, in Settings →
+  General. One that already opens goes on as it is.
 - **On macOS, Ferlo now comes as a `.pkg`** instead of the `.dmg`. Installing
   asks for an administrator's password, and so may the updates of a Ferlo installed
   that way. One already installed on Apple Silicon keeps updating
   as before.
 
+### Fixed
+
+- **`CORTEX_SOCKET` in a folder that is not Ferlo's**, such as `/tmp` (#205): Ferlo
+  listens there, and no longer changes that folder's permissions.
+
 ### Removed
 
+- **"Instructions that go along", in the security notes:** they were kept with the
+  note and never reached an agent. What was written there goes at the next change
+  to the notes.
 - **Macs with an Intel processor:** 0.15.0 is the last version for them. An
   installed Ferlo goes on working, but its check for updates now fails.
 

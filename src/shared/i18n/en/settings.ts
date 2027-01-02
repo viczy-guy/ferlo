@@ -332,7 +332,7 @@ export const settings = {
   "updates.downloading": (version: string) => `Downloading Ferlo ${version}…`,
   "updates.ready": (version: string) => `Ferlo ${version} is ready`,
   "updates.failed": "Update check failed",
-  "updates.note": "When on, Ferlo asks GitHub for a new release at launch and every minute, and sends nothing else. An update is installed only if it carries Ferlo's signature, and only when you ask for it: Update and restart, or ↑ on the island.",
+  "updates.note": "When on, Ferlo asks GitHub for a new release at launch and every 6 hours, and sends nothing else. An update is installed only if it carries Ferlo's signature, and only when you ask for it: Update and restart, or ↑ on the island.",
   "updates.restart": "Update and restart",
   "updates.to": (version: string) => `Update to ${version}`,
   "updates.waiting": (n: number): string => (n === 1 ? "Updates when it finishes" : "Updates when they finish"),
