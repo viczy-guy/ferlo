@@ -182,7 +182,7 @@ async function start(): Promise<void> {
     } else if (isle.cardWhileAway) {
       isle.cardWhileAway = false;
       // Back with an agent waiting: its card comes first, and rings once (#157).
-      if (cardIds().length > 0 && isle.soundReady) playSound("amber");
+      if (cardIds().length > 0 && isle.soundReady) playSound(isle.snapshot.approvals.some((card) => card.destructive) ? "red" : "amber");
     }
     // Back: the first steps that waited for somebody to look open now (#264).
     if (!isle.away && isle.stepsOwed && revealed) reveal();

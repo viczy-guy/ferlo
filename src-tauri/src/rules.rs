@@ -76,6 +76,8 @@ mod tests {
         let rules = vec![AlwaysRule {
             tool_name: "Bash".into(),
             pattern: "cargo".into(),
+            agent: None,
+            folder: None,
         }];
         save_at(&file.0, &rules).unwrap();
         assert_eq!(load_at(&file.0), rules);

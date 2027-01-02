@@ -9,7 +9,7 @@
 import { api, type BotItem, type JiraItem, type PendingApproval, type PullRequest } from "../../shared/ipc";
 import { el } from "../../shared/dom";
 import { t } from "../../shared/i18n";
-import { cardLine, detailBox, folderOf, lightUp, notePresses, settled } from "../cards/cards";
+import { cardLine, detailBox, folderOf, lightUp, notePresses, risksOf, settled } from "../cards/cards";
 import { firstLine } from "../conversations/conversations";
 import { heavyNote, heavyRows, type Warned } from "../cleanup/cleanup";
 import { askCard } from "../github/ask";
@@ -136,7 +136,6 @@ export function approvalOut(approval: PendingApproval, name: string, more: numbe
   const [icon, words] = cardLine(approval);
   const title = words?.querySelector("b")?.textContent ?? "";
   const body = detailBox(approval);
-  const risks = [approval.outside_project && t("card.outsideProject"), approval.outside_sandbox && t("card.outsideSandbox")].filter((r): r is string => Boolean(r));
   const buttons = approval.questions.length > 0
     ? [outButton(`${t("out.answer")} ›`, go, true)]
     : [
@@ -155,7 +154,7 @@ export function approvalOut(approval: PendingApproval, name: string, more: numbe
     key: `card:${id}`,
     head: [...(icon ? [icon] : []), title],
     // Which conversation, too: several may work in one folder.
-    sub: [...risks, name, folderOf(approval)].filter(Boolean).join(" · "),
+    sub: [...risksOf(approval), name, folderOf(approval)].filter(Boolean).join(" · "),
     ...(body ? { body } : {}),
     buttons,
     more,

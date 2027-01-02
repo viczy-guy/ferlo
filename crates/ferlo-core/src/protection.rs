@@ -215,6 +215,35 @@ pub fn sends(call: &Call<'_>, place: &Place) -> bool {
         .contains(&Kind::Push)
 }
 
+/// Programs, and the words of theirs, that delete: no kind of action says it
+/// of them where the notes do not hold them (`rm` in the project is free).
+const DELETES: &[(&str, &[&str])] = &[
+    ("rm", &[]),
+    ("rmdir", &[]),
+    ("unlink", &[]),
+    ("find", &["-delete"]),
+    ("gh", &["delete", "delete-asset"]),
+    ("docker", &["rm", "rmi", "prune"]),
+    ("podman", &["rm", "rmi", "prune"]),
+];
+
+/// Whether the call deletes, rewrites Git's history or changes production,
+/// whatever the notes say of it (#89): "Always" never covers it.
+pub fn destroys(call: &Call<'_>) -> bool {
+    let found = shell::look(call, None);
+    [Kind::Delete, Kind::History, Kind::Production]
+        .iter()
+        .any(|kind| found.kinds.contains(kind))
+        || found.commands.iter().any(|command| {
+            command.split_first().is_some_and(|(program, words)| {
+                DELETES.iter().any(|(name, verbs)| {
+                    program == name
+                        && (verbs.is_empty() || words.iter().any(|w| verbs.contains(&w.as_str())))
+                })
+            })
+        })
+}
+
 /// A path picked in the system's window, as a note lists it: `~` for the
 /// home, and a folder ending in `/` (what is inside goes with it).
 pub fn picked(path: &Path, home: Option<&Path>, folder: bool) -> String {

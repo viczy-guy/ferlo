@@ -209,6 +209,8 @@ export interface PendingApproval {
   /** Risks the card names, each a fact Rust found (#256). */
   outside_project: boolean;
   outside_sandbox: boolean;
+  /** It deletes, rewrites Git's history or changes production (#89): a red card, asked every time. */
+  destructive: boolean;
   created_ms: number;
   /** Asked from the island (ADR 0006): the request it belongs to. Waits 9 minutes; no terminal to answer in. */
   request: string | null;
@@ -220,6 +222,9 @@ export interface PendingApproval {
 export interface AlwaysRule {
   tool_name: string;
   pattern: string;
+  /** The agent and the folder it was given for (#88); absent in one from before 1.0, for any of them. */
+  agent?: string;
+  folder?: string;
 }
 
 export interface Snapshot {

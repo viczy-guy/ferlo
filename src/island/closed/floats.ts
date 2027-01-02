@@ -1,7 +1,7 @@
 import type { JiraItem, PendingApproval, SessionView } from "../../shared/ipc";
 import { fromRust, t } from "../../shared/i18n";
 import { playSound } from "../../shared/sounds";
-import { savedNote } from "../cards/cards";
+import { cardTone, savedNote } from "../cards/cards";
 import { agentColor, agentIcon, byUrgency, sessionKey, type Tone } from "../notch";
 import { moveNow } from "../mascot/lively";
 import { idleUntil } from "../mascot/idle";
@@ -223,7 +223,7 @@ export function floatNow(card: boolean, phrase: ReturnType<typeof phraseNow>): F
         dismissed.add(first.request_id);
         hooks.fold();
       };
-      return { out: { ...approvalOut(first, session ? chatName(session) : "", more, () => goToCards(first.request_id), { ...hooks, fold: ignore }), who, badge: "wait", color: "var(--tone-amber)" }, tell: null };
+      return { out: { ...approvalOut(first, session ? chatName(session) : "", more, () => goToCards(first.request_id), { ...hooks, fold: ignore }), who, badge: "wait", color: `var(--tone-${cardTone(first)})` }, tell: null };
     }
     const jira = jiraUp();
     if (jira) {

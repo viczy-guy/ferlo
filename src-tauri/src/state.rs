@@ -363,6 +363,8 @@ mod tests {
         let rule = AlwaysRule {
             tool_name: "Bash".into(),
             pattern: "cargo".into(),
+            agent: None,
+            folder: None,
         };
         let state = AppState::with_rules(vec![rule.clone()]);
         let mut copy = state.rules();

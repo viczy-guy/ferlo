@@ -324,8 +324,10 @@ export const settings = {
   "rules.remove": "Remove",
   "rules.removeAll": "Remove all",
   "rules.confirm": (n: number) => (n === 1 ? "Click again to remove the rule" : `Click again to remove all ${n} rules`),
-  "rules.every": (pattern: string) => `Every "${pattern}" command, without asking`,
+  "rules.every": (pattern: string) => `Every "${pattern}" command, without asking; one that deletes or changes production still asks`,
   "rules.exact": (tool: string, pattern: string) => `${tool} on exactly ${pattern}, without asking`,
+  "rules.where": (agent: string, folder: string) => `only ${agent}, in ${folder}`,
+  "rules.anywhere": "any agent, in any folder (an old rule)",
 
   "updates.unsupported": "Not available for this package: update it with your package manager.",
   "updates.idle": "On · up to date",
@@ -416,6 +418,7 @@ export const settings = {
   "card.inChatOf": "for the conversation in",
   "card.outsideProject": "outside the project folder",
   "card.outsideSandbox": "outside the sandbox",
+  "card.destructive": "deletes or changes production: always asks",
   "card.ruleSaved": "Rule saved",
   "card.moreLines": (n: number) =>
     n === 1 ? "1 more line not shown — answer in the terminal to see it" : `${n} more lines not shown — answer in the terminal to see them`,

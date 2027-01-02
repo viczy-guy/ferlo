@@ -12,6 +12,7 @@ use serde_json::Value;
 
 use crate::diff::{self, DiffLine};
 use crate::event::{HookEvent, QUESTION_TOOL};
+use crate::protection;
 use crate::session::SessionKey;
 
 /// A pending request expires after this long and resolves to `Ask`.
@@ -52,6 +53,9 @@ pub struct PendingApproval {
     /// text (#256): a file outside the project, a command outside the sandbox.
     pub outside_project: bool,
     pub outside_sandbox: bool,
+    /// It deletes, rewrites Git's history or changes production (#89): a red
+    /// card with no "Always", asked every time.
+    pub destructive: bool,
     pub created_ms: u64,
     /// The request asked from the island it belongs to (ADR 0006): the card
     /// says so, waits [`CARD_WAIT_MS`](crate::requests::CARD_WAIT_MS) and,
@@ -105,15 +109,36 @@ pub struct AlwaysRule {
     pub tool_name: String,
     /// Exact detail for non-command tools; the program name for Bash.
     pub pattern: String,
+    /// The agent and the folder it was given for (#88). `None` only in a rule
+    /// from before 1.0, given for any of them: it goes on as the user gave it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<String>,
+}
+
+impl AlwaysRule {
+    /// Whether it answers a request whose own rule would be `asked`.
+    fn covers(&self, asked: &AlwaysRule) -> bool {
+        self.tool_name == asked.tool_name
+            && self.pattern == asked.pattern
+            && (self.agent.is_none() || self.agent == asked.agent)
+            && (self.folder.is_none() || self.folder == asked.folder)
+    }
 }
 
 pub const MAX_RULES: usize = 200;
 const MAX_RULE_TOOL_CHARS: usize = 128;
 const MAX_RULE_PATTERN_CHARS: usize = 2048;
+/// A longer command gets no rule: the protection's reading of it may stop
+/// before its end, and what it did not read could be what destroys.
+const MAX_RULE_COMMAND: usize = 8 * 1024;
 
 /// Serialize the versioned local rule format.
 pub fn rules_to_json(rules: &[AlwaysRule]) -> String {
-    format!("{:#}\n", serde_json::json!({"version": 1, "rules": rules}))
+    // 2: a rule names its agent and folder. A Ferlo from before must not read
+    // one as given for any of them: it finds no rules, and asks.
+    format!("{:#}\n", serde_json::json!({"version": 2, "rules": rules}))
 }
 
 /// Revalidate untrusted stored rules, retaining the first valid occurrences.
@@ -121,7 +146,7 @@ pub fn rules_from_json(text: &str) -> Vec<AlwaysRule> {
     let Ok(value) = serde_json::from_str::<Value>(text) else {
         return Vec::new();
     };
-    if !value.is_object() || value.get("version") != Some(&serde_json::json!(1)) {
+    if !matches!(value.get("version").and_then(Value::as_u64), Some(1 | 2)) {
         return Vec::new();
     }
     let Some(entries) = value.get("rules").and_then(Value::as_array) else {
@@ -141,11 +166,24 @@ pub fn rules_from_json(text: &str) -> Vec<AlwaysRule> {
         {
             continue;
         }
+        // Given and not a text, it is no rule: never one for any agent or folder.
+        let scope = |key: &str| match entry.get(key) {
+            None => Some(None),
+            Some(at) => at
+                .as_str()
+                .filter(|at| !at.is_empty() && at.chars().count() <= MAX_RULE_PATTERN_CHARS)
+                .map(|at| Some(at.to_owned())),
+        };
+        let (Some(agent), Some(folder)) = (scope("agent"), scope("folder")) else {
+            continue;
+        };
         let rule = AlwaysRule {
             tool_name: tool_name.into(),
             pattern: pattern.into(),
+            agent,
+            folder,
         };
-        if rule_for(tool_name, pattern).as_ref() == Some(&rule) && !rules.contains(&rule) {
+        if pattern_for(tool_name, pattern).as_deref() == Some(pattern) && !rules.contains(&rule) {
             rules.push(rule);
             if rules.len() == MAX_RULES {
                 break;
@@ -286,15 +324,33 @@ impl ApprovalQueue {
             .and_then(|i| i.get("dangerouslyDisableSandbox"))
             .and_then(Value::as_bool)
             == Some(true);
-        // What the protection says to ask about is asked every time: no rule for it.
-        let always_rule = if questions.is_empty() && !unsandboxed && ev.protection.is_none() {
-            rule_for(&tool_name, &detail)
-        } else {
-            None
-        };
-        if always_rule.as_ref().is_some_and(|r| self.rules.contains(r)) {
+        let folder = ev
+            .project
+            .clone()
+            .or_else(|| ev.cwd.clone())
+            .filter(|f| !f.is_empty());
+        let destructive = questions.is_empty() && destroys(ev, &tool_name);
+        // What the protection says to ask about, and what destroys (#89), is
+        // asked every time: no rule for it.
+        let always_rule =
+            if questions.is_empty() && !unsandboxed && !destructive && ev.protection.is_none() {
+                pattern_for(&tool_name, &detail).map(|pattern| AlwaysRule {
+                    tool_name: tool_name.clone(),
+                    pattern,
+                    agent: Some(ev.agent.as_str().to_owned()),
+                    folder: folder.clone(),
+                })
+            } else {
+                None
+            };
+        if always_rule
+            .as_ref()
+            .is_some_and(|asked| self.rules.iter().any(|r| r.covers(asked)))
+        {
             return Registered::AutoAllow;
         }
+        // With no folder told, a new rule would be one for any of them (#88).
+        let always_rule = always_rule.filter(|rule| rule.folder.is_some());
         if self.pending.len() >= MAX_PENDING {
             return Registered::Skip;
         }
@@ -316,9 +372,10 @@ impl ApprovalQueue {
             diff,
             diff_hidden,
             always_rule,
-            folder: ev.project.clone().or_else(|| ev.cwd.clone()),
+            folder,
             outside_project,
             outside_sandbox,
+            destructive,
             created_ms: now_ms,
             request: ev.request.clone(),
             helper: ev
@@ -388,6 +445,18 @@ impl ApprovalQueue {
     pub fn rules(&self) -> &[AlwaysRule] {
         &self.rules
     }
+}
+
+/// What the request does deletes, rewrites Git's history or changes production.
+fn destroys(ev: &HookEvent, tool_name: &str) -> bool {
+    ev.tool_input.as_ref().is_some_and(|input| {
+        protection::destroys(&protection::Call {
+            tool: tool_name,
+            input,
+            cwd: ev.cwd.as_deref(),
+            project: ev.project.as_deref(),
+        })
+    })
 }
 
 /// A file tool's path leads out of the project (#256). Only the project
@@ -562,19 +631,20 @@ fn questions_of(ev: &HookEvent) -> Vec<Question> {
     }
 }
 
-/// The rule a request generalizes to, or `None` when no safe rule exists.
+/// The pattern of the rule a request generalizes to, or `None` when no safe
+/// rule exists.
 ///
-/// Rules are only ever matched by equality with this function's output for
-/// the incoming request, so a pattern it cannot produce is inert.
+/// Patterns are only ever matched by equality with this function's output for
+/// the incoming request, so one it cannot produce is inert.
 ///
 /// Conservative on purpose. A shell command generalizes to its program
 /// (`cargo test` → every `cargo …`), and only when the line is a single plain
 /// command: anything that could chain, pipe, redirect or substitute gets no
 /// rule and therefore always shows a card. Every other tool must match its
 /// detail exactly.
-fn rule_for(tool_name: &str, detail: &str) -> Option<AlwaysRule> {
-    let pattern = if tool_name == SHELL_TOOL {
-        if detail.contains(SHELL_META) {
+fn pattern_for(tool_name: &str, detail: &str) -> Option<String> {
+    if tool_name == SHELL_TOOL {
+        if detail.len() > MAX_RULE_COMMAND || detail.contains(SHELL_META) {
             return None;
         }
         // The shell splits words on spaces and tabs only: any other blank is
@@ -605,17 +675,11 @@ fn rule_for(tool_name: &str, detail: &str) -> Option<AlwaysRule> {
         if COMMAND_RUNNERS.contains(&name) || INTERPRETERS.contains(&unversioned) {
             return None;
         }
-        program.to_owned()
-    } else if detail.is_empty() {
-        // The card showed no target, so a rule would cover every call.
-        return None;
+        Some(program.to_owned())
     } else {
-        detail.to_owned()
-    };
-    Some(AlwaysRule {
-        tool_name: tool_name.to_owned(),
-        pattern,
-    })
+        // With no target on the card, a rule would cover every call.
+        (!detail.is_empty()).then(|| detail.to_owned())
+    }
 }
 
 #[cfg(test)]
@@ -628,6 +692,8 @@ mod tests {
         let rules = vec![AlwaysRule {
             tool_name: "Bash".into(),
             pattern: "cargo".into(),
+            agent: None,
+            folder: None,
         }];
         let text = rules_to_json(&rules);
         assert!(text.ends_with('\n'));
@@ -652,7 +718,9 @@ mod tests {
             rules_from_json(&text),
             vec![AlwaysRule {
                 tool_name: tool,
-                pattern
+                pattern,
+                agent: None,
+                folder: None,
             }]
         );
     }
@@ -676,14 +744,20 @@ mod tests {
             AlwaysRule {
                 tool_name: "mcp__fs__write".into(),
                 pattern: String::new(),
+                agent: None,
+                folder: None,
             },
             AlwaysRule {
                 tool_name: "Bash".into(),
                 pattern: "/bin/bash".into(),
+                agent: None,
+                folder: None,
             },
             AlwaysRule {
                 tool_name: "Bash".into(),
                 pattern: "/usr/bin/cargo".into(),
+                agent: None,
+                folder: None,
             },
         ];
         assert_eq!(
@@ -722,6 +796,8 @@ mod tests {
             .map(|pattern| AlwaysRule {
                 tool_name: "Bash".into(),
                 pattern: pattern.into(),
+                agent: None,
+                folder: None,
             })
             .collect();
         let loaded = rules_from_json(&rules_to_json(&rules));
@@ -733,13 +809,17 @@ mod tests {
         let mut rules = vec![
             AlwaysRule {
                 tool_name: "Read".into(),
-                pattern: "first".into()
+                pattern: "first".into(),
+                agent: None,
+                folder: None,
             };
             2
         ];
         rules.extend((0..MAX_RULES).map(|i| AlwaysRule {
             tool_name: "Read".into(),
             pattern: i.to_string(),
+            agent: None,
+            folder: None,
         }));
         let loaded = rules_from_json(&rules_to_json(&rules));
         assert_eq!(loaded.len(), MAX_RULES);
@@ -752,6 +832,8 @@ mod tests {
         let rule = AlwaysRule {
             tool_name: "Read".into(),
             pattern: "x".into(),
+            agent: None,
+            folder: None,
         };
         let mut queue = ApprovalQueue::with_rules(vec![rule.clone()]);
         assert!(queue.remove_rule(&rule));
@@ -769,6 +851,8 @@ mod tests {
                 .map(|i| AlwaysRule {
                     tool_name: "Read".into(),
                     pattern: i.to_string(),
+                    agent: None,
+                    folder: None,
                 })
                 .collect(),
         );
@@ -780,7 +864,7 @@ mod tests {
 
     fn bash_event(cmd: &str) -> HookEvent {
         HookEvent::parse(&format!(
-            r#"{{"hook_event_name":"PermissionRequest","session_id":"s1","tool_name":"Bash","tool_input":{{"command":{}}}}}"#,
+            r#"{{"hook_event_name":"PermissionRequest","session_id":"s1","cwd":"/w","tool_name":"Bash","tool_input":{{"command":{}}}}}"#,
             serde_json::to_string(cmd).unwrap()
         ))
         .unwrap()
@@ -789,7 +873,7 @@ mod tests {
     fn edit_event(tool: &str, input: serde_json::Value) -> HookEvent {
         HookEvent::parse(
             &serde_json::json!({"hook_event_name": "PermissionRequest", "session_id": "s1",
-                "tool_name": tool, "tool_input": input})
+                "cwd": "/w", "tool_name": tool, "tool_input": input})
             .to_string(),
         )
         .unwrap()
@@ -865,7 +949,9 @@ mod tests {
             q.rules(),
             &[AlwaysRule {
                 tool_name: "Bash".into(),
-                pattern: "cargo".into()
+                pattern: "cargo".into(),
+                agent: Some("claude-code".into()),
+                folder: Some("/w".into()),
             }]
         );
 
@@ -885,11 +971,11 @@ mod tests {
     #[test]
     fn what_the_protection_asks_about_is_asked_every_time() {
         let mut q = ApprovalQueue::new();
-        q.register(&bash_event("terraform plan"), "r1".into(), 0);
+        q.register(&bash_event("git status"), "r1".into(), 0);
         assert!(q.take_always("r1").is_some());
         let marked = |mark: &str| {
             HookEvent::parse(&format!(
-                r#"{{"hook_event_name":"PermissionRequest","session_id":"s1","tool_name":"Bash","tool_input":{{"command":"terraform apply"}},"cortex_protection":"{mark}"}}"#
+                r#"{{"hook_event_name":"PermissionRequest","session_id":"s1","cwd":"/w","tool_name":"Bash","tool_input":{{"command":"git push"}},"cortex_protection":"{mark}"}}"#
             ))
             .unwrap()
         };
@@ -901,6 +987,98 @@ mod tests {
             q.register(&marked("other"), "r3".into(), 2),
             Registered::AutoAllow
         ));
+    }
+
+    #[test]
+    fn what_destroys_gets_a_red_card_even_under_a_rule_that_would_cover_it() {
+        for (given, asked) in [
+            ("terraform plan", "terraform apply -auto-approve"),
+            ("terraform plan", "terraform destroy"),
+            ("terragrunt plan", "terragrunt run-all apply"),
+            ("git status", "git push --force"),
+            ("git status", "git reset --hard HEAD~3"),
+            ("kubectl get pods", "kubectl delete ns prod"),
+            ("gh repo view", "gh repo delete me/app --yes"),
+            ("docker ps", "docker system prune -af"),
+            ("find . -name x", "find . -name x -delete"),
+        ] {
+            let Registered::Card(card) = always_then(given, asked) else {
+                panic!("Always on {given:?} allowed {asked:?}");
+            };
+            assert!(card.destructive && card.always_rule.is_none(), "{asked}");
+        }
+        // Its own Always is never offered, in a line of several commands too.
+        for cmd in ["rm -rf build", "cd infra && terraform destroy", "rm x"] {
+            let Registered::Card(card) = q_register(&bash_event(cmd)) else {
+                panic!("must show a card");
+            };
+            assert!(card.destructive && card.always_rule.is_none(), "{cmd}");
+        }
+        // What only reads stays covered, and its card plain.
+        assert!(matches!(
+            always_then("terraform plan", "terraform validate"),
+            Registered::AutoAllow
+        ));
+        let Registered::Card(card) = q_register(&bash_event("terraform plan")) else {
+            panic!("must show a card");
+        };
+        assert!(!card.destructive && card.always_rule.is_some());
+        // Too long to be sure it was read whole.
+        let long = format!("git {} status", "-c a=b ".repeat(MAX_RULE_COMMAND));
+        assert!(is_card(&always_then("git status", &long)));
+    }
+
+    #[test]
+    fn a_rule_holds_for_its_agent_in_its_folder_alone() {
+        let ask = |agent: &str, cwd: Option<&str>| {
+            let mut ev = serde_json::json!({"hook_event_name": "PermissionRequest", "session_id": "s1",
+                "cortex_agent": agent, "tool_name": "Bash", "tool_input": {"command": "cargo test"}});
+            if let Some(cwd) = cwd {
+                ev["cwd"] = serde_json::json!(cwd);
+            }
+            HookEvent::parse(&ev.to_string()).unwrap()
+        };
+        let mut q = ApprovalQueue::new();
+        q.register(&ask("claude-code", Some("/w/app")), "r1".into(), 0);
+        assert!(q.take_always("r1").is_some());
+        assert!(matches!(
+            q.register(&ask("claude-code", Some("/w/app")), "r2".into(), 1),
+            Registered::AutoAllow
+        ));
+        for (agent, cwd) in [
+            ("claude-code", Some("/w/other")),
+            ("my-agent", Some("/w/app")),
+            ("claude-code", None),
+        ] {
+            assert!(is_card(&q.register(&ask(agent, cwd), "r3".into(), 2)));
+        }
+        // With no folder told, no rule is offered.
+        let Registered::Card(card) = q_register(&ask("claude-code", None)) else {
+            panic!("must show a card");
+        };
+        assert_eq!(card.always_rule, None);
+    }
+
+    #[test]
+    fn a_rule_from_before_goes_on_anywhere_but_never_for_what_destroys() {
+        let stored = r#"{"version":1,"rules":[{"tool_name":"Bash","pattern":"git"}]}"#;
+        let mut q = ApprovalQueue::with_rules(rules_from_json(stored));
+        assert!(matches!(
+            q.register(&bash_event("git status"), "r1".into(), 0),
+            Registered::AutoAllow
+        ));
+        assert!(is_card(&q.register(
+            &bash_event("git push -f"),
+            "r2".into(),
+            0
+        )));
+        // A scope that cannot be read is no rule, never one for everything.
+        for scope in [r#""folder":7"#, r#""agent":[]"#, r#""folder":null"#] {
+            let stored = format!(
+                r#"{{"version":2,"rules":[{{"tool_name":"Bash","pattern":"git",{scope}}}]}}"#
+            );
+            assert!(rules_from_json(&stored).is_empty(), "{scope}");
+        }
     }
 
     fn always_then(first: &str, second: &str) -> Registered {
@@ -1180,7 +1358,9 @@ mod tests {
             card.always_rule,
             Some(AlwaysRule {
                 tool_name: "Bash".into(),
-                pattern: "cargo".into()
+                pattern: "cargo".into(),
+                agent: Some("claude-code".into()),
+                folder: Some("/w".into()),
             })
         );
     }
