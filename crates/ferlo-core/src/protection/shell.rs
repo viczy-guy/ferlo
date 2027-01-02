@@ -10,6 +10,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 mod lex;
+mod pwsh;
 mod tools;
 
 use lex::{command_cost, env_options, inline_script, lex, substitutions, unwrap};
@@ -41,6 +42,8 @@ pub(super) struct Found {
     pub removed: Vec<PathBuf>,
     /// Where each write outside the project leads (`None`: it cannot be told).
     pub outside: Vec<Option<PathBuf>>,
+    /// It runs PowerShell nobody can read here: encoded, or made as it runs.
+    pub unread: bool,
 }
 
 pub(super) fn look(call: &Call<'_>, home: Option<&Path>) -> Found {
@@ -55,9 +58,11 @@ pub(super) fn look(call: &Call<'_>, home: Option<&Path>) -> Found {
     let cwd = call.cwd.map(PathBuf::from);
     let get = |key: &str| call.input.get(key).and_then(Value::as_str);
     match call.tool {
-        "Bash" => {
-            if let Some(line) = get("command") {
-                look.line(line, cwd, 0);
+        "Bash" | "PowerShell" => {
+            match get("command") {
+                Some(line) if call.tool == "PowerShell" => look.pwsh(line, &mut cwd.clone(), 0),
+                Some(line) => look.line(line, cwd, 0),
+                None => {}
             }
             if look.fetch && look.shell {
                 look.found.kinds.insert(Kind::Install);
@@ -645,6 +650,8 @@ impl Look<'_> {
                     self.line(script, cwd.clone(), depth + 1);
                 }
             }
+            "powershell" | "pwsh" => self.powershell(args, cwd, depth),
+            "cmd" => self.cmd_exe(args, cwd, depth),
             n if fed_by_download
                 && (n.starts_with("python") || matches!(n, "node" | "ruby" | "perl" | "php")) =>
             {

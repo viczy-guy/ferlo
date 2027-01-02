@@ -70,6 +70,8 @@ pub enum Why {
     File(String),
     /// A command of yours, as the note says it.
     Command(String),
+    /// PowerShell that runs what nobody can read here: asked about, never blocked.
+    Unread,
     /// Ferlo's own rules and connection: always, and not an option.
     Ferlo,
 }
@@ -198,6 +200,9 @@ pub fn verdict(protection: &Protection, target: Target, call: &Call<'_>, place: 
             }
             consider(note.level(*kind), Why::Kind(*kind));
         }
+        if found.unread && note.holds_something() {
+            consider(Level::Ask, Why::Unread);
+        }
         let mine = note.level(Kind::Mine);
         for entry in note.commands.iter().filter(|_| mine > Level::Free) {
             if found.commands.iter().any(|c| runs(c, entry)) {
@@ -252,7 +257,7 @@ fn deletes(program: &str, words: &[String]) -> bool {
     let then = plain.get(1).copied().unwrap_or_default();
     let has = |word: &str| words.iter().any(|w| w.eq_ignore_ascii_case(word));
     match program {
-        "rm" | "rmdir" | "unlink" => true,
+        "rm" | "rmdir" | "unlink" | "remove-item" => true,
         "find" => has("-delete"),
         "git" => verb == "rm" && !has("--cached"),
         "gh" if verb == "api" => ["DELETE", "-XDELETE", "--method=DELETE"]
@@ -356,6 +361,13 @@ pub fn reason(protection: &Protection, verdict: &Verdict) -> String {
         Some(Why::File(file)) => format!("a file it never reads ({file})"),
         Some(Why::Command(c)) if pt => format!("um comando barrado ({c})"),
         Some(Why::Command(c)) => format!("a command held back ({c})"),
+        Some(Why::Unread) if pt => {
+            "um comando do PowerShell codificado, ou montado na hora, que ele não consegue ler"
+                .to_owned()
+        }
+        Some(Why::Unread) => {
+            "a PowerShell command encoded, or made as it runs, which it cannot read".to_owned()
+        }
         Some(Why::Ferlo) if pt => "mexer nas regras e na ligação do próprio Ferlo".to_owned(),
         Some(Why::Ferlo) => "touching Ferlo's own rules and connection".to_owned(),
         None => String::new(),

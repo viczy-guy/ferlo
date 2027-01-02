@@ -367,7 +367,8 @@ impl ApprovalQueue {
         let (diff, diff_hidden) = diff_of(ev);
         // A risk is a fact only for the tool it belongs to: the sandbox is
         // Claude Code's shell's, whose schema has that field.
-        let outside_sandbox = unsandboxed && tool_name == "Bash" && ev.claude_code;
+        let outside_sandbox =
+            unsandboxed && matches!(tool_name.as_str(), "Bash" | "PowerShell") && ev.claude_code;
         let outside_project = outside_project(ev, &tool_name);
 
         let approval = PendingApproval {
