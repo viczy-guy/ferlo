@@ -18,8 +18,8 @@ use tauri::AppHandle;
 use super::bot::Done;
 use super::organize::{make_folder, move_file, same_vault};
 use super::{
-    open_note, picked, read_note, real, refresh, with_index, write_new, write_over, Index,
-    NoteView, Ref, CHANGED, INVALID, NO_VAULT, SECRET,
+    open_note, read_note, real, refresh, with_index, write_new, write_over, Index, NoteView, Ref,
+    CHANGED, INVALID, NO_VAULT, SECRET,
 };
 
 /// A note it asked to read: where, what it is, and what it is given (masked).
@@ -130,17 +130,23 @@ pub(super) fn apply(app: &AppHandle, root: &Path, ops: &[Op]) -> Result<Done, St
     })
 }
 
-/// The note as it is now, the vault it is in, and what takes the change back.
-type Accepted = (Result<NoteView, String>, PathBuf, Option<Undo>);
+/// The note as it is now, and what takes the change back.
+type Accepted = (Result<NoteView, String>, Option<Undo>);
 
-/// Your Aceitar of the change it proposed to the open note (`step`).
-pub(super) fn accept(app: &AppHandle, path: &str, step: Step) -> Result<Accepted, String> {
+/// Your Aceitar of the change it proposed to the open note (`step`), in the
+/// vault it was read in.
+pub(super) fn accept(
+    app: &AppHandle,
+    root: &Path,
+    path: &str,
+    step: Step,
+) -> Result<Accepted, String> {
     with_index(app, |index| {
-        let (root, hidden) = picked()?.ok_or(NO_VAULT)?;
+        let (root, hidden) = same_vault(root)?;
         let trash = |_: &Path| Err(INVALID.to_owned());
         let mut did = Vec::new();
         do_steps(&root, &hidden, std::slice::from_ref(&step), trash, &mut did)?;
-        Ok((open_note(index, path), root, Undo::of(path, &did)))
+        Ok((open_note(index, path), Undo::of(path, &did)))
     })
 }
 
@@ -169,11 +175,14 @@ fn take_back_in(
 ) -> Done {
     let mut done = Done::default();
     for undo in undos.iter().rev() {
-        match do_steps(root, hidden, &undo.steps(), &trash, &mut Vec::new()) {
+        let steps = undo.steps();
+        let mut did = Vec::new();
+        match do_steps(root, hidden, &steps, &trash, &mut did) {
             Ok(()) => done.done += 1,
             Err(_) => {
                 done.left.push(Ref::of(&undo.path));
-                done.back.insert(0, undo.clone());
+                // What went back is not tried again.
+                done.back.insert(0, undo.after(&did));
             }
         }
     }
@@ -677,6 +686,42 @@ mod tests {
         assert_eq!(take_back_in(&root, &hidden, &done.back, trash).done, 0);
         assert_eq!(take_back_in(&root, &[], &done.back, trash).done, 1);
         assert_eq!(read("Q1/Plano.md"), None);
+        std::fs::remove_dir_all(&bin).unwrap();
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn an_undo_stopped_half_way_goes_on_from_where_it_stopped() {
+        let root = vault("ops-undo-half");
+        std::fs::write(root.join("B.md"), "b\n").unwrap();
+        let bin = root.with_extension("lixeira");
+        let _ = std::fs::remove_dir_all(&bin);
+        std::fs::create_dir_all(&bin).unwrap();
+        let trash = |file: &Path| {
+            std::fs::rename(file, bin.join(file.file_name().unwrap())).map_err(|e| e.to_string())
+        };
+        let gone = |path: &str| Step::Trash {
+            path: path.into(),
+            stamp: stamp_of(&root, path),
+        };
+        let merge = [
+            over(&root, "Alertas.md", "tudo junto\n"),
+            gone("B.md"),
+            gone("Infra/Runbook.md"),
+        ];
+        let mut did = Vec::new();
+        do_steps(&root, &[], &merge, trash, &mut did).unwrap();
+        let undo = Undo::of("Alertas.md", &did).unwrap();
+        // A note of that name there: the Runbook is back, the rest waits.
+        std::fs::write(root.join("B.md"), "outra\n").unwrap();
+        let half = take_back_in(&root, &[], &[undo], trash);
+        assert_eq!((half.done, half.back.len()), (0, 1));
+        assert!(root.join("Infra/Runbook.md").exists());
+        std::fs::remove_file(root.join("B.md")).unwrap();
+        assert_eq!(take_back_in(&root, &[], &half.back, trash).done, 1);
+        let read = |path: &str| std::fs::read_to_string(root.join(path)).unwrap();
+        assert_eq!(read("B.md"), "b\n");
+        assert_eq!(read("Alertas.md"), "Ver o Grafana.\n");
         std::fs::remove_dir_all(&bin).unwrap();
         std::fs::remove_dir_all(root).unwrap();
     }

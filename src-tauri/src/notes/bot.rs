@@ -112,7 +112,9 @@ impl TakeBack {
     }
 
     fn size(&self) -> usize {
-        self.undos.iter().map(Undo::size).sum()
+        self.undos
+            .iter()
+            .fold(0, |all, undo| all.saturating_add(undo.size()))
     }
 
     /// The island is told how many, never the notes' texts.
@@ -182,6 +184,9 @@ pub struct Proposal {
     pub stamp: String,
     pub text: String,
     pub diff: Vec<DiffLine>,
+    /// The vault it is in: written in no other.
+    #[serde(skip)]
+    pub(crate) root: std::path::PathBuf,
 }
 
 /// What a question kept in the file had proposed: how many notes your
@@ -276,6 +281,9 @@ pub struct BotItem {
     #[serde(serialize_with = "TakeBack::many")]
     pub back: TakeBack,
     pub undone: Option<Done>,
+    /// Notes being written for it: what takes them back comes with the end.
+    #[serde(skip)]
+    writing: bool,
 }
 
 impl BotItem {
@@ -308,6 +316,7 @@ impl BotItem {
             before: None,
             back: TakeBack::default(),
             undone: None,
+            writing: false,
         }
     }
 
@@ -420,7 +429,7 @@ impl BotState {
     /// Every conversation deleted but the one it is answering in.
     pub(crate) fn forget(&self) {
         let mut inner = self.lock();
-        inner.items.retain(|i| i.state == Run::Reading);
+        inner.items.retain(|i| i.state == Run::Reading || i.writing);
         inner.gone.clear();
         for item in &mut inner.items {
             item.star = false;
@@ -589,13 +598,14 @@ pub fn obsbot_undelete(app: AppHandle) {
     emit(&app);
 }
 
-/// "Apagar esta conversa", from the file too; not while it answers in it.
+/// "Apagar esta conversa", from the file too; not while it answers in it or
+/// writes for it.
 #[tauri::command]
 pub fn obsbot_clear(app: AppHandle, conv: u64) {
     {
         let state = app.state::<BotState>();
         let mut inner = state.lock();
-        let answering = |i: &BotItem| i.conv == conv && i.state == Run::Reading;
+        let answering = |i: &BotItem| i.conv == conv && (i.state == Run::Reading || i.writing);
         if inner.items.iter().any(answering) {
             return;
         }
@@ -694,6 +704,7 @@ mod tests {
                 stamp: String::new(),
                 text: "o texto inteiro da nota".into(),
                 diff: Vec::new(),
+                root: std::path::PathBuf::new(),
             }),
             ..asked(1, 1, Run::Done)
         });
@@ -755,7 +766,7 @@ mod tests {
     #[test]
     fn past_what_may_be_kept_the_oldest_changes_lose_their_undo_first() {
         let mut inner = Inner::default();
-        let half = undo::MAX_KEPT / 2;
+        let half = undo::MAX_KEPT / 2 - 1_000;
         for (id, size) in [(1, half), (2, half), (3, half), (4, 3 * half)] {
             inner.keep(BotItem {
                 back: undo_of(&"x".repeat(size)),

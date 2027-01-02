@@ -53,6 +53,7 @@ pub(super) fn allow(app: &AppHandle, id: u64, paths: &[String]) -> Result<(), St
             Some(slot) if slot.is_none() => *slot = Some(Done::default()),
             _ => return Err(INVALID.into()),
         }
+        item.writing = true;
         work
     };
     let mut done = match &work {
@@ -63,6 +64,7 @@ pub(super) fn allow(app: &AppHandle, id: u64, paths: &[String]) -> Result<(), St
     {
         let mut inner = state.lock();
         if let Some(item) = inner.items.iter_mut().find(|i| i.id == id) {
+            item.writing = false;
             if let Ok(done) = &mut done {
                 let (Work::Tags(root, _) | Work::Move(root, ..) | Work::Ops(root, _)) = &work;
                 item.back = TakeBack::new(root, std::mem::take(&mut done.back));
@@ -80,13 +82,17 @@ pub(super) fn allow(app: &AppHandle, id: u64, paths: &[String]) -> Result<(), St
 
 pub(super) fn accept(app: &AppHandle, id: u64) -> Result<super::super::NoteView, String> {
     let state = app.state::<BotState>();
-    let change = state
-        .lock()
-        .items
-        .iter()
-        .find(|i| i.id == id)
-        .and_then(|i| i.change.clone())
-        .ok_or(INVALID)?;
+    let change = {
+        let mut inner = state.lock();
+        let item = inner
+            .items
+            .iter_mut()
+            .find(|i| i.id == id && !i.writing)
+            .ok_or(INVALID)?;
+        let change = item.change.clone().ok_or(INVALID)?;
+        item.writing = true;
+        change
+    };
     let path = change.at.path;
     let step = ferlo_core::notes::ops::Step::Over {
         path: path.clone(),
@@ -94,18 +100,21 @@ pub(super) fn accept(app: &AppHandle, id: u64) -> Result<super::super::NoteView,
         text: change.text,
         diff: Vec::new(),
     };
-    let (note, root, undo) = super::ops::accept(app, &path, step)?;
+    let done = super::ops::accept(app, &change.root, &path, step);
     {
         let mut inner = state.lock();
         if let Some(item) = inner.items.iter_mut().find(|i| i.id == id) {
-            item.change = None;
-            item.before = Some(Before::Done(1));
-            item.back = TakeBack::new(&root, undo.into_iter().collect());
+            item.writing = false;
+            if let Ok((_, undo)) = &done {
+                item.change = None;
+                item.before = Some(Before::Done(1));
+                item.back = TakeBack::new(&change.root, undo.iter().cloned().collect());
+            }
         }
         inner.fit();
     }
     emit(app);
-    note
+    done.and_then(|(note, _)| note)
 }
 
 pub(super) fn take_back(app: &AppHandle, id: u64) -> Result<(), String> {
@@ -116,12 +125,16 @@ pub(super) fn take_back(app: &AppHandle, id: u64) -> Result<(), String> {
         .items
         .iter_mut()
         .find(|i| i.id == id)
-        .map(|i| std::mem::take(&mut i.back))
-        .filter(|back| !back.undos.is_empty())
+        .filter(|i| !i.writing && !i.back.undos.is_empty())
+        .map(|i| {
+            i.writing = true;
+            std::mem::take(&mut i.back)
+        })
         .ok_or(INVALID)?;
     let root = std::path::Path::new(&back.root);
     let done = super::ops::take_back(app, root, &back.undos);
     if let Some(item) = state.lock().items.iter_mut().find(|i| i.id == id) {
+        item.writing = false;
         match &done {
             Ok(done) => {
                 // The ones left can be tried again.
@@ -270,6 +283,7 @@ pub(super) fn answer(
     let change = read.change.and_then(|text| {
         let (at, was, stamp) = focus?;
         Some(Proposal {
+            root: gathered.root.clone(),
             at: at.clone(),
             stamp: stamp.clone(),
             diff: core::diff(was, &text),

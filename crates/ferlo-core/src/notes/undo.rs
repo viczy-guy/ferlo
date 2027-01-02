@@ -1,16 +1,16 @@
 //! What takes back a change the ObsidianBot made, kept with the
 //! conversation it was allowed in: for each step done, the step back, in the
 //! order to do them, through the same checks as any change ([`Step`]). The
-//! file it is kept in masks credentials: a text with one is never kept, and
-//! that change is taken back by hand. A folder made stays.
+//! file it is kept in masks credentials: a text or a path with one is never
+//! kept, and that change is taken back by hand. A folder made stays.
 
 use serde::{Deserialize, Serialize};
 
 use super::ops::{appended, Step};
 use super::{folder_of, secrets, stamp};
 
-/// The notes' texts kept to take changes back, at most, all together: half
-/// of what the conversations' file may have.
+/// What is kept to take changes back, at most, all together and as the file
+/// writes it: half of what the conversations' file may have.
 // shortcut: a change with more text than this has no Undo; raise it with `kept::MAX_BYTES`.
 pub const MAX_KEPT: usize = 2 * 1024 * 1024;
 
@@ -46,8 +46,19 @@ impl Undo {
     /// a change is taken back whole or not at all.
     pub fn of(path: &str, done: &[(&Step, String)]) -> Option<Self> {
         let mut back = Vec::new();
+        let plain = |text: &str| secrets::mask(text) == text;
         for (step, was) in done.iter().rev() {
-            let kept = || (secrets::mask(was) == *was).then(|| was.clone());
+            let kept = || plain(was).then(|| was.clone());
+            let (Step::Folder { path }
+            | Step::New { path, .. }
+            | Step::Over { path, .. }
+            | Step::Append { path, .. }
+            | Step::Rename { path, .. }
+            | Step::Trash { path, .. }) = step;
+            // Masked, a path could be another note's.
+            if !plain(path) || matches!(step, Step::Rename { to, .. } if !plain(to)) {
+                return None;
+            }
             back.push(match step {
                 Step::Folder { .. } => continue,
                 Step::New { path, text } => Back::Made {
@@ -108,15 +119,21 @@ impl Undo {
         out
     }
 
-    /// The text it keeps, in bytes.
-    pub fn size(&self) -> usize {
-        self.back
+    /// What is left of it once `did`, the first of [`Self::steps`], are done.
+    pub fn after(&self, did: &[(&Step, String)]) -> Self {
+        let went = did
             .iter()
-            .map(|back| match back {
-                Back::Text { was, .. } | Back::Gone { was, .. } => was.len(),
-                _ => 0,
-            })
-            .sum()
+            .filter(|(step, _)| !matches!(step, Step::Folder { .. }))
+            .count();
+        Self {
+            path: self.path.clone(),
+            back: self.back[went..].to_vec(),
+        }
+    }
+
+    /// What it takes in the file, in bytes.
+    pub fn size(&self) -> usize {
+        serde_json::to_string(self).map_or(usize::MAX, |text| text.len())
     }
 }
 
@@ -157,7 +174,6 @@ mod tests {
                 },
             ]
         );
-        assert_eq!(undo.size(), 5);
     }
 
     #[test]
@@ -218,6 +234,11 @@ mod tests {
             (&trash, "senha: hunter22\n".to_owned()),
         ];
         assert_eq!(Undo::of("Acessos.md", &done), None);
+        let named = Step::Rename {
+            path: "A.md".into(),
+            to: "senha=hunter22x.md".into(),
+        };
+        assert_eq!(Undo::of("A.md", &[(&named, String::new())]), None);
         let folder = Step::Folder { path: "Q1".into() };
         assert_eq!(Undo::of("Q1", &[(&folder, String::new())]), None);
     }
