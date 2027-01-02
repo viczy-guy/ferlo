@@ -9,7 +9,7 @@
 import { button, el, shape } from "../../shared/dom";
 import { t } from "../../shared/i18n";
 import { api, type Attached, type ConversationListed, type RequestAgent, type SessionView } from "../../shared/ipc";
-import { askChoice, askNow, heldNode, heldOver, hold, MAX_PROMPT, pickedSay, setTalkMenu, state as picks, talkChips } from "../box/ask";
+import { askChoice, askNow, heldNode, heldOver, hold, MAX_PROMPT, pickedSay, state as picks, talkChips, talkPicked, trusting } from "../box/ask";
 import { emptied, putIn, typedIn } from "../box/typed";
 import { requestsView } from "../conversations/conversations";
 import { type CritterState, guideState } from "../critter/critter";
@@ -53,15 +53,15 @@ const whoNow = (folders: string[]): string => (who && talkable().some((g) => g.i
 /**
  * A message that did not go from elsewhere (Ferlo's chat, a notice) waits in
  * the box over the lists, above what you wrote there, with why. False when
- * they do not fit together, or what is there is for another agent: the box
- * stays as it was and says so.
+ * they do not fit together, or what is there is for another agent or folder:
+ * the box stays as it was and says so.
  */
 export function waitInBox(message: { agent: RequestAgent; prompt: string; typed: string; files: Attached[]; folder?: string; why?: string }): boolean {
   const { agent, prompt, files } = message;
   const had = fieldText(ANY);
   // Already there (a second click): left as it is.
   const kept = had.includes(prompt) ? had : had.trim() ? `${prompt}\n\n${had}` : prompt;
-  const other = (had.trim() !== "" || attached(ANY).length > 0) && agentOf(whoNow([])) !== agent;
+  const other = (had.trim() !== "" || attached(ANY).length > 0) && (whoNow([]) !== agent || (message.folder ?? picks.folder) !== picks.folder);
   if (other || kept.length > MAX_PROMPT || !attachFits(ANY, files)) {
     hold(ANY, agent, "box-full");
     return false;
@@ -82,7 +82,7 @@ export function talkBox(kit: Kit, fixed: string | null): HTMLElement {
   const name = nameOf(id);
   const key = fixed ? `talk ${fixed}` : ANY;
   const node = el("div", "ag-talk");
-  const go = (): void => void send(kit, key, id);
+  const go = (): void => void send(kit, key, fixed);
   const field = textField(key, {
     placeholder: t("talk.placeholder", name),
     label: t("talk.label", name),
@@ -95,7 +95,7 @@ export function talkBox(kit: Kit, fixed: string | null): HTMLElement {
     onEscape: () => field.blur(),
   });
   if (field instanceof HTMLTextAreaElement) field.rows = 1;
-  field.readOnly = talking;
+  field.readOnly = talking || trusting(key);
   const box = el("div", "ag-talk-field");
   const files = attaches(field, key, (path) => {
     fillField(key, `${fieldText(key).trimEnd()} ${path}`.trim(), MAX_PROMPT);
@@ -115,7 +115,7 @@ function whoMenu(): HTMLElement {
   for (const guide of talkable()) {
     const item = button(`ask-item${guide.id === now ? " on" : ""}`, guide.name, () => {
       who = guide.id;
-      setTalkMenu(null);
+      talkPicked();
     });
     item.setAttribute("aria-pressed", String(guide.id === now));
     menu.append(item);
@@ -124,10 +124,11 @@ function whoMenu(): HTMLElement {
 }
 
 /** What you wrote goes to the guide, in the folder and with the model picked; the conversation opens at once (main's hook). Not sent, it stays, with why under it. */
-async function send(kit: Kit, key: string, id: string): Promise<void> {
+async function send(kit: Kit, key: string, fixed: string | null): Promise<void> {
   const words = fieldText(key).trim();
   const prompt = withFiles(key, words);
-  if (!prompt || talking || !attachReady(key, () => void send(kit, key, id))) return;
+  if (!prompt || talking || !attachReady(key, () => void send(kit, key, fixed))) return;
+  const id = fixed ?? whoNow(kit.folders);
   const files = attached(key);
   talking = true;
   kit.redraw();

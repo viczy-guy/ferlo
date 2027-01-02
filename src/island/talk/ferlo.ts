@@ -2,6 +2,7 @@ import { api, type RequestAgent, type Attached } from "../../shared/ipc";
 import { fromRust, t } from "../../shared/i18n";
 import { ANY, waitInBox } from "../agents/page";
 import { askNow } from "../box/ask";
+import { emptied, typedIn } from "../box/typed";
 import { shownAccounts } from "../github/github";
 import { musicFacts } from "../music/music";
 import { isNewSection } from "../catalog/catalog";
@@ -83,11 +84,14 @@ export async function talk(): Promise<void> {
   talking = true;
   render();
   // A reminder, the music, a question: Ferlo's own, under the line; work is asked first (21/12), sent only on a click.
-  const handled = await hear(prompt, talkActions, isle.talkModel === "none", files).catch(() => false);
+  const handled = await hear(prompt, talkActions, isle.talkModel === "none", files, typedIn("talk", words)).catch(() => false);
   talking = false;
   if (handled) {
     attachSent("talk", files);
-    if (fieldText("talk").trim() === words) dropField("talk");
+    if (fieldText("talk").trim() === words) {
+      dropField("talk");
+      emptied("talk");
+    }
   }
   render();
 }

@@ -12,8 +12,8 @@ import { modesOf } from "./menus";
 import type { Asked } from "./send";
 
 export { replyOptions, reviewerBadge } from "./field";
-export { choicesFor, type Menu, ownModel, pickedSay, setTalkMenu, shortFolder, talkChips, type TalkMenu, talkMenuOpen, useMode } from "./menus";
-export { type Asked, askNow, errorText, heldNode, heldOver, hold, trustBox, UNTRUSTED } from "./send";
+export { choicesFor, type Menu, ownModel, pickedSay, setTalkMenu, shortFolder, talkChips, talkPicked, type TalkMenu, talkMenuOpen, useMode } from "./menus";
+export { type Asked, askNow, errorText, heldNode, heldOver, hold, trustBox, trusting } from "./send";
 
 export const MAX_PROMPT = 20_000;
 
@@ -26,8 +26,8 @@ export const state = {
   /** Claude Code's Ultracode: while Ferlo runs, kept nowhere (Claude Code keeps it nowhere either). */
   ultracode: false,
   folder: null as string | null,
-  /** A message that did not go, by the field it waits in: why, or the folder to trust first. */
-  held: null as { key: string; agent: RequestAgent; why: string | null; asks: Asked | null } | null,
+  /** The messages that did not go, each by the field it waits in: why, or the folder to trust first. */
+  held: new Map<string, { agent: RequestAgent; why: string | null; asks: Asked | null }>(),
   /** The system's folder picker is open: the island's blur is not a click elsewhere. */
   picking: false,
   /** The last choices, taken once from the log. */

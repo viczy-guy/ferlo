@@ -383,7 +383,7 @@ export function actOn(notice: ViewNotice): void {
     // Failed before its agent started a conversation: no history; your message goes back in the box, with why. No room there: its notice stays.
     const alone = failedAlone.get(id);
     if (alone) {
-      if (waitInBox({ agent: alone.agent, folder: alone.folder, prompt: alone.prompt, typed: wroteOf(id), files: [], why: failureText(alone) })) failedAlone.delete(id);
+      if (waitInBox({ agent: alone.agent, folder: alone.folder, prompt: alone.prompt, ...wroteOf(id), why: failureText(alone) })) failedAlone.delete(id);
       else requestNotices.set(notice.key, notice);
       showBox();
       return;

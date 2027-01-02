@@ -5,10 +5,12 @@
  * `typed`). In doubt a line is not yours: the agent then asks.
  */
 
+import type { Attached } from "../../shared/ipc";
+
 /** The lines put in each field, by the field. */
 const given = new Map<string, Set<string>>();
-/** What you wrote of each request sent in this run, by its id: put back in a field, it is still yours. */
-const wrote = new Map<string, string>();
+/** What you wrote of each request sent in this run, and its files, by its id: put back in a field, it is still yours. */
+const wrote = new Map<string, { typed: string; files: Attached[] }>();
 /** As many words in a row as in a line put there: it is that line, changed. */
 const RUN = 3;
 
@@ -53,5 +55,5 @@ export function typedIn(field: string, text: string): string {
 /** The field is empty again. */
 export const emptied = (field: string): boolean => given.delete(field);
 
-export const wroteIt = (request: string, typed: string): unknown => wrote.set(request, typed);
-export const wroteOf = (request: string): string => wrote.get(request) ?? "";
+export const wroteIt = (request: string, typed: string, files: Attached[]): unknown => wrote.set(request, { typed, files });
+export const wroteOf = (request: string): { typed: string; files: Attached[] } => wrote.get(request) ?? { typed: "", files: [] };

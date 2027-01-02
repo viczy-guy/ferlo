@@ -24,9 +24,12 @@ let talkMenu: TalkMenu | null = null;
 export const talkMenuOpen = (): TalkMenu | null => talkMenu;
 export function setTalkMenu(menu: TalkMenu | null): void {
   talkMenu = menu;
-  // Why the last message did not go was for what was picked then.
-  state.held = null;
   rerender();
+}
+/** Something picked in its menu: why a message did not go was for what was picked before. */
+export function talkPicked(): void {
+  state.held.clear();
+  setTalkMenu(null);
 }
 
 /** The model one of your agents has of its own, in words (23/12); `null`, it goes with the box's pick. */
@@ -47,7 +50,6 @@ export function talkChips(view: RequestsView | null, sessionFolders: string[], a
   const folders = foldersOf(view, sessionFolders);
   seed(view, folders);
   const line = el("div", "talk-chips");
-  const close = (): void => setTalkMenu(null);
   const chip = (menu: TalkMenu, word: string, value: string, drop: () => HTMLElement): HTMLElement => {
     const wrap = el("span", "talk-pick");
     const press = button(`talk-chip${talkMenu === menu ? " on" : ""}`, word ? `${word}: ` : "", () => setTalkMenu(talkMenu === menu ? null : menu));
@@ -64,18 +66,18 @@ export function talkChips(view: RequestsView | null, sessionFolders: string[], a
   };
   if (who) line.append(chip("who", "", who.name, who.menu));
   const where = state.folder;
-  line.append(chip("folder", t("ask.folderWord"), where ? (where.split(/[\\/]/).filter(Boolean).at(-1) ?? where) : t("ask.folderPick"), () => folderMenu(folders, close)));
+  line.append(chip("folder", t("ask.folderWord"), where ? (where.split(/[\\/]/).filter(Boolean).at(-1) ?? where) : t("ask.folderPick"), () => folderMenu(folders, talkPicked)));
   const chosen = chosenModel(view, agent);
   const own = ownModel(view, agent, guide);
   if (own) line.append(ownChip(own));
-  else line.append(chip("model", t("ask.model.title"), modelName(chosen, false), () => modelMenu(view, agent, close)));
+  else line.append(chip("model", t("ask.model.title"), modelName(chosen, false), () => modelMenu(view, agent, talkPicked)));
   if (!own && chosen.efforts.length > 0) {
     const effort = effortFor(chosen, agent);
-    line.append(chip("effort", t("ask.effort"), effort ? effortName(effort) : t("ask.effort.default"), () => effortMenu(chosen, agent, close)));
+    line.append(chip("effort", t("ask.effort"), effort ? effortName(effort) : t("ask.effort.default"), () => effortMenu(chosen, agent, talkPicked)));
   }
   const mode = state.modes[agent];
   if (guide?.read_only) line.append(ownChip(t("ag.readOnly")));
-  else if (mode !== modesOf(view, agent)[0]) line.append(chip("mode", t("ask.mode.title"), t(`ask.mode.${mode}`), () => modeMenu(view, agent, close)));
+  else if (mode !== modesOf(view, agent)[0]) line.append(chip("mode", t("ask.mode.title"), t(`ask.mode.${mode}`), () => modeMenu(view, agent, talkPicked)));
   return line;
 }
 

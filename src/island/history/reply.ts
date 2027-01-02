@@ -498,7 +498,7 @@ async function start(agent: RequestAgent, folder: string, key: string, session: 
   began();
   try {
     const id = await api.requestsStart({ agent, ...choices, folder, prompt, typed, resume: session, files });
-    wroteIt(id, typed);
+    wroteIt(id, typed, files);
     return `req ${id}`;
   } catch (failure) {
     return typeof failure === "string" ? failure : String(failure);
