@@ -172,6 +172,10 @@ impl Reader {
                 },
                 '@' if self.here() => self.quoted(&mut line, true, nest),
                 '@' if matches!(self.peek(0), Some('(' | '{')) => {}
+                // `@p`: arguments held in a variable.
+                '@' if line.word.is_none() && self.peek(0).is_some_and(|n| n.is_alphabetic()) => {
+                    line.push("$")
+                }
                 c if single(c) || double(c) => {
                     self.at -= 1;
                     self.quoted(&mut line, false, nest);
@@ -378,9 +382,15 @@ impl Params {
             let values = || arg.split(COMMA).filter(|v| !v.is_empty()).map(String::from);
             let listed = goes_on || arg.starts_with(COMMA);
             goes_on = arg.ends_with(COMMA);
+            // `-ArgumentList '-Command', …`: what it hands over starts with a dash too.
+            let handed = waits
+                && params
+                    .named
+                    .last()
+                    .is_some_and(|(n, _)| n == "args" || "argumentlist".starts_with(n.as_str()));
             let name = arg
                 .strip_prefix('-')
-                .filter(|n| !listed && n.starts_with(|c: char| c.is_ascii_alphabetic()));
+                .filter(|n| !listed && !handed && n.starts_with(|c: char| c.is_ascii_alphabetic()));
             if let Some(name) = name {
                 let (name, value) = name.split_once(':').unwrap_or((name, ""));
                 let name = name.to_lowercase();
@@ -519,6 +529,29 @@ impl Look<'_> {
                 self.kind(Kind::Delete);
             }
             self.fetch |= word.contains(".download");
+            let writes = [
+                "writeall",
+                "appendall",
+                "copy",
+                "move",
+                "create",
+                "openwrite",
+            ];
+            if word.contains("io.") && writes.iter().any(|w| word.contains(&format!("]::{w}"))) {
+                let values = command.inner.iter().flatten().flat_map(|c| &c.words);
+                let places: Vec<&str> = values.flat_map(|w| w.split(COMMA)).collect();
+                // The text written is no place; a copy's second value is.
+                let second = word.contains("]::copy") || word.contains("]::move");
+                for place in places
+                    .iter()
+                    .filter(|p| !p.is_empty())
+                    .take(1 + usize::from(second))
+                {
+                    if let Some(place) = target(place) {
+                        self.write(place, cwd);
+                    }
+                }
+            }
             self.found.unread |= word.contains("[scriptblock]::create$()");
         }
         let Some((program, args)) = words.split_first() else {
@@ -685,6 +718,13 @@ impl Look<'_> {
                 }
             }
             "get-secret" => self.kind(Kind::Secrets),
+            "foreach-object" | "foreach" | "%"
+                if words.iter().any(|w| w.eq_ignore_ascii_case("delete")) =>
+            {
+                self.kind(Kind::Delete)
+            }
+            // What the new name runs is not followed.
+            "set-alias" | "new-alias" | "sal" | "nal" => self.found.unread = true,
             "format-volume" | "clear-disk" | "initialize-disk" | "remove-partition"
             | "clear-recyclebin" => self.kind(Kind::Delete),
             "install-module"
