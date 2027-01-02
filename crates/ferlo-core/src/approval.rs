@@ -1017,6 +1017,17 @@ mod tests {
             ("docker ps", "docker compose -f a.yml down -v"),
             ("find . -name x", "find . -name x -delete"),
             ("git status", "git rm -r src"),
+            ("git status", "git -p rm -r src"),
+            ("git status", "git checkout -- ."),
+            ("git status", "git checkout HEAD src/main.rs"),
+            ("git status", "git switch --discard-changes main"),
+            ("gh repo view", "gh project item-delete 1 --owner me --id X"),
+            ("gh repo view", "gh api -X=DELETE repos/me/app"),
+            ("docker ps", "docker compose --env-file .env down -v"),
+            ("docker-compose ps", "docker-compose down -v"),
+            ("rsync -a a/ b/", "rsync -a --delete a/ b/"),
+            ("pulumi preview", "pulumi down --yes"),
+            ("gcloud storage ls", "gcloud storage rm gs://x/y"),
             (
                 "kubectl get pods",
                 "kubectl --request-timeout 30s delete ns prod",
@@ -1041,6 +1052,9 @@ mod tests {
             ("docker ps", "docker logs rm"),
             ("docker ps", "docker run --rm alpine echo prune"),
             ("git status", "git rm --cached .env.example"),
+            ("git status", "git checkout main"),
+            ("git status", "git checkout -b new origin/main"),
+            ("docker ps", "docker compose down"),
         ] {
             assert!(
                 matches!(always_then(given, asked), Registered::AutoAllow),

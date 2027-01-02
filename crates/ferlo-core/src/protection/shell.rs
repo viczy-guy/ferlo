@@ -445,10 +445,9 @@ impl Look<'_> {
                 }
             }
             "pulumi" => {
-                if positional
-                    .iter()
-                    .any(|p| ["up", "destroy", "import", "refresh", "cancel"].contains(p))
-                {
+                if positional.iter().any(|p| {
+                    ["up", "destroy", "down", "dn", "import", "refresh", "cancel"].contains(p)
+                }) {
                     self.kind(Kind::Production);
                 }
             }
@@ -471,6 +470,7 @@ impl Look<'_> {
             "gcloud" | "az" => {
                 let changes = [
                     "delete",
+                    "rm",
                     "deploy",
                     "create",
                     "update",
