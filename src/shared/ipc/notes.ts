@@ -111,8 +111,11 @@ export interface BotItem {
   changes: { ops: BotOp[]; done: BotDone | null } | null;
   /** Its conversation is starred: it does not go by itself. */
   star: boolean;
-  /** Kept from before Ferlo opened: how many notes its Permitir changed, or its proposal gone. */
+  /** Kept from before Ferlo opened, or accepted: how many notes it changed, or its proposal gone. */
   before: { done: number } | "dropped" | null;
+  /** How many changes can be taken back, and what taking back did. */
+  back: number;
+  undone: BotDone | null;
 }
 /** A change the ObsidianBot proposes (23/12), as `ferlo_core::notes::ops::Op`: its steps, or why it cannot be done. */
 export interface BotOp {

@@ -216,12 +216,15 @@ function health(actions: BotActions): void {
 }
 
 /** Its Permitir: what you left marked, written or moved by Rust. */
-function allow(item: BotItem, paths: string[], actions: BotActions): void {
+const allow = (item: BotItem, paths: string[], actions: BotActions): void => write(item, () => api.obsbotAllow(item.id, paths), actions);
+
+/** One write at a time. */
+function write(item: BotItem, work: () => Promise<void>, actions: BotActions): void {
   if (allowing !== null) return;
   allowing = item.id;
   error = null;
   actions.redraw();
-  void api.obsbotAllow(item.id, paths).then(actions.reload, (why: unknown) => {
+  void work().then(actions.reload, (why: unknown) => {
     error = String(why);
   }).finally(() => {
     allowing = null;
@@ -257,7 +260,7 @@ const marked = (item: BotItem, notes: NoteRef[]): string[] => {
 };
 
 /** "Mudaram desde que li…": the ones it left as they were. */
-const leftLine = (done: BotDone, key: "obsbot.org.left" | "obsbot.move.left" | "obsbot.ops.left"): HTMLElement[] =>
+const leftLine = (done: BotDone, key: "obsbot.org.left" | "obsbot.move.left" | "obsbot.ops.left" | "obsbot.back.left"): HTMLElement[] =>
   done.left.length === 0 ? [] : [el("p", "obs-hero-hint", t(key, done.left.map((note) => note.title).join(", ")))];
 
 /** "🔒 Fora: …": the notes with a credential, never read for tags. */
@@ -415,6 +418,15 @@ function changesNode(item: BotItem, actions: BotActions): HTMLElement[] {
   return [el("p", "obs-hero-hint", t("obsbot.ops.head")), list, buttons];
 }
 
+/** What you allowed, taken back with your Desfazer; the ones left can be tried again. */
+function backNode(item: BotItem, actions: BotActions): HTMLElement[] {
+  const out = item.undone ? [say(`↩ ${t("obsbot.back.done", item.undone.done)}`), ...leftLine(item.undone, "obsbot.back.left")] : [];
+  if (item.back === 0) return out;
+  const undo = keepFocus(button("btn-neutral obs-change", t("obsbot.back.undo", item.back), () => write(item, () => api.obsbotUndo(item.id), actions)), `obsbot back ${item.id}`);
+  undo.disabled = allowing !== null;
+  return [...out, undo];
+}
+
 /** What Rust answered with no AI: never a credential's value. */
 function hereNode(item: BotItem, actions: BotActions): HTMLElement[] {
   switch (item.kind) {
@@ -441,7 +453,7 @@ function itemNode(item: BotItem, actions: BotActions): HTMLElement {
   bot.append(botFace(24, item.state === "reading"), said);
   node.append(mine, bot);
   if (item.kind !== "ask" && item.kind !== "review") {
-    said.append(...hereNode(item, actions));
+    said.append(...hereNode(item, actions), ...backNode(item, actions));
     if (item.state === "failed") said.append(el("div", "ask-error", errorWords(item.error ?? "")));
     return node;
   }
@@ -459,7 +471,7 @@ function itemNode(item: BotItem, actions: BotActions): HTMLElement {
   // Kept from before Ferlo opened (23/12): what it proposed is not there any more.
   if (item.before) said.append(el("p", "obs-hero-hint", item.before === "dropped" ? t("chats.dropped") : t("chats.didNotes", item.before.done)));
   if (change) said.append(button("btn-neutral obs-change", t("obsbot.seeChange", change.title), () => actions.open(change.path, item.id)));
-  said.append(...changesNode(item, actions));
+  said.append(...changesNode(item, actions), ...backNode(item, actions));
   if (item.state === "failed") said.append(el("div", "ask-error", errorWords(item.error ?? "")));
   return node;
 }

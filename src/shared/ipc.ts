@@ -449,4 +449,8 @@ export const api = {
   obsbotOrganize: (id: number, way: OrganizeWay | "suggest" | "", model: string) => invoke<void>("obsbot_organize", { id, way, model }),
   /** Permitir: the tags it proposed written, or the notes moved, for `paths`; its changes (23/12), by their places in the list. */
   obsbotAllow: (id: number, paths: string[]) => invoke<void>("obsbot_allow", { id, paths }),
+  /** Its change to the open note, written; the note as it is now. */
+  obsbotAccept: (id: number) => invoke<NoteView>("obsbot_accept", { id }),
+  /** What you allowed in the question `id`, taken back. */
+  obsbotUndo: (id: number) => invoke<void>("obsbot_undo", { id }),
 };

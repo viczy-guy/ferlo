@@ -12,6 +12,7 @@ pub mod moves;
 pub mod ops;
 pub mod secrets;
 pub mod tags;
+pub mod undo;
 
 use std::collections::HashMap;
 

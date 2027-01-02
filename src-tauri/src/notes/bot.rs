@@ -3,11 +3,12 @@
 //! one with a credential), says which it read, and hands their text to
 //! Claude Code with no tools, no hooks and no MCP servers, in an empty
 //! folder made for it: it can open nothing by itself. A change it proposes
-//! to the note you opened is only shown; your Aceitar writes it through
-//! `notes_save`. Its conversations are kept in Ferlo's own file since 23/12
-//! (`chats.rs`), masked: what you asked and what it answered, never a note's
-//! text it read nor a change it proposed; another vault picked, or a folder
-//! hidden, deletes them. Off in Settings, it reads nothing. Some questions Ferlo answers itself, with no AI
+//! to the note you opened is only shown; your Aceitar writes it. Its
+//! conversations are kept in Ferlo's own file since 23/12 (`chats.rs`),
+//! masked: what you asked and what it answered, never a note's text it read
+//! nor a change it proposed; of what you allowed, what takes it back
+//! (`ferlo_core::notes::undo`), for your Desfazer; another vault picked, or a
+//! folder hidden, deletes them. Off in Settings, it reads nothing. Some questions Ferlo answers itself, with no AI
 //! (21/12): the credentials and the empty notes; tags and moves it proposes
 //! and does only on your Permitir (`organize.rs`). A question may come back
 //! as one of those (22/12): Ferlo then does it as if you had asked it so.
@@ -25,6 +26,7 @@ use ferlo_core::notes::markdown::Doc;
 use ferlo_core::notes::ops::Op;
 use ferlo_core::notes::secrets;
 use ferlo_core::notes::tags::{self, Way};
+use ferlo_core::notes::undo::{self, Undo};
 use ferlo_core::requests::valid_model;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -85,10 +87,38 @@ pub struct Counted {
 
 /// Once you allowed: how many were written or moved, and the ones left as
 /// they were (changed since, or a note of that name there).
-#[derive(Debug, Clone, Default, Serialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Done {
     pub done: usize,
     pub left: Vec<Ref>,
+    /// What takes it back.
+    #[serde(skip)]
+    pub(crate) back: Vec<Undo>,
+}
+
+/// What takes back what you allowed, and the vault it was done in.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TakeBack {
+    root: String,
+    undos: Vec<Undo>,
+}
+
+impl TakeBack {
+    fn new(root: &std::path::Path, undos: Vec<Undo>) -> Self {
+        Self {
+            root: root.to_string_lossy().into_owned(),
+            undos,
+        }
+    }
+
+    fn size(&self) -> usize {
+        self.undos.iter().map(Undo::size).sum()
+    }
+
+    /// The island is told how many, never the notes' texts.
+    fn many<S: serde::Serializer>(&self, to: S) -> Result<S::Ok, S::Error> {
+        to.serialize_u64(self.undos.len() as u64)
+    }
 }
 
 /// A note and the tags it proposes for it, while it is still `stamp`.
@@ -181,6 +211,10 @@ struct Turn {
     kind: Kind,
     secrets: Option<Counted>,
     before: Option<Before>,
+    #[serde(default)]
+    back: TakeBack,
+    #[serde(default)]
+    undone: Option<Done>,
 }
 
 /// A conversation as the file keeps it.
@@ -236,8 +270,12 @@ pub struct BotItem {
     pub changes: Option<Changes>,
     /// Its conversation is starred: it does not go by itself.
     pub star: bool,
-    /// From the file: what came of what it had proposed.
+    /// From the file, or your Aceitar: what came of what it had proposed.
     pub before: Option<Before>,
+    /// What your Desfazer takes back, and what it did.
+    #[serde(serialize_with = "TakeBack::many")]
+    pub back: TakeBack,
+    pub undone: Option<Done>,
 }
 
 impl BotItem {
@@ -268,6 +306,8 @@ impl BotItem {
             changes: None,
             star: false,
             before: None,
+            back: TakeBack::default(),
+            undone: None,
         }
     }
 
@@ -301,6 +341,8 @@ impl BotItem {
             },
             secrets: self.secrets,
             before,
+            back: self.back,
+            undone: self.undone,
         }
     }
 
@@ -317,6 +359,8 @@ impl BotItem {
             error: turn.error,
             secrets: turn.secrets,
             before: turn.before,
+            back: turn.back,
+            undone: turn.undone,
             star,
             ..Self::new(turn.id, conv, &turn.ask, turn.kind)
         }
@@ -412,6 +456,18 @@ impl Inner {
             }
         }
         self.trim(0, 0);
+    }
+
+    /// Without what takes back the changes that do not fit in
+    /// [`undo::MAX_KEPT`], the newest counted first.
+    fn fit(&mut self) {
+        let mut left = undo::MAX_KEPT;
+        for item in self.items.iter_mut().rev() {
+            match left.checked_sub(item.back.size()) {
+                Some(now) => left = now,
+                None => item.back = TakeBack::default(),
+            }
+        }
     }
 
     /// Its conversations as the file keeps them, the last asked first.
@@ -596,6 +652,24 @@ pub async fn obsbot_allow(app: AppHandle, id: u64, paths: Vec<String>) -> Result
         .map_err(|e| e.to_string())?
 }
 
+/// Aceitar: the change it proposed to the open note, written over it if it
+/// still is what it read. The note as it is now.
+#[tauri::command]
+pub async fn obsbot_accept(app: AppHandle, id: u64) -> Result<super::NoteView, String> {
+    tauri::async_runtime::spawn_blocking(move || accept(&app, id))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Desfazer: what your Permitir or Aceitar did, taken back; a note changed
+/// since stays as it is.
+#[tauri::command]
+pub async fn obsbot_undo(app: AppHandle, id: u64) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || take_back(&app, id))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -612,6 +686,7 @@ mod tests {
     #[test]
     fn the_conversations_come_back_from_the_file_without_a_notes_text() {
         let note = Ref::of("Infra/Runbook.md");
+        let back = undo_of("o texto de antes\n");
         let mut inner = Inner::default();
         inner.keep(BotItem {
             change: Some(Proposal {
@@ -631,10 +706,11 @@ mod tests {
                 notes: vec![note],
                 done: Some(Done {
                     done: 3,
-                    left: Vec::new(),
+                    ..Done::default()
                 }),
                 root: std::path::PathBuf::new(),
             }),
+            back: back.clone(),
             ..asked(2, 2, Run::Done)
         });
         inner.keep(asked(3, 1, Run::Reading));
@@ -645,23 +721,50 @@ mod tests {
         let text = kept::to_file(values.collect());
         assert!(!text.contains("texto inteiro"), "{text}");
 
-        let mut back = Inner::default();
+        let mut again = Inner::default();
         let read = kept::from_file(&text).unwrap();
-        back.set(
+        again.set(
             read.into_iter()
                 .map(|c| serde_json::from_value(c).unwrap())
                 .collect(),
         );
-        let items = &back.items;
+        let items = &again.items;
         assert_eq!(items.iter().map(|i| i.id).collect::<Vec<_>>(), [1, 2, 3]);
         assert_eq!(items[0].before, Some(Before::Dropped));
         assert_eq!(items[1].before, Some(Before::Done(3)));
+        // What takes it back is whole in the file, and the island told only how many.
+        assert_eq!(items[1].back, back);
+        assert_eq!(serde_json::to_value(&items[1]).unwrap()["back"], 1);
         assert!(items[0].star && !items[1].star && items[2].star);
         // Cut by Ferlo closing.
         assert_eq!(items[2].state, Run::Failed);
         assert_eq!(items[2].error.as_deref(), Some(CLOSED));
         // Kept once more, what came of it is still told.
-        assert_eq!(back.chats()[1].turns[0].before, Some(Before::Done(3)));
+        assert_eq!(again.chats()[1].turns[0].before, Some(Before::Done(3)));
+    }
+
+    fn undo_of(was: &str) -> TakeBack {
+        let step = ferlo_core::notes::ops::Step::Trash {
+            path: "Nota.md".into(),
+            stamp: String::new(),
+        };
+        let undo = Undo::of("Nota.md", &[(&step, was.to_owned())]).unwrap();
+        TakeBack::new(std::path::Path::new("/cofre"), vec![undo])
+    }
+
+    #[test]
+    fn past_what_may_be_kept_the_oldest_changes_lose_their_undo_first() {
+        let mut inner = Inner::default();
+        let half = undo::MAX_KEPT / 2;
+        for (id, size) in [(1, half), (2, half), (3, half), (4, 3 * half)] {
+            inner.keep(BotItem {
+                back: undo_of(&"x".repeat(size)),
+                ..asked(id, id, Run::Done)
+            });
+        }
+        inner.fit();
+        let kept: Vec<usize> = inner.items.iter().map(|i| i.back.undos.len()).collect();
+        assert_eq!(kept, [0, 1, 1, 0], "one too big takes no other's");
     }
 
     #[test]

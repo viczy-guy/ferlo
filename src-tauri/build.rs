@@ -252,6 +252,8 @@ const COMMANDS: &[&str] = &[
     "obsbot_undelete",
     "obsbot_organize",
     "obsbot_allow",
+    "obsbot_accept",
+    "obsbot_undo",
     "notes_pick_vault",
     "notes_forget_vault",
     "notes_set_obsidian",

@@ -5,19 +5,21 @@
 //! vault picked, never a hidden note or folder nor through a link out of it
 //! (`real`), a new note, a rename or a move never over a file, a note's
 //! text only over what was read (its stamp) and never over a note with a
-//! credential; a note deleted goes to the system's Trash.
+//! credential; a note deleted goes to the system's Trash. What it did is
+//! taken back on your Desfazer (`ferlo_core::notes::undo`) the same way.
 
 use std::path::{Path, PathBuf};
 
 use ferlo_core::notes::ops::{self, Asked, Known, Op, Step};
+use ferlo_core::notes::undo::Undo;
 use ferlo_core::notes::{self as core, bot::MAX_MORE, secrets};
 use tauri::AppHandle;
 
 use super::bot::Done;
 use super::organize::{make_folder, move_file, same_vault};
 use super::{
-    read_note, real, refresh, with_index, write_new, write_over, Index, Ref, CHANGED, INVALID,
-    NO_VAULT, SECRET,
+    open_note, picked, read_note, real, refresh, with_index, write_new, write_over, Index,
+    NoteView, Ref, CHANGED, INVALID, NO_VAULT, SECRET,
 };
 
 /// A note it asked to read: where, what it is, and what it is given (masked).
@@ -114,14 +116,68 @@ pub(super) fn apply(app: &AppHandle, root: &Path, ops: &[Op]) -> Result<Done, St
         let mut done = Done::default();
         for op in ops {
             let trash = crate::transcripts::tidy::move_to_trash;
-            match apply_steps(&root, &hidden, &op.steps, trash) {
+            let mut did = Vec::new();
+            match do_steps(&root, &hidden, &op.steps, trash, &mut did) {
                 Ok(()) => done.done += 1,
                 Err(_) => done.left.push(Ref::of(&op.path)),
             }
+            // Of one stopped half way too.
+            done.back.extend(Undo::of(&op.path, &did));
         }
-        refresh(index)?;
+        // Done and told, whatever reading the vault again says.
+        let _ = refresh(index);
         Ok(done)
     })
+}
+
+/// The note as it is now, the vault it is in, and what takes the change back.
+type Accepted = (Result<NoteView, String>, PathBuf, Option<Undo>);
+
+/// Your Aceitar of the change it proposed to the open note (`step`).
+pub(super) fn accept(app: &AppHandle, path: &str, step: Step) -> Result<Accepted, String> {
+    with_index(app, |index| {
+        let (root, hidden) = picked()?.ok_or(NO_VAULT)?;
+        let trash = |_: &Path| Err(INVALID.to_owned());
+        let mut did = Vec::new();
+        do_steps(&root, &hidden, std::slice::from_ref(&step), trash, &mut did)?;
+        Ok((open_note(index, path), root, Undo::of(path, &did)))
+    })
+}
+
+/// Your Desfazer: the changes of `undos` taken back, the last done first,
+/// in the vault they were done in. One whose notes changed since stays as it
+/// is, said and kept (`back`).
+pub(super) fn take_back(app: &AppHandle, root: &Path, undos: &[Undo]) -> Result<Done, String> {
+    with_index(app, |index| {
+        let (root, hidden) = same_vault(root)?;
+        let done = take_back_in(
+            &root,
+            &hidden,
+            undos,
+            crate::transcripts::tidy::move_to_trash,
+        );
+        let _ = refresh(index);
+        Ok(done)
+    })
+}
+
+fn take_back_in(
+    root: &Path,
+    hidden: &[String],
+    undos: &[Undo],
+    trash: impl Fn(&Path) -> Result<(), String>,
+) -> Done {
+    let mut done = Done::default();
+    for undo in undos.iter().rev() {
+        match do_steps(root, hidden, &undo.steps(), &trash, &mut Vec::new()) {
+            Ok(()) => done.done += 1,
+            Err(_) => {
+                done.left.push(Ref::of(&undo.path));
+                done.back.insert(0, undo.clone());
+            }
+        }
+    }
+    done
 }
 
 /// The note at `path` and its text, if it is still `stamp`; `rewrite`, and
@@ -148,13 +204,15 @@ fn still(
 /// `steps` done in order, once every note they change or send to the Trash
 /// is still what was read; the first that cannot be done stops the rest.
 /// Each note's stamp is checked again right before it is written (in
-/// `write_over`, just before the rename) or sent to the Trash.
+/// `write_over`, just before the rename) or sent to the Trash. `did`: each
+/// step done, with the text its note had.
 // shortcut: a folder swapped for a link by another local process between `real` and the write is followed; closing that needs openat-style I/O.
-fn apply_steps(
+fn do_steps<'a>(
     root: &Path,
     hidden: &[String],
-    steps: &[Step],
+    steps: &'a [Step],
     trash: impl Fn(&Path) -> Result<(), String>,
+    did: &mut Vec<(&'a Step, String)>,
 ) -> Result<(), String> {
     for step in steps {
         match step {
@@ -168,23 +226,34 @@ fn apply_steps(
         }
     }
     for step in steps {
+        let mut was = String::new();
         match step {
             Step::Folder { path } => make_folder(root, hidden, path)?,
             Step::New { path, text } => write_new(&real(root, hidden, path, true)?, text)?,
             Step::Over {
                 path, stamp, text, ..
-            } => write_over(&still(root, hidden, path, stamp, true)?.0, text, stamp)?,
+            } => {
+                let (file, now) = still(root, hidden, path, stamp, true)?;
+                write_over(&file, text, stamp)?;
+                was = now;
+            }
             Step::Append { path, stamp, more } => {
-                let (file, was) = still(root, hidden, path, stamp, true)?;
-                write_over(&file, &ops::appended(&was, more), stamp)?
+                let (file, now) = still(root, hidden, path, stamp, true)?;
+                write_over(&file, &ops::appended(&now, more), stamp)?;
+                was = now;
             }
             Step::Rename { path, to } => move_file(
                 &real(root, hidden, path, false)?,
                 &real(root, hidden, to, true)?,
             )?,
             // shortcut: Obsidian can still write between this read and the move; the Trash gives it back ("Put Back").
-            Step::Trash { path, stamp } => trash(&still(root, hidden, path, stamp, false)?.0)?,
+            Step::Trash { path, stamp } => {
+                let (file, now) = still(root, hidden, path, stamp, false)?;
+                trash(&file)?;
+                was = now;
+            }
         }
+        did.push((step, was));
     }
     Ok(())
 }
@@ -206,6 +275,15 @@ mod tests {
             text: text.into(),
             diff: Vec::new(),
         }
+    }
+
+    fn apply_steps(
+        root: &Path,
+        hidden: &[String],
+        steps: &[Step],
+        trash: impl Fn(&Path) -> Result<(), String>,
+    ) -> Result<(), String> {
+        do_steps(root, hidden, steps, trash, &mut Vec::new())
     }
 
     fn never(_: &Path) -> Result<(), String> {
@@ -537,6 +615,68 @@ mod tests {
             Err(CHANGED.into())
         );
         assert!(root.join("Infra/Runbook.md").exists());
+        std::fs::remove_dir_all(&bin).unwrap();
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn what_was_done_is_taken_back_the_last_first_and_a_note_written_since_stays() {
+        let root = vault("ops-undo");
+        let bin = root.with_extension("lixeira");
+        let _ = std::fs::remove_dir_all(&bin);
+        std::fs::create_dir_all(&bin).unwrap();
+        let trash = |file: &Path| {
+            std::fs::rename(file, bin.join(file.file_name().unwrap())).map_err(|e| e.to_string())
+        };
+        let read = |path: &str| std::fs::read_to_string(root.join(path)).ok();
+        // Two into one, a new note in a new folder, and one renamed.
+        let changes = [
+            vec![
+                over(&root, "Alertas.md", "tudo junto\n"),
+                Step::Trash {
+                    path: "Infra/Runbook.md".into(),
+                    stamp: stamp_of(&root, "Infra/Runbook.md"),
+                },
+            ],
+            vec![
+                Step::Folder { path: "Q1".into() },
+                Step::New {
+                    path: "Q1/Plano.md".into(),
+                    text: "# Plano\n".into(),
+                },
+            ],
+            vec![Step::Rename {
+                path: "Alertas.md".into(),
+                to: "Q1/Avisos.md".into(),
+            }],
+        ];
+        let mut undos = Vec::new();
+        for steps in &changes {
+            let mut did = Vec::new();
+            do_steps(&root, &[], steps, trash, &mut did).unwrap();
+            undos.extend(Undo::of("x", &did));
+        }
+        assert_eq!(read("Q1/Avisos.md").unwrap(), "tudo junto\n");
+        // The new note, written in meanwhile: it stays, and what is left can be tried again.
+        std::fs::write(root.join("Q1/Plano.md"), "escrevi agora\n").unwrap();
+        std::fs::remove_dir(root.join("Infra")).unwrap();
+        let done = take_back_in(&root, &[], &undos, trash);
+        assert_eq!((done.done, done.left.len()), (2, 1));
+        assert_eq!(done.back, undos[1..2]);
+        assert_eq!(read("Alertas.md").unwrap(), "Ver o Grafana.\n");
+        assert_eq!(
+            read("Infra/Runbook.md").unwrap(),
+            "# Runbook\n- [ ] ver [[Alertas]]\n"
+        );
+        assert_eq!(read("Q1/Avisos.md"), None);
+        assert_eq!(read("Q1/Plano.md").unwrap(), "escrevi agora\n");
+        // Again: nothing is written twice, nor in a hidden folder.
+        assert_eq!(take_back_in(&root, &[], &undos[..1], trash).done, 0);
+        std::fs::write(root.join("Q1/Plano.md"), "# Plano\n").unwrap();
+        let hidden = ["Q1".to_owned()];
+        assert_eq!(take_back_in(&root, &hidden, &done.back, trash).done, 0);
+        assert_eq!(take_back_in(&root, &[], &done.back, trash).done, 1);
+        assert_eq!(read("Q1/Plano.md"), None);
         std::fs::remove_dir_all(&bin).unwrap();
         std::fs::remove_dir_all(root).unwrap();
     }
